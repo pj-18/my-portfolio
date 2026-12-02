@@ -40,6 +40,8 @@ export interface Booking {
 export const site = {
   name: 'Praveen Kumar',
   nickname: 'PJ',
+  /** The live address. Printed on the link-preview image (`npm run og:image`). */
+  url: 'https://urstrulypj.in',
   role: 'Quality Engineer',
   /** The line under the name on the hanging ticket in the hero. Keep it short: the ticket is small. */
   ticketTitle: 'Plot-hole detective',

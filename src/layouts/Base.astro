@@ -27,6 +27,9 @@ const {
   scene = 'top',
 } = Astro.props;
 const canonical = new URL(Astro.url.pathname, Astro.site).href;
+// Link previews need an absolute URL. The image comes from `npm run og:image` (public/og.png).
+const preview = new URL(withBase('og.png'), Astro.site).href;
+const previewAlt = `${site.name} (${site.nickname}), ${site.role}: a pink film-ticket logo beside the name.`;
 // Only the live site counts visits: `npm run dev` and previews never do.
 const counter = import.meta.env.PROD && site.goatcounter ? `https://${site.goatcounter}.goatcounter.com/count` : null;
 ---
@@ -47,7 +50,16 @@ const counter = import.meta.env.PROD && site.goatcounter ? `https://${site.goatc
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:url" content={canonical} />
-    <meta name="twitter:card" content="summary" />
+    <meta property="og:site_name" content={`${site.name} (${site.nickname})`} />
+    <meta property="og:locale" content="en_US" />
+    <meta property="og:image" content={preview} />
+    <meta property="og:image:type" content="image/png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={previewAlt} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content={preview} />
+    <meta name="twitter:image:alt" content={previewAlt} />
     <script is:inline>
       // Runs before first paint: mark JS as available and decide whether the countdown plays.
       // Pages without the countdown skip it, or their header and dock would stay hidden.

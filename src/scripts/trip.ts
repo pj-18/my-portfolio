@@ -11,6 +11,9 @@ export {};
  * no WebGL, the map is dropped and the days read as a plain list.
  */
 import workerUrl from 'maplibre-gl/dist/maplibre-gl-worker.mjs?url';
+// A URL, not an import: as page CSS it was 72 kB of render-blocking styles nothing uses before
+// the map exists. boot() adds it with the map.
+import mapCssUrl from 'maplibre-gl/dist/maplibre-gl.css?url';
 import type { FeatureCollection } from 'geojson';
 import type { GeoJSONSource, Map as MapLibre, Marker, NavigationControl } from 'maplibre-gl';
 import { along, bounds, measure, nearest, type Bounds, type LngLat } from '../lib/geo';
@@ -29,6 +32,15 @@ const canvas = wrap?.querySelector<HTMLElement>('[data-map-canvas]');
 const source = wrap?.querySelector('[data-trip-data]');
 
 if (root && wrap && canvas && source?.textContent) setUp(root, wrap, canvas, JSON.parse(source.textContent) as MapData);
+
+function stylesheet(href: string) {
+  return new Promise<void>((resolve, reject) => {
+    const link = Object.assign(document.createElement('link'), { rel: 'stylesheet', href });
+    link.onload = () => resolve();
+    link.onerror = () => reject(new Error(`couldn't load ${href}`));
+    document.head.append(link);
+  });
+}
 
 interface Plan {
   day: MapDay;
@@ -422,7 +434,7 @@ function setUp(root: HTMLElement, wrap: HTMLElement, canvas: HTMLElement, data: 
   const boot = async () => {
     let ml: typeof import('maplibre-gl');
     try {
-      ml = await import('maplibre-gl');
+      [ml] = await Promise.all([import('maplibre-gl'), stylesheet(mapCssUrl)]);
     } catch (error) {
       return fail(`couldn't load MapLibre (${(error as Error).message})`);
     }
@@ -471,5 +483,32 @@ function setUp(root: HTMLElement, wrap: HTMLElement, canvas: HTMLElement, data: 
 
   root.dataset.live = '';
   watch();
-  void boot();
+
+  // MapLibre is ~1.1 MB of script, and compiling it holds up a phone's main thread for seconds.
+  // Start it only once the page has loaded and the cover has been painted (a fast connection can
+  // fire `load` before the first paint), and then when the browser is idle. If the browser never
+  // reports a paint (an old one, or a tab opened in the background), start 3 s after load anyway.
+  let started = false;
+  const start = () => {
+    if (started) return;
+    started = true;
+    if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(() => void boot(), { timeout: 1500 });
+    else window.setTimeout(() => void boot(), 200);
+  };
+  const afterPaint = () => {
+    window.setTimeout(start, 3000);
+    try {
+      if (performance.getEntriesByName('first-contentful-paint').length) return start();
+      const painted = new PerformanceObserver((list) => {
+        if (!list.getEntriesByName('first-contentful-paint').length) return;
+        painted.disconnect();
+        start();
+      });
+      painted.observe({ type: 'paint', buffered: true });
+    } catch {
+      start();
+    }
+  };
+  if (document.readyState === 'complete') afterPaint();
+  else window.addEventListener('load', afterPaint, { once: true });
 }

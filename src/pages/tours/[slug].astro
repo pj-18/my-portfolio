@@ -3,7 +3,6 @@
  * One trip, a page per day. The map stays on screen (on top on a phone, on the right on a big
  * screen) and turns to each day's places as that day scrolls in: src/scripts/trip.ts.
  */
-import 'maplibre-gl/dist/maplibre-gl.css';
 import Base from '../../layouts/Base.astro';
 import TourBar from '../../components/tours/TourBar.astro';
 import TripMap from '../../components/tours/TripMap.astro';
@@ -42,7 +41,7 @@ const nights = trip.days.length - 1;
     <div class="trip__steps">
       <section class={`step cover accent-${trip.accent}`} id="trip-cover" data-step="all" data-rail="cover" aria-labelledby="trip-title">
         <div class="cover__body">
-          <p class="cover__meta reveal">
+          <p class="cover__meta">
             <span
               class="cover__status"
               data-trip-status
@@ -53,18 +52,18 @@ const nights = trip.days.length - 1;
             >
             <span>{tripRange(trip)}</span>
           </p>
-          <h1 class="cover__title reveal" id="trip-title">{trip.title}</h1>
-          <p class="cover__kicker reveal">{trip.kicker}</p>
-          <p class="cover__summary reveal">{trip.summary}</p>
-          <ol class="cover__route reveal" aria-label="The route">
+          <h1 class="cover__title" id="trip-title">{trip.title}</h1>
+          <p class="cover__kicker">{trip.kicker}</p>
+          <p class="cover__summary">{trip.summary}</p>
+          <ol class="cover__route" aria-label="The route">
             {trip.route.map((town) => <li>{town}</li>)}
           </ol>
-          <dl class="cover__facts reveal">
+          <dl class="cover__facts">
             <div><dt>Days</dt><dd>{trip.days.length}</dd></div>
             <div><dt>Nights</dt><dd>{nights}</dd></div>
             <div><dt>{trains === 1 ? 'Train' : 'Trains'}</dt><dd>{trains}</dd></div>
           </dl>
-          <a class="cover__next reveal" href="#day-0">
+          <a class="cover__next" href="#day-0">
             <Icon name="down" />
             <span>Scroll through the days</span>
           </a>
@@ -142,7 +141,9 @@ const nights = trip.days.length - 1;
     opacity: 0.38;
   }
 
-  /* ---- the cover ---- */
+  /* ---- the cover ----
+     No scroll-in `reveal` here: the cover is the first thing on screen, and a reveal kept it
+     invisible until JavaScript ran (behind MapLibre on a slow phone, that was ~6 s). */
 
   .cover__meta {
     display: flex;

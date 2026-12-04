@@ -45,8 +45,11 @@ export const site = {
   role: 'Quality Engineer',
   /** The line under the name on the hanging ticket in the hero. Keep it short: the ticket is small. */
   ticketTitle: 'Plot-hole detective',
+  /** The home page's title: what search results and browser tabs show. Keep it under ~60 characters. */
+  title: 'Praveen Kumar (PJ) · Quality Engineer, Playwright & Cypress',
+  /** The home page's description. Google cuts search snippets off around 155 characters. */
   description:
-    'Praveen Kumar (PJ) is a software engineer who builds web apps and the tests that keep them honest. Off the clock: a Letterboxd film diary and a darkroom of photographs.',
+    'Praveen Kumar (PJ), Quality Engineer: web apps and the Playwright and Cypress tests that keep them honest. Off the clock, a film diary and a darkroom.',
 
   /**
    * Your email, in two halves on purpose: the whole address never appears in this repo or in the

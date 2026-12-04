@@ -10,9 +10,36 @@ import Music from '../components/Music.astro';
 import Darkroom from '../components/Darkroom.astro';
 import Credits from '../components/Credits.astro';
 import Dock from '../components/Dock.astro';
+import JsonLd from '../components/JsonLd.astro';
+import { site } from '../site.config';
+import { withBase } from '../lib/util';
+
+// Tells search engines the profiles below belong to one person. There's no photo of Praveen on
+// the site, so no `image`: the preview card is a logo, and a logo isn't a picture of a person.
+const home = new URL(withBase(), Astro.site).href;
+const profile = {
+  '@context': 'https://schema.org',
+  '@type': 'ProfilePage',
+  '@id': `${home}#profile`,
+  url: home,
+  name: site.title,
+  description: site.description,
+  inLanguage: 'en',
+  mainEntity: {
+    '@type': 'Person',
+    '@id': `${home}#person`,
+    name: site.name,
+    alternateName: site.nickname,
+    jobTitle: site.role,
+    url: home,
+    sameAs: site.links.map((link) => link.url),
+    knowsAbout: site.stack,
+  },
+};
 ---
 
 <Base>
+  <JsonLd data={profile} />
   <Intro />
   <TopBar />
   <main>

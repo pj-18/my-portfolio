@@ -7,13 +7,21 @@
 const PATH =
   'M12 1.5 14.56 9.37 22.84 9.38 16.15 14.25 18.7 22.12 12 17.26 5.3 22.12 7.85 14.25 1.16 9.38 9.44 9.37Z';
 
-const icon = (half: boolean) =>
-  `<svg class="star${half ? ' star--half' : ''}" viewBox="0 0 ${half ? 12 : 24} 24" aria-hidden="true" focusable="false"><path d="${PATH}"/></svg>`;
+/** Star size and the space after each, in em. global.css (.star-row) uses the same numbers. */
+const STAR = 0.9;
+const STEP = 0.98;
 
-/** 3.5 → three full stars and a left-half star, as inline SVG markup. Sized in em, coloured by currentColor. */
+/**
+ * 3.5 → three full stars and a left-half star. The whole row is one element: a star shape
+ * repeated by a CSS mask (global.css → .star-row) and cut to length, so a half star is the
+ * left half of the last one. A page with hundreds of ratings stays light this way; one SVG
+ * per star made the film diary alone over a thousand elements. Sized in em, coloured by currentColor.
+ */
 export function starsMarkup(rating: number | null): string {
-  if (rating == null) return '';
-  return icon(false).repeat(Math.floor(rating)) + (rating % 1 ? icon(true) : '');
+  if (!rating) return '';
+  const full = Math.floor(rating);
+  const width = rating % 1 ? full * STEP + STAR / 2 : full * STEP - (STEP - STAR);
+  return `<i class="star-row" style="width:${+width.toFixed(3)}em" aria-hidden="true"></i>`;
 }
 
 /** The same row, for drawing inside another SVG: stars `size` units tall, centred on `cx`, top edge at `y`. */

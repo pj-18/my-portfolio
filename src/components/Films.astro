@@ -800,21 +800,34 @@ const laurels = laurel(false) + laurel(true);
   }
 
   .now__dot {
+    position: relative;
     flex: none;
     width: 6px;
     height: 6px;
     border-radius: 50%;
     background: var(--magenta);
-    box-shadow: 0 0 0 0 rgb(255 77 141 / 0.6);
+  }
+
+  /* The ping is a ring that grows and fades. Scale and opacity, not box-shadow, so it runs on the
+     compositor instead of repainting the card every frame. 20px across at its widest (3.33 × 6px). */
+  .now__dot::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 50%;
+    background: rgb(255 77 141 / 0.6);
     animation: ping 2s infinite;
   }
 
   @keyframes ping {
-    70% {
-      box-shadow: 0 0 0 7px rgb(255 77 141 / 0);
+    0% {
+      transform: scale(1);
+      opacity: 1;
     }
+    70%,
     100% {
-      box-shadow: 0 0 0 0 rgb(255 77 141 / 0);
+      transform: scale(3.33);
+      opacity: 0;
     }
   }
 
@@ -1439,6 +1452,16 @@ const laurels = laurel(false) + laurel(true);
     scroll-snap-type: x mandatory;
     scroll-padding-inline: var(--gutter);
     scrollbar-width: none;
+    /* Fifty-odd stubs, ~700 elements: laid out only once the diary comes near the screen.
+       It already clips what's inside, so this hides nothing. The height is a first guess. */
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto 325px;
+  }
+
+  @media (min-width: 48rem) {
+    .diary-scroller {
+      contain-intrinsic-block-size: auto 363px;
+    }
   }
 
   .diary-scroller::-webkit-scrollbar {
@@ -1781,6 +1804,9 @@ const laurels = laurel(false) + laurel(true);
   .quotes__row {
     position: relative;
     overflow: hidden;
+    /* Laid out only near the screen, like the diary. It clips anyway; the height is a first guess. */
+    content-visibility: auto;
+    contain-intrinsic-block-size: auto 180px;
     padding-block: 0.4rem;
     -webkit-mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
     mask-image: linear-gradient(90deg, transparent, #000 7%, #000 93%, transparent);
@@ -2223,8 +2249,9 @@ const laurels = laurel(false) + laurel(true);
 
   @media (prefers-reduced-motion: reduce) {
     .quotes__track,
-    .now__dot {
+    .now__dot::after {
       animation: none;
+      opacity: 0;
     }
 
     .quotes__row {

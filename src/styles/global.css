@@ -31,6 +31,9 @@
   --ticket-ink: #1b191c;
 
   --f-display: 'Archivo Variable', 'Archivo', 'Arial Narrow', system-ui, sans-serif;
+  /* Archivo squeezed to ~62% width (the hero title, its backdrop name, the ticket name):
+     while it loads, the stand-in below takes the same room, so nothing moves when it swaps in. */
+  --f-display-condensed: 'Archivo Variable', 'Archivo Condensed Fallback', 'Arial Narrow', system-ui, sans-serif;
   --f-serif: 'Instrument Serif', 'Iowan Old Style', Georgia, serif;
   --f-mono: 'JetBrains Mono Variable', ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
 
@@ -42,6 +45,34 @@
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
 
   color-scheme: dark;
+}
+
+/* Arial Bold (or a metric twin) scaled to the width condensed Archivo takes. Measured on
+   the hero rows: Archivo at 62%/820 is about 0.70 × Arial Bold; the 900-weight names land
+   within a few percent. The overrides give it Archivo's ascent and descent (0.878, 0.21,
+   divided by size-adjust because it scales them too), so lines keep their height.
+   Without it the hero title wrapped an extra row and slid sideways on swap (CLS 0.2). */
+@font-face {
+  font-family: 'Archivo Condensed Fallback';
+  src: local('Arial Bold'), local('Arial-BoldMT'), local('Liberation Sans Bold'), local('Arimo Bold'),
+    local('Roboto Bold'), local('Roboto-Bold');
+  font-weight: 550 1000;
+  size-adjust: 70%;
+  ascent-override: 125.4%;
+  descent-override: 30%;
+  line-gap-override: 0%;
+}
+
+/* light weights, for the thin parens of "( )": Archivo 250 is 0.89 × Arial */
+@font-face {
+  font-family: 'Archivo Condensed Fallback';
+  src: local('Arial'), local('ArialMT'), local('Liberation Sans'), local('Arimo'), local('Roboto'),
+    local('Roboto-Regular');
+  font-weight: 1 549;
+  size-adjust: 89%;
+  ascent-override: 98.7%;
+  descent-override: 23.6%;
+  line-gap-override: 0%;
 }
 
 /* ---------- reset-ish ---------- */
@@ -136,25 +167,24 @@ button {
 
 /* ---------- rating stars (src/lib/stars.ts) ---------- */
 
-.star {
+/* One element per row: a 0.9em star plus a 0.08em gap, repeated across the width the markup sets. */
+.star-row {
   display: inline-block;
-  width: 0.9em;
   height: 0.9em;
-  margin-right: 0.08em;
   vertical-align: -0.1em;
-  overflow: hidden;
-  fill: currentColor;
-  stroke: currentColor;
-  stroke-width: 1;
-  stroke-linejoin: round;
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26.1333 24'%3E%3Cpath d='M12 1.5 14.56 9.37 22.84 9.38 16.15 14.25 18.7 22.12 12 17.26 5.3 22.12 7.85 14.25 1.16 9.38 9.44 9.37Z' stroke='%23000' stroke-width='1' stroke-linejoin='round'/%3E%3C/svg%3E")
+    0 0 / 0.98em 0.9em repeat-x;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 26.1333 24'%3E%3Cpath d='M12 1.5 14.56 9.37 22.84 9.38 16.15 14.25 18.7 22.12 12 17.26 5.3 22.12 7.85 14.25 1.16 9.38 9.44 9.37Z' stroke='%23000' stroke-width='1' stroke-linejoin='round'/%3E%3C/svg%3E")
+    0 0 / 0.98em 0.9em repeat-x;
 }
 
-.star--half {
-  width: 0.45em;
-}
-
-.star:last-child {
-  margin-right: 0;
+/* High-contrast modes replace backgrounds, which would blank the stars out. */
+@media (forced-colors: active) {
+  .star-row {
+    forced-color-adjust: none;
+    background: CanvasText;
+  }
 }
 
 /* ---------- utilities ---------- */
@@ -411,6 +441,35 @@ body[data-scene='tours'] .a-tours {
 .reel {
   position: relative;
   padding-block: clamp(2.5rem, 7vw, 4.5rem) clamp(1rem, 3vw, 2.5rem);
+}
+
+/*
+ * Sections below the hero aren't laid out or painted until they come near the screen.
+ * Each web font that arrives, and the end of the countdown, makes the browser lay the page out
+ * again: without this that was the whole page each time, about a second apiece on a mid-range phone.
+ * `auto` remembers a section's real height once it has been shown. The numbers are first guesses,
+ * close to the real heights, so the scrollbar and the dock's links don't jump. Nothing in these
+ * sections may draw outside them (it would be clipped).
+ */
+main > section:not(.hero) {
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 1200px;
+}
+
+main > #films {
+  contain-intrinsic-block-size: auto 4100px;
+}
+
+main > section.post {
+  contain-intrinsic-block-size: auto 360px;
+}
+
+main > #music {
+  contain-intrinsic-block-size: auto 2500px;
+}
+
+main > #credits {
+  contain-intrinsic-block-size: auto 1350px;
 }
 
 .reel-head {

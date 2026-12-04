@@ -74,6 +74,8 @@ const admitsHome = counterBase && `${counterBase}//.json`;
       var(--ticket);
     box-shadow: 0 1.4em 2em -0.8em rgb(0 0 0 / 0.7);
     transform-origin: 50% 0.65em;
+    /* It wobbles every frame while it swings: its own layer, so that doesn't repaint the hero. */
+    will-change: transform;
     cursor: grab;
     touch-action: none;
     user-select: none;
@@ -115,7 +117,7 @@ const admitsHome = counterBase && `${counterBase}//.json`;
   }
 
   .ticket__name {
-    font-family: var(--f-display);
+    font-family: var(--f-display-condensed);
     font-size: 3.3em;
     font-stretch: 62%;
     font-weight: 900;

@@ -3,9 +3,10 @@ import { defineConfig } from 'astro/config';
 import sitemap from '@astrojs/sitemap';
 
 // The deploy workflow passes SITE_URL and BASE_PATH (GitHub Pages serves project
-// sites from /<repo>/). Locally both fall back to the root, so `npm run dev` just works.
+// sites from /<repo>/). Locally they fall back to the live domain and the root, so `npm run dev`
+// just works and local builds write the same canonical URLs, sitemap and preview links as the deploy.
 export default defineConfig({
-  site: process.env.SITE_URL || 'https://pj-18.github.io',
+  site: process.env.SITE_URL || 'https://urstrulypj.in',
   base: process.env.BASE_PATH || '/',
   integrations: [sitemap()],
   // Astro 7 defaults to JSX-style whitespace, which glues inline elements together.

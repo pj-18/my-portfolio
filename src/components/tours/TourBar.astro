@@ -4,6 +4,7 @@
  * It looks like the home page's top bar, without the runtime counter (that belongs to the reel).
  */
 import Logo from '../Logo.astro';
+import JsonLd from '../JsonLd.astro';
 import { site } from '../../site.config';
 import { withBase } from '../../lib/util';
 
@@ -13,7 +14,22 @@ interface Props {
 }
 
 const { trip } = Astro.props;
+
+// The same trail as the breadcrumb below, for search engines (the last step is this page).
+const abs = (path: string) => new URL(withBase(path), Astro.site).href;
+const trail = [
+  { name: 'Home', url: abs('') },
+  { name: 'Tours', url: abs('tours/') },
+  ...(trip ? [{ name: trip, url: new URL(Astro.url.pathname, Astro.site).href }] : []),
+];
+const breadcrumbs = {
+  '@context': 'https://schema.org',
+  '@type': 'BreadcrumbList',
+  itemListElement: trail.map((step, i) => ({ '@type': 'ListItem', position: i + 1, name: step.name, item: step.url })),
+};
 ---
+
+<JsonLd data={breadcrumbs} />
 
 <header class="tourbar">
   <a class="tourbar__brand" href={withBase()} aria-label={`${site.nickname}, home`}>

@@ -1,0 +1,15 @@
+---
+/**
+ * Structured data for search engines (schema.org, as JSON-LD). It isn't shown on the page.
+ * Pass the object as `data`; Google reads it from anywhere in the document.
+ */
+interface Props {
+  data: Record<string, unknown>;
+}
+
+const { data } = Astro.props;
+// "<" is escaped so no value can ever close the script tag early.
+const json = JSON.stringify(data).replace(/</g, '\\u003c');
+---
+
+<script is:inline type="application/ld+json" set:html={json} />

@@ -66,13 +66,17 @@ export const oneLiners = entries
 
 export const lists = diary.lists.slice(0, 6);
 
-/** Letterboxd serves every poster at a few standard sizes; build a srcset from the feed's URL. */
-export function poster(url: string | null) {
+/**
+ * Letterboxd serves every poster at a few standard sizes (35, 70, 150, 230, 300, 460 and 600 px
+ * wide; in-between widths like 100 give a 403). Build a srcset from the feed's URL out of the
+ * `widths` asked for: small posters pass smaller ones. `src`, for browsers without srcset, is the second.
+ */
+export function poster(url: string | null, widths: number[] = [150, 300, 460, 600]) {
   if (!url) return null;
   const size = /-0-\d+-0-\d+-crop/;
   if (!size.test(url)) return { src: url, srcset: undefined };
   const at = (w: number) => url.replace(size, `-0-${w}-0-${Math.round(w * 1.5)}-crop`);
-  return { src: at(300), srcset: `${at(150)} 150w, ${at(300)} 300w, ${at(460)} 460w, ${at(600)} 600w` };
+  return { src: at(widths[Math.min(1, widths.length - 1)]), srcset: widths.map((w) => `${at(w)} ${w}w`).join(', ') };
 }
 
 /** From your diary entry to the film's own Letterboxd page. */

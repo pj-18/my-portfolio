@@ -24,7 +24,7 @@ import { filmSlug, offsetMinutes, showStatus, showTimes, type UpNextData } from 
 const handle = diary.username || site.letterboxd;
 const profile = diary.profile;
 const pickPoster = pick ? poster(pick.poster) : null;
-const latestPoster = latest ? poster(latest.poster) : null;
+const latestPoster = latest ? poster(latest.poster, [70, 150]) : null; // shown at 44 px
 /* Each rating gets its own colour: red at ½★, through violet, to green at 5★. */
 function ratingTone(rating: number) {
   const t = (rating - 0.5) / 4.5;
@@ -264,7 +264,7 @@ const laurels = laurel(false) + laurel(true);
               </p>
             </li>
             {booked.map((show, i) => {
-              const art = show.art;
+              const art = poster(show.art, [70, 150, 230]); // shown at about 70 px
               const left = show.status;
               return (
                 <li
@@ -276,7 +276,7 @@ const laurels = laurel(false) + laurel(true);
                   data-show-gone={show.times.gone}
                 >
                   <span class="pass__poster" aria-hidden="true">
-                    {art ? <img src={art} alt="" loading="lazy" decoding="async" /> : <span class="pass__mono">{show.title.charAt(0)}</span>}
+                    {art ? <img src={art.src} srcset={art.srcset} sizes="70px" alt="" loading="lazy" decoding="async" /> : <span class="pass__mono">{show.title.charAt(0)}</span>}
                   </span>
                   <div class="pass__body">
                     <p class="pass__kicker">Admit {admit(i + 1)}{show.tag ? ` · ${show.tag}` : ''}</p>
@@ -306,7 +306,7 @@ const laurels = laurel(false) + laurel(true);
           </ul>
           {/* stack view: swipe the top ticket up or down (or use these) to bring up the next one */}
           <div class="wrap upnext__bar" data-upnext-bar hidden>
-            <button type="button" class="pill" data-upnext-prev aria-label="Previous ticket">↓ Back</button>
+            <button type="button" class="pill" data-upnext-prev aria-label="Back to the previous ticket">↓ Back</button>
             <p class="upnext__count" aria-live="polite">
               <span data-upnext-position></span>
               <span class="upnext__hint">Swipe up or down for the next ticket</span>

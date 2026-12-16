@@ -13,7 +13,7 @@
   --paper: #f3ead8;
   --paper-dim: #d6ccb6;
   --muted: #a89f8b;
-  --dim: #7a7264;
+  --dim: #8c8374; /* 5.2:1 on --ink, 4.5:1 on --ink-3 (was #7a7264: 4.1:1, under WCAG AA for small text) */
 
   --amber: #ffb627;
   --magenta: #ff4d8d;

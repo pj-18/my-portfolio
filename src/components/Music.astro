@@ -19,6 +19,8 @@ const cued = firstChart?.cuts.find((cut) => cut.preview) ?? firstChart?.cuts[0];
 const hasPreviews = charts.some((chart) => chart.cuts.some((cut) => cut.preview));
 const opening = firstChart?.key;
 const pressed = (on: boolean) => (on ? 'true' : 'false');
+/* The record's label is shown at about 110 px; 240 px stays sharp on a 2× screen. */
+const LABEL_PX = 240;
 /* "Last spun" links to Apple Music when it can; otherwise it's just a card. */
 const Spun = lastPlayed?.apple ? 'a' : 'div';
 const spunProps = lastPlayed?.apple ? { href: lastPlayed.apple, target: '_blank', rel: 'noopener noreferrer' } : {};
@@ -185,11 +187,12 @@ const spunProps = lastPlayed?.apple ? { href: lastPlayed.apple, target: '_blank'
                 <img
                   class="record__label"
                   data-label
-                  src={sized(cued?.art, 400) ?? undefined}
+                  src={sized(cued?.art, LABEL_PX) ?? undefined}
                   alt=""
-                  width="400"
-                  height="400"
+                  width={LABEL_PX}
+                  height={LABEL_PX}
                   hidden={!cued?.art}
+                  loading="lazy"
                   decoding="async"
                 />
                 <span class="record__blank" data-label-blank hidden={!!cued?.art}>
@@ -277,7 +280,7 @@ const spunProps = lastPlayed?.apple ? { href: lastPlayed.apple, target: '_blank'
                                 data-code={cut.code}
                                 data-name={cut.name}
                                 data-artist={cut.artist}
-                                data-art={sized(cut.art, 400) ?? ''}
+                                data-art={sized(cut.art, LABEL_PX) ?? ''}
                                 data-art-big={sized(cut.art, 600) ?? ''}
                                 data-preview={cut.preview ?? ''}
                                 data-link={cut.apple ?? ''}

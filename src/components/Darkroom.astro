@@ -49,7 +49,7 @@ const data = photos.map((p) => ({
           href={photoGram.url}
           target="_blank"
           rel="me noopener noreferrer"
-          aria-label={`${photoGram.label} on Instagram`}
+          aria-label={`@${photoGram.handle} on ${photoGram.label}`}
         >
           <span class="safelight__bulb" />@{photoGram.handle} ↗
         </a>

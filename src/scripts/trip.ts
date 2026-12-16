@@ -42,6 +42,23 @@ function stylesheet(href: string) {
   });
 }
 
+/**
+ * The map is `aria-hidden` (each day's page says everything it shows), so nothing inside it may
+ * take keyboard focus: a screen reader user would land on controls it can't see. MapLibre adds
+ * focusable parts of its own (the canvas, the zoom buttons, the attribution links), some of them
+ * later, so keep taking them out of the tab order. They still work with a mouse or a finger.
+ */
+function keepOutOfTabOrder(container: HTMLElement) {
+  const sweep = () => {
+    container.querySelectorAll<HTMLElement>('a[href], button, canvas, [tabindex]').forEach((el) => {
+      if (el.tabIndex >= 0) el.tabIndex = -1;
+    });
+  };
+  sweep();
+  // childList only: setting tabindex is an attribute change, so this can't trigger itself
+  new MutationObserver(sweep).observe(container, { childList: true, subtree: true });
+}
+
 interface Plan {
   day: MapDay;
   path: LngLat[];
@@ -457,6 +474,7 @@ function setUp(root: HTMLElement, wrap: HTMLElement, canvas: HTMLElement, data: 
     } catch (error) {
       return fail(`couldn't start the map (${(error as Error).message})`);
     }
+    keepOutOfTabOrder(canvas);
     nav = new ml.NavigationControl({ showCompass: false });
     setHandlers();
 

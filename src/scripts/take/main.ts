@@ -161,7 +161,9 @@ function film() {
   const pins = (scene: number) => {
     if (!world) return;
     const w = world;
-    posters.forEach((el, i) => pin(el, w.posters[i], scene === films, [3, 4.4], [9.5, 15]));
+    // on a tall screen the posters come straight at the camera, so one has to be gone before the next is up
+    const [near, far]: [number, number][] = w.tall ? [[3.6, 4.8], [7.5, 12]] : [[3, 4.4], [9.5, 15]];
+    posters.forEach((el, i) => pin(el, w.posters[i], scene === films, near, far));
     const dark = sections.findIndex((s) => s.id === 'darkroom');
     prints.forEach((el, i) => {
       pin(el, w.prints[i], scene === dark, [1, 2], [14, 24]);
@@ -179,16 +181,27 @@ function film() {
     if (w.town) for (const { el, at } of towns) label(el, w.spot(w.town(at)), scene === road && u - scene > 0.1, 2, 90);
   };
 
-  /* step the quality down if this device can't hold a steady picture */
+  /* Step the quality down if this device can't hold a steady picture. Some are held to 30 frames a second
+     whatever they draw (an iPhone saving power): there a lesser picture is no faster, so the best one comes back. */
+  const WINDOW = 45;
   let slow = 0;
-  let counted = 0;
+  let counted = -WINDOW; // the first frames are busy uploading
+  let first = 0; // the average at the best quality, once that was too slow
+  let held: boolean | null = null; // null until one step down has shown which it is
   const watch = (ms: number) => {
     if (forced !== null || document.hidden || ms > 400) return;
-    counted++;
+    if (++counted <= 0) return;
     slow += ms;
-    if (counted < 45) return;
-    if (slow / counted > 25 && world) world.soften(window.devicePixelRatio);
+    if (counted < WINDOW) return;
+    const average = slow / counted;
     counted = slow = 0;
+    if (first && held === null) {
+      held = first < 37 && Math.abs(average - first) < 3;
+      if (held) return world?.restore(window.devicePixelRatio);
+    }
+    if (average <= (held ? 40 : 25)) return;
+    first ||= average;
+    world?.soften(window.devicePixelRatio);
   };
 
   const loop = (now: number) => {
@@ -208,10 +221,10 @@ function film() {
     chrome(target);
     words(target);
     if (!world) return;
+    watch(ms); // before drawing: a change of resolution clears the canvas
     world.point(pointer.sx, pointer.sy);
     world.frame(u, speed, (now - started) / 1000);
     pins(Math.floor(u));
-    watch(ms);
   };
 
   fit();
@@ -245,11 +258,12 @@ function film() {
     try {
       const { World } = await import('./world');
       await document.fonts?.ready;
-      const modest = window.matchMedia('(pointer: coarse)').matches || (navigator.hardwareConcurrency ?? 8) <= 4;
+      const handheld = window.matchMedia('(pointer: coarse)').matches;
+      const modest = handheld || (navigator.hardwareConcurrency ?? 8) <= 4;
       const quality = (forced !== null ? clamp(Number(forced) || 0, 0, 2) : modest ? 1 : 2) as Quality;
       // the corridor's signs are a bonus: without them the film still runs
-      const logos = await drawLogos([...document.querySelectorAll<SVGElement>('[data-sign]')], quality === 2 ? 384 : 256).catch(() => null);
-      const made = new World(canvas, { ...script, logos }, quality);
+      const logos = await drawLogos([...document.querySelectorAll<SVGElement>('[data-sign]')], quality === 2 || handheld ? 384 : 256).catch(() => null);
+      const made = new World(canvas, { ...script, logos }, quality, handheld);
       made.resize(width, height, window.devicePixelRatio);
       await made.warm();
       world = made;

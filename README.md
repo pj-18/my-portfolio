@@ -65,7 +65,8 @@ npm run dev        # http://localhost:4321
 - **Timing is in the markup.** `data-beat="0.18 0.42"` shows a passage between 18% and 42% of its chapter; `--len` is the chapter's length in screens. The number of posters, photos and days sets the rest.
 - **The film is in `src/scripts/take/`**: `track.ts` is the camera's path, `thread.ts` the line of light, `sets.ts` the places, `world.ts` puts them together, and `main.ts` connects them to the page. It uses [three.js](https://threejs.org) (about 650 kB), fetched after the page has loaded.
 - **Posters and photos are real links and buttons**, laid into the scene with CSS transforms, so they can be tabbed to, clicked and read out. Tabbing to one rolls the film to it.
-- **Quality adapts**: if frames take too long, the page lowers resolution, then drops the glow. `?quality=0`, `1` or `2` pins a level, which is handy for screenshots and tests.
+- **Tall screens have their own framing**: the words sit under the picture instead of beside it, so posters, prints, logos and names are placed for that (look for `tall` in `world.ts` and `sets.ts`).
+- **Quality adapts**: phones and tablets draw as many pixels as fit a budget, up to two per CSS pixel. If frames take too long, the page lowers resolution, then drops the glow; if that turns out no faster (an iPhone in Low Power Mode is held to 30 frames a second), it goes back. `?quality=0`, `1` or `2` pins a level, which is handy for screenshots and tests.
 
 ## Make it yours
 

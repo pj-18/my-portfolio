@@ -87,9 +87,12 @@ const COLORS: Record<string, string> = {
 };
 const color = (name: string) => new Color(COLORS[name] ?? COLORS.magenta);
 
-/** Air colour, dust colour, fog density and where the subject sits (−1…1 of half the frame) per chapter. */
-const MOODS: Record<string, { air: string; dust: string; fog: number; shift: [number, number] }> = {
-  top: { air: '#070308', dust: '#ff9ac0', fog: 0.012, shift: [0.3, 0.04] },
+/**
+ * Air colour, dust colour, fog density and where the subject sits (−1…1 of half the frame) per chapter.
+ * On tall screens the words are underneath, so it only moves up: by `lift`.
+ */
+const MOODS: Record<string, { air: string; dust: string; fog: number; shift: [number, number]; lift?: number }> = {
+  top: { air: '#070308', dust: '#ff9ac0', fog: 0.012, shift: [0.3, 0.04], lift: 0.3 },
   work: { air: '#030806', dust: '#9affc4', fog: 0.038, shift: [0.3, 0.1] },
   films: { air: '#0a0407', dust: '#ffd9a8', fog: 0.012, shift: [0.24, 0.02] },
   music: { air: '#02090d', dust: '#8fe6ff', fog: 0.014, shift: [0.22, 0.02] },
@@ -104,8 +107,13 @@ const smooth = (a: number, b: number, v: number) => {
   return t * t * (3 - 2 * t);
 };
 const V = (x: number, y: number, z: number) => new Vector3(x, y, z);
+/** Tall screens get a wider lens, so the subject still fits across. */
+const fovFor = (aspect: number) => clamp((2 * Math.atan(Math.tan(0.31) / aspect) * 180) / Math.PI, 40, 74);
 
 export type Quality = 0 | 1 | 2;
+
+/** Where the subject sits on tall screens, unless its chapter says otherwise. */
+const LIFT = 0.2;
 
 export class World {
   private renderer: WebGLRenderer;
@@ -124,6 +132,8 @@ export class World {
   private size = new Vector2(1, 1);
   private pointer = new Vector2();
   private quality: Quality;
+  /** Lowered before the glow goes, on a handheld that can't keep up. */
+  private detail = 1;
   private view = new Matrix4();
   private logos: CanvasTexture | null = null;
 
@@ -132,12 +142,17 @@ export class World {
   tools: Vector3[] = [];
   /** Turns a longitude and latitude into a place in the scene (only when there's a trip). */
   town: ((at: [number, number]) => Vector3) | null = null;
+  /** Framed for a tall screen: the words are under the picture, not beside it. */
+  tall = false;
 
   constructor(
     canvas: HTMLCanvasElement,
     private script: Script,
-    quality: Quality,
+    private best: Quality,
+    /** A phone or a tablet: a small screen with a lot of pixels. */
+    private handheld: boolean,
   ) {
+    const quality = best;
     this.quality = quality;
     this.renderer = new WebGLRenderer({ canvas, antialias: quality < 2, powerPreference: 'high-performance', stencil: false });
     this.renderer.toneMapping = ACESFilmicToneMapping;
@@ -355,7 +370,7 @@ export class World {
     key(dark + 0.055, V(4.4, 4.1, CINEMA.screen - 11), V(LINE.first - 2.5, 2.9, LINE.z - 1), lineStart + 1);
 
     // the first print starts the tracking shot; the camera then keeps pace with the line
-    const away = tall ? 8.2 : 7.2;
+    const away = tall ? 6.6 : 7.2;
     script.photos.forEach((photo, i) => {
       key(dark + photo.at, V(alongX(i) + 0.5, 1.7, LINE.z + away), V(alongX(i) - 0.1, 1.35, LINE.z), lineStart + i * 2 + 3);
     });
@@ -406,16 +421,21 @@ export class World {
     /* ================= pins: posters, prints, tools ================= */
     const pose: Pose = { pos: V(0, 0, 0), look: V(0, 0, 0), head: 0 };
     const up = V(0, 1, 0);
+    // how much of the scene a tall screen shows, that far from the camera
+    const across = (distance: number) => 2 * distance * Math.tan((fovFor(aspect) * Math.PI) / 360) * aspect;
+    const near = tall ? 6 : 7;
+    // as wide as leaves a margin, but never so high that it runs into the words
+    const posterHeight = tall ? Math.min(0.6 * 1.5, 0.42 / aspect) * across(near) : 2.9;
     this.posters = script.films.map((p, i) => {
       this.track.at(films + p, pose);
       const side = i % 2 ? 1 : -1;
       const forward = pose.look.clone().sub(pose.pos).normalize();
       const right = forward.clone().cross(up).normalize();
-      const at = pose.pos.clone().addScaledVector(forward, tall ? 8 : 7).addScaledVector(right, side * (tall ? 0.55 : 1.15));
-      at.y += tall ? 0.15 : 0.1;
+      const at = pose.pos.clone().addScaledVector(forward, near).addScaledVector(right, side * (tall ? 0.4 : 1.15));
+      at.y += tall ? (0.08 * across(near)) / aspect : 0.1;
       if (at.z > walk - 4) at.z = Math.min(at.z, walk - 4);
       const turn = new Quaternion().setFromAxisAngle(up, side * -0.2);
-      return { matrix: new Matrix4().compose(at, turn, V(1, 1, 1)), height: tall ? 3.2 : 2.9 };
+      return { matrix: new Matrix4().compose(at, turn, V(1, 1, 1)), height: posterHeight };
     });
     this.prints = script.photos.map((photo, i) => {
       const height = Math.min(3.5, (tall ? 3.55 : 5.4) / photo.ratio);
@@ -425,29 +445,44 @@ export class World {
     this.tools = Array.from({ length: script.tools }, (_, i) => {
       // a loose spiral of names the camera flies through at the end of the corridor
       this.track.at(work + 0.79 + (i / script.tools) * 0.13, pose);
+      if (tall) {
+        // no room for a spiral: the names come down the frame in rows, left and right by turns.
+        // The camera climbs as it goes, so these numbers were picked to keep them from crossing on the way out
+        const forward = pose.look.clone().sub(pose.pos).normalize();
+        const right = forward.clone().cross(up).normalize();
+        const wide = across(11);
+        const row = 0.26 - (i % 7) * 0.07;
+        return pose.pos.clone().addScaledVector(forward, 11).addScaledVector(right, (i % 2 ? 0.1 : -0.36) * wide).addScaledVector(up, (row * wide) / aspect);
+      }
       const angle = i * 2.4;
       const r = 1.5 + (i % 3) * 0.55;
-      const across = Math.cos(angle) * r;
+      const out = Math.cos(angle) * r;
       // a name runs to the right of its point, so the left ones start further out to clear the line of light
-      const x = tall ? across * 0.7 : across < 0 ? across * 0.75 - 2.3 : across * 0.9 + 0.9;
+      const x = out < 0 ? out * 0.75 - 2.3 : out * 0.9 + 0.9;
       return V(pose.pos.x + x, 0.6 + Math.sin(angle) * r * 0.9, pose.pos.z - 9 - (i % 4) * 1.2);
     });
     this.tall = tall;
   }
 
-  private tall = false;
-
   resize(width: number, height: number, ratio: number) {
     const aspect = width / height;
     this.size.set(width, height);
     this.camera.aspect = aspect;
-    // tall screens get a wider lens, so the subject still fits across
-    this.camera.fov = clamp((2 * Math.atan(Math.tan(0.31) / aspect) * 180) / Math.PI, 40, 74);
+    this.camera.fov = fovFor(aspect);
     if (aspect < 0.9 !== this.tall) this.rebuild(aspect);
-    const cap = this.quality === 2 ? 1.75 : this.quality === 1 ? 1.25 : 1;
-    this.renderer.setPixelRatio(Math.min(ratio, cap));
+    this.renderer.setPixelRatio(Math.min(ratio, this.cap(width * height)) * this.detail);
     this.renderer.setSize(width, height, false);
     this.compose(width, height);
+  }
+
+  /**
+   * Device pixels per CSS pixel, at most. A phone's screen is small but has three of them, and at one it
+   * looks out of focus, so a handheld gets as many as fit a budget for the whole frame.
+   */
+  private cap(area: number): number {
+    if (this.quality === 2) return 1.75;
+    if (!this.handheld) return this.quality === 1 ? 1.25 : 1;
+    return this.quality === 1 ? clamp(Math.sqrt(2_000_000 / area), 1.25, 2) : clamp(Math.sqrt(1_000_000 / area), 1, 1.5);
   }
 
   private rebuild(aspect: number) {
@@ -470,7 +505,9 @@ export class World {
     }
     const ratio = this.renderer.getPixelRatio();
     if (!this.composer) {
-      const target = new WebGLRenderTarget(width * ratio, height * ratio, { type: HalfFloatType, samples: this.quality === 2 ? 4 : 0 });
+      // a phone's thin lines need smoothing as much as a big screen's do, and it has few enough pixels to afford it
+      const smoothed = this.quality === 2 || (this.handheld && width * height < 500_000);
+      const target = new WebGLRenderTarget(width * ratio, height * ratio, { type: HalfFloatType, samples: smoothed ? 4 : 0 });
       this.composer = new EffectComposer(this.renderer, target);
       this.composer.addPass(new RenderPass(this.scene, this.camera));
       this.bloom = new UnrealBloomPass(new Vector2(width / 2, height / 2), 0.36, 0.7, 0.6);
@@ -484,11 +521,22 @@ export class World {
     this.bloom?.setSize((width * ratio) / 2, (height * ratio) / 2);
   }
 
-  /** One step down when the device can't keep up. Returns the new level. */
-  soften(ratio: number): Quality {
-    if (this.quality > 0) this.quality = (this.quality - 1) as Quality;
+  /** One step down when the device can't keep up: on a handheld fewer pixels first, and the glow goes last. */
+  soften(ratio: number) {
+    if (this.quality === 0) return;
+    if (this.handheld && this.quality === 1 && this.detail === 1 && this.renderer.getPixelRatio() > 1.6) this.detail = 0.75;
+    else {
+      this.quality = (this.quality - 1) as Quality;
+      this.detail = 1;
+    }
     this.resize(this.size.x, this.size.y, ratio);
-    return this.quality;
+  }
+
+  /** Back to the best picture, when a lesser one turned out to be no faster. */
+  restore(ratio: number) {
+    this.quality = this.best;
+    this.detail = 1;
+    this.resize(this.size.x, this.size.y, ratio);
   }
 
   point(x: number, y: number) {
@@ -530,7 +578,7 @@ export class World {
     camera.rotateZ(clamp(speed * -0.05, -0.05, 0.05));
     camera.updateProjectionMatrix();
     // slide the picture sideways (or up, on tall screens) to leave room for the words
-    const shift = this.tall ? [0, 0.2] : [here.shift[0] + (after.shift[0] - here.shift[0]) * mix, here.shift[1] + (after.shift[1] - here.shift[1]) * mix];
+    const shift = this.tall ? [0, (here.lift ?? LIFT) + ((after.lift ?? LIFT) - (here.lift ?? LIFT)) * mix] : [here.shift[0] + (after.shift[0] - here.shift[0]) * mix, here.shift[1] + (after.shift[1] - here.shift[1]) * mix];
     camera.projectionMatrix.elements[8] = -shift[0];
     camera.projectionMatrix.elements[9] = -shift[1];
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
@@ -540,7 +588,7 @@ export class World {
 
     this.view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
     if (this.composer) {
-      if (this.lensPass) this.lensPass.uniforms.uSpeed.value = clamp(Math.abs(speed), 0, 1);
+      if (this.lensPass) this.lensPass.uniforms.uSpeed.value = clamp(Math.abs(speed), 0, 1) * (this.tall ? 0.4 : 1); // a flick of the thumb is always fast
       this.composer.render();
     } else this.renderer.render(this.scene, camera);
   }

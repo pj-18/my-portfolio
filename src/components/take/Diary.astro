@@ -53,7 +53,7 @@ const next = booked[0];
           return (
             <li data-film={at(i).toFixed(4)}>
               <a class="poster" href={film.url} target="_blank" rel="noopener noreferrer" aria-label={`${film.title}, my diary entry on Letterboxd`}>
-                <img src={art?.src} srcset={art?.srcset} sizes="(min-width: 48rem) 28rem, 60vw" width="600" height="900" alt="" loading="lazy" decoding="async" />
+                <img src={art?.src} srcset={art?.srcset} sizes="(min-width: 48rem) 28rem, 72vw" width="600" height="900" alt="" loading="lazy" decoding="async" />
               </a>
               <div class="beat label" data-beat={span(i)}>
                 <p class="label__meta">Watched {dayMonthYear(film.watched)}{film.liked && ', loved it'}</p>

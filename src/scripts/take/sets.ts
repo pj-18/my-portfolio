@@ -313,12 +313,13 @@ export function makeSigns(texture: Texture, { grid, count }: Sheet, tall: boolea
   for (let i = 0; i < count; i++) {
     const side = i % 2 ? 1 : -1;
     const high = Math.floor(i / 2) % 2 === 0;
-    // the words are bottom left, so that wall keeps its signs up out of their way
-    const y = side < 0 || tall ? (high ? 2 : 1.1) : high ? 1.7 : -0.7;
+    // the words are bottom left, so that wall keeps its signs up out of their way.
+    // A tall screen has height to spare and no width: three rows, closer in
+    const y = tall ? [2.7, 0.4, 1.55][i % 3] : side < 0 ? (high ? 2 : 1.1) : high ? 1.7 : -0.7;
     const z = SIGNS.from + (i / Math.max(1, count - 1)) * (SIGNS.to - SIGNS.from);
     q.setFromAxisAngle(up, side * -SIGNS.turn);
     const slot = count - 1 - i; // drawn far to near, so the near ones cover the far ones
-    mesh.setMatrixAt(slot, m.compose(new Vector3(side * (tall ? 3.4 : 4.5), y, z), q, one));
+    mesh.setMatrixAt(slot, m.compose(new Vector3(side * (tall ? 2.4 : 4.5), y, z), q, one));
     cells.set([i % grid, grid - 1 - Math.floor(i / grid)], slot * 2); // the texture's first row is its top one
   }
   plane.setAttribute('aCell', new InstancedBufferAttribute(cells, 2));

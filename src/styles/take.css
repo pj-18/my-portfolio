@@ -1014,6 +1014,24 @@ html:not(.take) .tags--towns {
     grid-column: 2;
   }
 
+  /* there's room for how far in we are, but not for how long it all is */
+  .take .bar {
+    grid-template-columns: auto 1fr auto;
+  }
+
+  .take .bar__time {
+    display: block;
+    justify-self: center;
+  }
+
+  .take .bar__time i {
+    display: none;
+  }
+
+  .take .bar__index {
+    grid-column: 3;
+  }
+
   .take .rail:not(.index-open *) {
     display: none;
   }
@@ -1029,14 +1047,71 @@ html:not(.take) .tags--towns {
     left: var(--edge);
   }
 
-  .take .ch__stage::before {
-    height: 62%;
-    background: linear-gradient(transparent, rgb(5 3 4 / 0.62) 45%, rgb(5 3 4 / 0.9));
+  /* the words are under the picture, so each passage brings a shade just as tall as it is */
+  .take .ch__stage::before,
+  .take #work .ch__stage::before {
+    width: 100%;
+    height: 24%;
+    background: linear-gradient(transparent, rgb(5 3 4 / 0.6));
   }
 
-  .take #work .ch__stage::before {
-    height: 72%;
-    background: linear-gradient(transparent, rgb(3 5 4 / 0.8) 26%, rgb(3 5 4 / 0.93));
+  .take .beat::before {
+    content: '';
+    position: absolute;
+    z-index: -1;
+    inset: -5.5rem calc(var(--edge) * -1) calc((var(--edge) + 80px + env(safe-area-inset-bottom)) * -1);
+    background: linear-gradient(transparent, rgb(5 3 4 / 0.6) 6.5rem, rgb(5 3 4 / 0.8));
+    pointer-events: none;
+  }
+
+  .take .ch--opening .beat::before,
+  .take .ch--fin .beat::before {
+    opacity: 0.6;
+  }
+
+  /* three rows, as on a big screen: the longest is 7.7 times as wide as its letters are high */
+  .take .ch--opening .hero__title.hero__title {
+    font-size: 11.3vw;
+  }
+
+  .take .ch--opening .hero__rest.hero__rest {
+    display: inline;
+  }
+
+  .take .stats {
+    flex-wrap: nowrap;
+    column-gap: 1.6rem;
+  }
+
+  /* the names cross the line of light and the cinema's screen here */
+  .take .tag[data-tool] {
+    font-size: 1rem;
+    font-weight: 450;
+    text-shadow: 0 0 10px #000, 0 0 3px #000;
+  }
+
+  /* laid out near the size they are seen at: shrinking them a lot makes them shimmer */
+  .take .poster {
+    width: 18rem;
+    height: 27rem;
+    border-radius: 6px;
+    box-shadow:
+      0 0 0 1px rgb(255 214 160 / 0.22),
+      0 0 62px rgb(255 160 60 / 0.22);
+  }
+
+  .take .print {
+    width: calc(22rem * var(--ratio));
+    height: 22rem;
+    padding: 0.66rem;
+    box-shadow: 0 0 58px rgb(255 50 20 / 0.24);
+  }
+
+  .take .print::before,
+  .take .print::after {
+    top: -0.8rem;
+    width: 0.5rem;
+    height: 1.8rem;
   }
 
   .take .cue {
@@ -1045,6 +1120,29 @@ html:not(.take) .tags--towns {
 
   .label__take--long {
     font-size: 1rem;
+  }
+}
+
+/* tablets held upright: framed like a phone, so the shade stays low there too */
+@media (min-width: 48.01rem) and (max-aspect-ratio: 9 / 10) {
+  .take .ch__stage::before,
+  .take #work .ch__stage::before {
+    height: 46%;
+  }
+
+  .take .ch--opening .hero__title.hero__title {
+    font-size: 10vw;
+  }
+
+  .take .ch--opening .hero__rest.hero__rest {
+    display: inline;
+  }
+}
+
+/* the narrowest phones: the name and the chapters button need the whole bar */
+@media (max-width: 21rem) {
+  .take .bar__time {
+    display: none;
   }
 }
 
@@ -1251,10 +1349,6 @@ html:not(.take) .tags--towns {
 @media (max-height: 38rem) {
   .take .ch--opening .hero__kicker.hero__kicker {
     display: none;
-  }
-
-  .take .ch--opening .hero__title.hero__title {
-    font-size: clamp(2.6rem, 15vw, 3rem);
   }
 
   .take .ch--opening .hero__foot.hero__foot {

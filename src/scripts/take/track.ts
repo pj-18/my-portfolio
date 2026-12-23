@@ -1,7 +1,7 @@
 /**
  * The camera's path. Time `u` is "chapter index + how far through that chapter", so 2.5 is the
  * middle of the third chapter. Between keys the camera follows a smooth curve; a key marked `cut`
- * starts a new shot, so the camera jumps there instead of gliding (hidden by the flash in main.ts).
+ * starts a new shot, so the camera jumps there instead of gliding.
  */
 import { Vector3 } from 'three';
 

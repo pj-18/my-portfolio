@@ -180,7 +180,8 @@ export function makeIris(at: Vector3, color: Color): Iris {
 
 /* ---------- the day job: a corridor of code, passing line by line ---------- */
 
-export const CORRIDOR = { from: -10, to: -74 };
+/** The ceiling stops short: the camera and the line come up through there, on their way to the cinema. */
+export const CORRIDOR = { from: -10, to: -74, ceiling: -58 };
 
 export function makeCorridor(): Group {
   const next = random(11);
@@ -190,12 +191,12 @@ export function makeCorridor(): Group {
     if (floor) q.setFromAxisAngle(new Vector3(0, 0, 1), Math.PI / 2);
     spots.push({ m: new Matrix4().compose(new Vector3(x, y, z - length / 2), q, new Vector3(1, 1, length)), seed: next() });
   };
-  const line = (x: number, y: number, floor: boolean) => {
+  const line = (x: number, y: number, floor: boolean, to = CORRIDOR.to) => {
     let z = CORRIDOR.from - next() * 3;
-    while (z > CORRIDOR.to) {
+    while (z > to) {
       z -= Math.floor(next() * 4) * 0.55; // indentation
       const words = 2 + Math.floor(next() * 5);
-      for (let i = 0; i < words && z > CORRIDOR.to; i++) {
+      for (let i = 0; i < words && z > to; i++) {
         const length = 0.35 + next() ** 2 * 2.1;
         add(x, y, z, length, floor);
         z -= length + 0.22;
@@ -209,7 +210,7 @@ export function makeCorridor(): Group {
   }
   for (let x = -4.6; x <= 4.7; x += 0.62) {
     line(x, -3.4, true);
-    line(x, 3.5, true);
+    line(x, 3.5, true, CORRIDOR.ceiling);
   }
 
   const mesh = new InstancedMesh(
@@ -254,14 +255,15 @@ export function makeCorridor(): Group {
 
 /* ---------- the film diary: down the aisle, into the screen ---------- */
 
-export const CINEMA = { from: -84, to: -142, screen: -152 };
+/** `touch` is where the line of light meets the screen, and burns through it. */
+export const CINEMA = { from: -84, to: -142, screen: -152, touch: { x: -0.3, y: 5.1 } };
 /** Raked seating: the floor drops towards the screen. */
 export const floorAt = (z: number) => 3.4 * Math.max(0, Math.min(1, (z - CINEMA.to) / (CINEMA.from - CINEMA.to)));
 
 export interface Cinema {
   group: Group;
-  /** 3, 2, 1: which leader frame is on the screen, and how bright it burns. */
-  count(n: number, light: number): void;
+  /** 3, 2, 1: which leader frame is on the screen, how bright it is, and how wide a hole the line has burned in it. */
+  count(n: number, light: number, hole: number): void;
 }
 
 export function makeCinema(): Cinema {
@@ -284,10 +286,18 @@ export function makeCinema(): Cinema {
   group.add(seats);
 
   const length = CINEMA.from - CINEMA.screen + 12;
-  const floor = new Mesh(new PlaneGeometry(40, length, 1, 60).rotateX(-Math.PI / 2), new MeshStandardMaterial({ color: 0x14080d, roughness: 0.9 }));
+  const floor = new Mesh(new PlaneGeometry(40, length, 1, 60).rotateX(-Math.PI / 2), new MeshStandardMaterial({ color: 0x14080d, roughness: 0.9, vertexColors: true, transparent: true }));
   floor.position.z = CINEMA.from + 8 - length / 2;
   const at = floor.geometry.attributes.position;
-  for (let i = 0; i < at.count; i++) at.setY(i, floorAt(at.getZ(i) + floor.position.z));
+  // it comes up out of the dark, so the way in from the corridor has no edge
+  const shade: number[] = [];
+  for (let i = 0; i < at.count; i++) {
+    const z = at.getZ(i) + floor.position.z;
+    at.setY(i, floorAt(z));
+    shade.push(1, 1, 1, Math.min(1, Math.max(0, (CINEMA.from + 7 - z) / 8)) ** 2);
+  }
+  floor.geometry.setAttribute('color', new Float32BufferAttribute(shade, 4));
+  floor.renderOrder = -1; // under the lamps' glow
   floor.geometry.computeVertexNormals();
   group.add(floor);
 
@@ -318,8 +328,9 @@ export function makeCinema(): Cinema {
     ctx.font = `600 ${s * 0.4}px "Archivo Variable", "Arial", sans-serif`;
     [0, 1, 2].forEach((i) => ctx.fillText(String(i + 1), ((i % 2) + 0.5) * (s / 2), (Math.floor(i / 2) + 0.53) * (s / 2)));
   });
-  const uniforms = { ...shared, uDigits: { value: digits }, uCount: { value: 3 }, uLight: { value: 1 } };
+  const uniforms = { ...shared, uDigits: { value: digits }, uCount: { value: 3 }, uLight: { value: 1 }, uHole: { value: 0 } };
   const size = { w: 27, h: 11.4 };
+  const middle = 6;
   const screen = new Mesh(
     new PlaneGeometry(size.w, size.h),
     new ShaderMaterial({
@@ -327,12 +338,19 @@ export function makeCinema(): Cinema {
       vertexShader: /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
       fragmentShader: /* glsl */ `
         uniform sampler2D uDigits;
-        uniform float uCount, uTime, uLight;
+        uniform float uCount, uTime, uLight, uHole;
         varying vec2 vUv;
         ${noise}
         float ring(float d, float r) { return smoothstep(0.02, 0.0, abs(d - r)); }
         void main() {
-          vec2 p = (vUv - 0.5) * vec2(${size.w.toFixed(1)}, ${size.h.toFixed(1)}) * 0.2;
+          vec2 at = (vUv - 0.5) * vec2(${size.w.toFixed(1)}, ${size.h.toFixed(1)});
+          // the frame melts where the line of light touches it: how far this pixel is from the hole's ragged edge
+          vec2 burnt = at - vec2(${CINEMA.touch.x.toFixed(2)}, ${(CINEMA.touch.y - middle).toFixed(2)});
+          float ragged = (vnoise(burnt * 1.3 + 40.0) - 0.5) * 1.1 + (vnoise(burnt * 4.5 + 90.0) - 0.5) * 0.35;
+          float edge = length(burnt) + ragged * min(1.0, uHole) - uHole;
+          float burning = smoothstep(0.0, 0.15, uHole);
+          if (burning > 0.0 && edge < 0.0) discard;
+          vec2 p = at * 0.2;
           float d = length(p);
           float sweep = fract(atan(p.x, p.y) / 6.28318 - uTime * 0.22);
           float light = mix(0.62, 0.86, sweep);
@@ -349,12 +367,16 @@ export function makeCinema(): Cinema {
           light *= 1.0 - ink * 0.86;
           light *= 0.93 + 0.07 * vnoise(vUv * 420.0 + floor(uTime * 12.0) * 7.0);
           light *= 1.0 - dot(vUv - 0.5, vUv - 0.5) * 0.9;
-          gl_FragColor = vec4(vec3(1.0, 0.9, 0.76) * light * 0.62 * uLight, 1.0);
+          vec3 color = vec3(1.0, 0.9, 0.76) * light * 0.62 * uLight;
+          // scorched brown around the hole, and white-hot at its rim
+          color *= mix(vec3(1.0), mix(vec3(0.1, 0.03, 0.01), vec3(1.0), smoothstep(0.05, 1.5, edge)), burning);
+          color += (vec3(1.0, 0.3, 0.05) * exp(-edge * 4.0) * 1.1 + vec3(1.0, 0.75, 0.4) * exp(-edge * 22.0) * 3.0) * burning;
+          gl_FragColor = vec4(color, 1.0);
           ${output}
         }`,
     }),
   );
-  screen.position.set(0, 6, CINEMA.screen);
+  screen.position.set(0, middle, CINEMA.screen);
   group.add(screen);
 
   const spill = new PointLight(0xffdcb0, 900, 75, 1.65);
@@ -400,10 +422,12 @@ export function makeCinema(): Cinema {
 
   return {
     group,
-    count(n, light) {
+    count(n, light, hole) {
       uniforms.uCount.value = n;
       uniforms.uLight.value = light;
-      spill.intensity = 900 * Math.min(1, light);
+      uniforms.uHole.value = hole;
+      // what's left of the screen lights the room, and must not reach the darkroom behind it
+      spill.intensity = 900 * Math.min(1, light) * Math.max(0, 1 - hole / 5);
     },
   };
 }
@@ -504,19 +528,20 @@ export function makeRecord(song: string, at: Vector3): Turntable {
 
 /* ---------- the darkroom: the thread is the drying line ---------- */
 
-export const LINE = { y: 3.2, z: -236, from: -8 };
+/** Right behind the cinema's screen, and off to the side the line bends to. The first print hangs at `first`. */
+export const LINE = { y: 3.2, z: -180, from: 4, first: 12 };
 
 export function makeDarkroom(to: number): { group: Group; sway(time: number): void } {
   const group = new Group();
   const next = random(5);
-  const count = 46;
+  const count = 52;
   const papers = new InstancedMesh(new PlaneGeometry(1, 1), new MeshStandardMaterial({ color: 0x4a1a14, roughness: 0.9, side: DoubleSide, envMapIntensity: 0.3 }), count);
   papers.instanceMatrix.setUsage(DynamicDrawUsage);
   papers.frustumCulled = false;
   const spots = Array.from({ length: count }, (_, i) => {
     const row = i % 3;
     const h = 1.8 + next() * 1.6;
-    return { x: LINE.from - 6 + ((i + next()) / count) * (to - LINE.from + 24), y: LINE.y + 1.2 + row * 1.4, z: LINE.z - 6 - row * 5, w: h * (next() > 0.5 ? 1.45 : 0.7), h, phase: next() * 7 };
+    return { x: LINE.from - 18 + ((i + next()) / count) * (to - LINE.from + 36), y: LINE.y + 1.2 + row * 1.4, z: LINE.z - 6 - row * 5, w: h * (next() > 0.5 ? 1.45 : 0.7), h, phase: next() * 7 };
   });
   const m = new Matrix4();
   const q = new Quaternion();
@@ -533,7 +558,7 @@ export function makeDarkroom(to: number): { group: Group; sway(time: number): vo
 
   const wire = new MeshBasicMaterial({ color: 0x5a0d06 });
   for (let row = 0; row < 3; row++) {
-    const line = new Mesh(new BoxGeometry(to - LINE.from + 40, 0.02, 0.02), wire);
+    const line = new Mesh(new BoxGeometry(to - LINE.from + 70, 0.02, 0.02), wire);
     line.position.set((to + LINE.from) / 2, LINE.y + 1.2 + row * 1.4, LINE.z - 6 - row * 5);
     group.add(line);
   }
@@ -568,7 +593,7 @@ export interface Land {
   place(at: [number, number]): Vector3;
 }
 
-const LAND = { width: 64, height: 56, y: -34, top: -345 };
+const LAND = { width: 64, height: 56, y: -34, top: LINE.z - 109 };
 
 export function makeLand(road: RoadData, east: number): Land {
   const [[w, s], [e, n]] = road.box;

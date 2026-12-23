@@ -7,10 +7,10 @@ The home page is **one take**: a single camera move that follows a line of light
 | Chapter | What the light does |
 | --- | --- |
 | Opening | It comes out of a camera iris, and the camera goes in through it. |
-| The day job | A flaky red signal in a corridor of code. As the tests pass, it settles and the walls turn green. |
-| The film diary | Down the aisle of a cinema, past the latest films from Letterboxd, and into the screen. |
-| The darkroom | It's the drying line. Photos develop as they reach the middle; tap one to open it. |
-| The soundtrack | It's the groove on a record: top artists and songs from Last.fm (left out until there is data). |
+| The day job | A flaky red signal in a corridor of code. As the tests pass, it settles and the walls turn green. Then it climbs out into the cinema. |
+| The film diary | Down the aisle, past the latest films from Letterboxd, and it burns a hole in the screen for the camera to follow it through. |
+| The darkroom | It bends round to become the drying line. Photos develop as they reach the middle; tap one to open it. |
+| The soundtrack | It drops off the end of the drying line and becomes the groove on a record: top artists and songs from Last.fm (left out until there is data). |
 | On the road | It draws the latest trip's real route over the hills, day by day. |
 | Fin. | Back to the iris, which closes. |
 

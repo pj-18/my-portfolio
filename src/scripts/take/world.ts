@@ -181,7 +181,10 @@ export class World {
     const flaky = { from: knots.length, to: 0 };
     const green = color('green');
     for (let z = CORRIDOR.from; z > CORRIDOR.to; z -= 4) {
-      knot(V((next() - 0.5) * 2 + (tall ? 0 : 0.8), -0.9 + (next() - 0.5) * 1.5, z), green);
+      // it wanders, then steadies and climbs, to come out on top of the cinema's floor and not under it
+      const stray = 1 - smooth(-54, -70, z);
+      const climb = 4.35 * clamp((-54 - z) / 22);
+      knot(V((next() - 0.5) * (0.7 + 1.3 * stray) + (tall ? 0 : 0.8) * stray, -0.9 + (next() - 0.5) * 1.5 * stray + climb, z), green);
     }
     flaky.to = knots.length;
     this.show(makeCorridor(), top + 0.15, work + 1.12);
@@ -194,41 +197,47 @@ export class World {
       },
     });
 
-    /* ---- the diary: down the aisle and into the screen ---- */
+    /* ---- the diary: down the aisle and through the screen ---- */
     const films = this.index('films');
     const amber = color('amber');
+    const red = color('red');
     const aisle = knots.length;
-    knot(V(0.4, 1, -80), amber);
+    knot(V(0.2, 3.64, CINEMA.from + 7.5), amber);
     for (let z = CINEMA.from - 2; z > CINEMA.to; z -= 7) knot(V(Math.sin(z * 0.11) * 0.8, floorAt(z) + 0.22, z), amber, 0.9);
-    knot(V(0, 2, -147), amber);
-    const intoScreen = knot(V(0, 6, CINEMA.screen + 0.5), color('magenta'), 1.4);
+    knot(V(-0.1, 1.9, CINEMA.screen + 5.5), amber);
+    const intoScreen = knot(V(CINEMA.touch.x, CINEMA.touch.y, CINEMA.screen), magenta, 1.4);
+    // out the other side, and round to the right to become the drying line
+    knot(V(-0.1, 4.9, CINEMA.screen - 7), magenta.clone().lerp(red, 0.6), 1.2);
+    knot(V(1.2, 4.3, CINEMA.screen - 15), red);
+    knot(V(4.4, 3.7, LINE.z + 5), red, 0.8);
     const cinema = makeCinema();
     this.show(cinema.group, work + 0.72, films + 1);
     this.live.push({
       tick: (u) => {
         const p = u - films;
-        // the screen dims behind the last words of the chapter, then burns out into the next one
-        const dim = 1 - 0.88 * smooth(0.8, 0.85, p) * (1 - smooth(0.955, 0.985, p));
-        cinema.count(p < 0.42 ? 3 : p < 0.8 ? 2 : 1, dim + 1.6 * smooth(0.965, 1, p));
+        // the screen dims behind the last words of the chapter, then the line burns a hole in it for the camera to follow
+        const dim = 1 - 0.88 * smooth(0.8, 0.85, p) * (1 - smooth(0.945, 0.975, p));
+        cinema.count(p < 0.42 ? 3 : p < 0.8 ? 2 : 1, dim, 16 * clamp((p - 0.943) / 0.057) ** 2.2);
       },
     });
 
     /* ---- the darkroom: the drying line ---- */
     const dark = this.index('darkroom');
-    const red = color('red');
     const count = script.photos.length;
     const gap = 6.6;
-    const lineEnd = Math.max(1, count) * gap + 4;
+    const alongX = (i: number) => LINE.first + i * gap;
+    const lastPrint = alongX(Math.max(1, count) - 1);
+    const lineEnd = lastPrint + gap + 4;
     const lineStart = knots.length;
-    knot(V(LINE.from - 6, LINE.y + 0.6, LINE.z), red);
     for (let i = 0; i < count; i++) {
-      knot(V(i * gap - gap / 2, LINE.y + 0.2, LINE.z), red, 0.7);
-      knot(V(i * gap, LINE.y, LINE.z), red, 0.7);
+      knot(V(alongX(i) - gap / 2, LINE.y + 0.2, LINE.z), red, 0.7);
+      knot(V(alongX(i), LINE.y, LINE.z), red, 0.7);
     }
-    knot(V(lineEnd - 2, LINE.y + 0.4, LINE.z), red, 0.8);
     const darkroom = makeDarkroom(lineEnd);
-    this.show(darkroom.group, dark - 0.3, dark + 1.15);
-    this.live.push({ tick: (u, time) => u > dark - 0.3 && u < dark + 1.15 && darkroom.sway(time) });
+    // not before the screen fills the frame, or the lamps would show on either side of it
+    const [lit, unlit] = [dark - 0.06, dark + 1.15];
+    this.show(darkroom.group, lit, unlit);
+    this.live.push({ tick: (u, time) => u > lit && u < unlit && darkroom.sway(time) });
 
     /* ---- the soundtrack: the line runs out, drops, and becomes the groove ---- */
     const cyan = color('cyan');
@@ -236,20 +245,22 @@ export class World {
     const deck = V(lineEnd + 3.4, -12, LINE.z - 19);
     const onDeck = (x: number, y: number, z: number) => V(deck.x + x, deck.y + y, deck.z + z);
     let groove = 0;
+    const drop = knots.length;
+    knot(V(lastPrint + 3.6, 3.15, LINE.z), red, 0.7);
     if (music >= 0) {
       const { radius, label } = RECORD;
-      // over the camera's right shoulder, clear of the words, then level with the record before it lands
-      knot(onDeck(7, 13.5, 20), cyan, 0.8);
-      knot(onDeck(14.5, 6.5, 13), cyan, 0.8);
-      knot(onDeck(13.5, 1.6, 5), cyan, 0.75);
-      knot(onDeck(12.85, 0.3, 0.5), cyan, 0.75);
-      groove = knots.length;
+      // down in front of the camera, to land on the near side and sweep round the rim. The camera then
+      // passes over it, so the fall is out of the picture before the words change
+      knot(onDeck(-8.2, 12.9, 20.3), color('orchid'), 0.75);
+      knot(onDeck(-3, 3.9, 14.9), color('violet'), 0.8);
+      knot(onDeck(4, 0.25, 12.6), cyan, 0.8);
       const turns = 3;
-      for (let i = 0; i <= turns * 14; i++) {
-        const f = i / (turns * 14);
-        const angle = -0.2 - f * turns * Math.PI * 2;
-        const r = radius - 0.5 - f * (radius - label - 1);
-        knot(onDeck(Math.cos(angle) * r, 0.06, Math.sin(angle) * r), cyan, 0.75);
+      const step = (Math.PI * 2) / 14;
+      for (let i = -2; i <= turns * 14; i++) {
+        if (i === 0) groove = knots.length;
+        const angle = -0.2 - i * step;
+        const r = radius - 0.5 - Math.max(0, i / (turns * 14)) * (radius - label - 1);
+        knot(onDeck(Math.cos(angle) * r, i === -2 ? 0.2 : 0.06, Math.sin(angle) * r), cyan, 0.75);
       }
       knot(onDeck(4.3, 0.2, -2.9), cyan, 0.75);
       knot(onDeck(4.6, 1.8, -8), cyan);
@@ -271,7 +282,13 @@ export class World {
       const land = makeLand(script.road, east);
       this.town = land.place;
       this.show(land.group, road - 0.45, road + 1.6);
-      if (music < 0) knot(V(lineEnd + 5, 0, LINE.z - 22), color('mint'));
+      if (music < 0) {
+        // straight on from the darkroom: it drops, and the camera passes over it and follows it down
+        knot(V(lastPrint + 5.8, -2.5, LINE.z - 1), red.clone().lerp(color('amber'), 0.5), 0.9);
+        knot(V(lastPrint + 9.5, -8.5, LINE.z - 9), color('amber'));
+        knot(V(lastPrint + 14.5, -12.5, LINE.z - 23), color('mint'));
+        knot(V(lastPrint + 20, -16, LINE.z - 40), color('mint'));
+      }
       knot(V(east + 2, -20, LINE.z - 60), color('mint'));
       script.road.days.forEach((day, d) => {
         const c = color(day.accent);
@@ -290,7 +307,7 @@ export class World {
 
     /* ---- fin: up to the iris again, and it closes ---- */
     const fin = this.index('credits');
-    const last = V(east - 4, -6, road >= 0 ? -392 : music >= 0 ? -322 : -262);
+    const last = V(east - 4, -6, LINE.z - (road >= 0 ? 156 : music >= 0 ? 86 : 26));
     const rise = knots.length;
     knot(V(last.x + 5, last.y - 12, last.z + 24), magenta, 1.2);
     knot(V(last.x + 1.8, last.y - 3, last.z + 9), magenta, 1.4);
@@ -318,26 +335,28 @@ export class World {
     key(films + 0.14, V(0.2, 6.1, -86), V(0, 5, -130), aisle + 4);
     const walk = -87;
     key(films + 0.84, V(0, 3.1, -128), V(0, 5.2, CINEMA.screen), intoScreen - 1);
-    key(films + 0.96, V(0, 4.8, -141), V(0, 6, CINEMA.screen), intoScreen);
-    key(films + 1, V(0, 6, -148.5), V(0, 6, CINEMA.screen - 6), intoScreen);
+    // through the hole just above the line, and round the bend on the inside of it
+    key(films + 0.95, V(0.3, 5.2, CINEMA.screen + 12), V(-0.1, 5.5, CINEMA.screen - 2), intoScreen);
+    key(films + 1, V(0.9, 6.4, CINEMA.screen), V(1.6, 4.6, LINE.z + 10), intoScreen + 2.4);
+    key(dark + 0.055, V(4.4, 4.1, CINEMA.screen - 11), V(LINE.first - 2.5, 2.9, LINE.z - 1), lineStart + 1);
 
     // the first print starts the tracking shot; the camera then keeps pace with the line
     const away = tall ? 8.2 : 7.2;
-    key(dark, V(LINE.from - 1, 2.4, LINE.z + 15), V(LINE.from + 6, 1.8, LINE.z), lineStart + 3, true);
-    const alongX = (i: number) => i * gap;
     script.photos.forEach((photo, i) => {
-      key(dark + photo.at, V(alongX(i) + 0.5, 1.7, LINE.z + away), V(alongX(i) - 0.1, 1.35, LINE.z), lineStart + 2 + i * 2 + 2.6);
+      key(dark + photo.at, V(alongX(i) + 0.5, 1.7, LINE.z + away), V(alongX(i) - 0.1, 1.35, LINE.z), lineStart + i * 2 + 3);
     });
 
-    // past the last print the camera keeps going, and looks down
+    // past the last print the camera keeps going, and looks down along the line as it falls
     if (music >= 0) {
-      key(music + 0.04, onDeck(-3, 13.5, 25), onDeck(0, -0.5, 0), groove + 6);
+      key(dark + 0.985, V(lastPrint + 4.5, 3.2, LINE.z + 9.7), V(lastPrint + 7.5, -3.6, LINE.z - 4), drop + 3.2);
+      key(music + 0.05, tall ? onDeck(-1.5, 17.5, 32) : onDeck(-3.9, 14.5, 21.2), onDeck(tall ? 1.8 : 2.8, -0.5, 0), groove + 6);
       key(music + 0.32, onDeck(10.5, 5.2, 14), onDeck(-1.5, 0, -1), groove + 23);
       key(music + 0.62, onDeck(9.5, 3.8, 11), onDeck(-3, 0.4, -2), groove + 35);
       key(music + 0.86, onDeck(6, 6.5, 6), onDeck(-2.5, 1, -8), groove + 42);
     }
 
     if (road >= 0 && script.road && this.town) {
+      if (music < 0) key(dark + 0.98, V(lastPrint + 6, 3.2, LINE.z + 7.5), V(lastPrint + 8.5, -4.5, LINE.z - 6), drop + 2.2);
       const { days, from, to } = script.road;
       const middle = this.town([(script.road.box[0][0] + script.road.box[1][0]) / 2, (script.road.box[0][1] + script.road.box[1][1]) / 2]);
       key(road, V(lineEnd + 6, -4, LINE.z - (music < 0 ? 24 : 31)), V(middle.x + 12, middle.y, middle.z), dayHeads[0][0] - 1);
@@ -466,7 +485,7 @@ export class World {
       open?.(u);
       tick?.(u, time);
     }
-    for (const part of this.parts) part.object.visible = u >= part.from && u <= part.to;
+    this.stage(u);
 
     /* light and air drift from one chapter's mood to the next around the join */
     const i = clamp(Math.floor(u), 0, scenes.length - 1);
@@ -538,11 +557,30 @@ export class World {
     return { x: ((centre.x + 1) / 2) * this.size.x, y: ((1 - centre.y) / 2) * this.size.y, distance };
   }
 
-  /** Compile everything up front, so the first pass through a chapter doesn't stutter. */
+  /** Shows only the sets that are in play at this moment. */
+  private stage(u: number) {
+    for (const part of this.parts) part.object.visible = u >= part.from && u <= part.to;
+  }
+
+  /**
+   * Compile everything up front, so the first pass through a chapter doesn't stutter. Lit materials are
+   * compiled for a number of lights, so the moments where sets come and go around the darkroom each
+   * need their own pass: there's no cut there to hide a pause behind.
+   */
   async warm() {
-    for (const { object } of this.parts) object.visible = true;
+    const { renderer, scene, camera } = this;
     this.track.at(0, this.pose);
-    await this.renderer.compileAsync(this.scene, this.camera);
+    const dark = this.index('darkroom');
+    const moments = dark < 0 ? [0] : [0, dark - 0.03, dark + 0.03];
+    // materials also differ between drawing to the screen and drawing to the composer
+    const target = this.composer?.readBuffer ?? null;
+    const compiled = moments.map((u) => {
+      this.stage(u);
+      renderer.setRenderTarget(target);
+      return renderer.compileAsync(scene, camera);
+    });
+    renderer.setRenderTarget(null);
+    await Promise.all(compiled);
   }
 }
 

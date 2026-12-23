@@ -178,14 +178,6 @@ function film() {
     if (w.town) for (const { el, at } of towns) label(el, w.spot(w.town(at)), scene === road && u - scene > 0.1, 2, 90);
   };
 
-  /* the cut from the cinema screen into the next chapter goes through white */
-  const flash = () => {
-    if (!blackout || blackout.dataset.state) return;
-    const d = u - (films + 1);
-    const a = films >= 0 ? (d < 0 ? clamp(1 + d / 0.02) : clamp(1 - d / 0.045)) : 0;
-    blackout.style.opacity = a.toFixed(3);
-  };
-
   /* step the quality down if this device can't hold a steady picture */
   let slow = 0;
   let counted = 0;
@@ -218,7 +210,6 @@ function film() {
     world.point(pointer.sx, pointer.sy);
     world.frame(u, speed, (now - started) / 1000);
     pins(Math.floor(u));
-    flash();
     watch(ms);
   };
 
@@ -234,9 +225,15 @@ function film() {
   }
   requestAnimationFrame(loop);
 
-  /* Tabbing to something that isn't on screen yet rolls the film to it. */
+  /* Tabbing to something that isn't on screen yet rolls the film to it. Coming back to the window also
+     focuses whatever had focus before (often a title from a chapter link), and that must not move the film. */
+  let left: Element | null = null;
+  window.addEventListener('blur', () => (left = document.activeElement));
   document.addEventListener('focusin', (event) => {
     const el = event.target as HTMLElement;
+    const returning = el === left;
+    left = null;
+    if (returning) return;
     const item = el.closest<HTMLElement>('[data-film], [data-photo]');
     const beat = beats.find((b) => b.el === (item ? item.querySelector('[data-beat]') : el.closest('[data-beat]')));
     if (beat && !beat.el.classList.contains('on')) scrollToMoment(beat.scene, (beat.from + beat.to) / 2);
@@ -313,7 +310,6 @@ document.addEventListener('click', (event) => {
   if (scene < 0 || !root.classList.contains('take') || !blackout) return;
   event.preventDefault();
   history.pushState(null, '', id === 'top' ? location.pathname + location.search : `#${id}`);
-  blackout.dataset.state = 'cut';
   blackout.style.opacity = '1';
   window.setTimeout(() => {
     measure();
@@ -323,10 +319,7 @@ document.addEventListener('click', (event) => {
     heading?.focus({ preventScroll: true });
     // focusing a title rolls the film to the middle of its words (see focusin); the opening starts at the very top
     if (scene === 0) window.scrollTo({ top: 0, behavior: 'instant' });
-    window.setTimeout(() => {
-      blackout.style.opacity = '0';
-      window.setTimeout(() => delete blackout.dataset.state, 420);
-    }, 90);
+    window.setTimeout(() => (blackout.style.opacity = '0'), 90);
   }, 280);
 });
 

@@ -640,13 +640,9 @@ html:not(.take) .tags--towns {
   z-index: 30;
   inset: 0;
   display: block;
-  background: #fff3df;
+  background: #050304;
   opacity: 0;
   pointer-events: none;
-}
-
-.take .blackout[data-state] {
-  background: #050304;
   transition: opacity 0.26s ease;
 }
 

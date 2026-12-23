@@ -1,0 +1,275 @@
+---
+/** /marathons: film franchises from your Letterboxd lists, each film watched or not yet. */
+import Base from '../layouts/Base.astro';
+import TourBar from '../components/tours/TourBar.astro';
+import Stars from '../components/Stars.astro';
+import Icon from '../components/Icon.astro';
+import { site } from '../site.config';
+import { franchises, watchedCount } from '../lib/marathons';
+import { poster } from '../lib/films';
+
+const all = franchises.flatMap((f) => f.films);
+---
+
+<Base
+  title={`Marathons: film franchises, watched and not yet · ${site.name} (${site.nickname})`}
+  description={`The big film franchises and how far ${site.name} (${site.nickname}) has got through each, straight from Letterboxd.`}
+  intro={false}
+  skip="#main"
+  scene="films"
+>
+  <TourBar section={{ label: 'Marathons', path: 'marathons/' }} />
+  <main id="main" class="wrap marathons">
+    <header>
+      <p class="eyebrow reveal">Box sets</p>
+      <h1 class="marathons__title reveal">Marathons</h1>
+      <p class="marathons__lede reveal">The big franchises, and how far through each one I am.</p>
+      {
+        franchises.length > 0 && (
+          <>
+            <p class="marathons__total reveal">
+              {watchedCount(all)} of {all.length} films watched
+            </p>
+            <nav class="marathons__jump reveal" aria-label="Franchises">
+              {franchises.map((f) => (
+                <a class="pill" href={`#${f.slug}`}>
+                  {f.title}
+                </a>
+              ))}
+            </nav>
+          </>
+        )
+      }
+    </header>
+
+    {franchises.length === 0 && <p class="marathons__empty">No lists yet.</p>}
+
+    {
+      franchises.map((franchise) => {
+        const seen = watchedCount(franchise.films);
+        return (
+          <section class="set" id={franchise.slug} aria-labelledby={`${franchise.slug}-title`}>
+            <div class="set__head reveal">
+              <h2 id={`${franchise.slug}-title`} class="set__title">
+                {franchise.title}
+              </h2>
+              <p class="set__count">
+                {seen} / {franchise.films.length} watched
+              </p>
+              <span class="set__bar" aria-hidden="true">
+                <i style={`width: ${(seen / franchise.films.length) * 100}%`} />
+              </span>
+              <a class="set__link" href={franchise.url} target="_blank" rel="noopener noreferrer">
+                The list on Letterboxd <Icon name="arrow" />
+              </a>
+            </div>
+            <ol class="set__films">
+              {franchise.films.map((film) => {
+                const image = poster(film.poster, [150, 230, 300]);
+                return (
+                  <li class:list={['film', film.watched ? 'is-seen' : 'is-unseen']}>
+                    <a href={`https://letterboxd.com/film/${film.slug}/`} target="_blank" rel="noopener noreferrer">
+                      <span class="film__poster">
+                        {image ? (
+                          <img
+                            src={image.src}
+                            srcset={image.srcset}
+                            sizes="(min-width: 48rem) 9rem, 30vw"
+                            width="150"
+                            height="225"
+                            alt=""
+                            loading="lazy"
+                            decoding="async"
+                          />
+                        ) : (
+                          <span class="film__blank" aria-hidden="true">
+                            {film.title}
+                          </span>
+                        )}
+                      </span>
+                      <span class="film__title">{film.title}</span>
+                      {film.year && <span class="film__year">{film.year}</span>}
+                    </a>
+                    {film.watched != null && <p class="film__status">{film.watched ? '✓ Watched' : 'Not yet'}</p>}
+                    <Stars rating={film.rating} class="film__stars" />
+                  </li>
+                );
+              })}
+            </ol>
+          </section>
+        );
+      })
+    }
+  </main>
+</Base>
+
+<script>
+  import '../scripts/scenes';
+</script>
+
+<style>
+  .marathons {
+    padding-block: calc(5.5rem + env(safe-area-inset-top)) 4rem;
+  }
+
+  .marathons__title {
+    margin-top: 0.75rem;
+    font-family: var(--f-display);
+    font-size: clamp(3.2rem, 16vw, 8rem);
+    font-stretch: 62%;
+    font-weight: 850;
+    line-height: 0.84;
+    text-transform: uppercase;
+  }
+
+  .marathons__lede {
+    margin-top: 1rem;
+    max-width: 34ch;
+    font-family: var(--f-serif);
+    font-size: clamp(1.25rem, 4.6vw, 1.6rem);
+    line-height: 1.3;
+    color: var(--paper-dim);
+  }
+
+  .marathons__total,
+  .set__count {
+    font-family: var(--f-mono);
+    font-size: 0.68rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .marathons__total {
+    margin-top: 1.5rem;
+  }
+
+  .marathons__jump {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.6rem;
+    margin-top: 1rem;
+  }
+
+  .marathons__empty {
+    margin-top: 3rem;
+    color: var(--muted);
+  }
+
+  .set {
+    margin-top: clamp(3rem, 9vw, 5rem);
+    scroll-margin-top: 4.5rem;
+  }
+
+  .set__head {
+    display: grid;
+    justify-items: start;
+    gap: 0.6rem;
+  }
+
+  .set__title {
+    font-family: var(--f-display);
+    font-size: clamp(2rem, 8vw, 3.2rem);
+    font-stretch: 70%;
+    font-weight: 800;
+    line-height: 0.95;
+    text-transform: uppercase;
+  }
+
+  .set__bar {
+    width: min(100%, 22rem);
+    height: 6px;
+    overflow: hidden;
+    border-radius: 999px;
+    background: var(--line);
+  }
+
+  .set__bar i {
+    display: block;
+    height: 100%;
+    background: var(--magenta);
+  }
+
+  .set__link {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.9rem;
+    color: var(--paper-dim);
+  }
+
+  .set__films {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(min(6.5rem, 100%), 1fr));
+    gap: 1.25rem 0.75rem;
+    margin-top: 1.5rem;
+  }
+
+  @media (min-width: 48rem) {
+    .set__films {
+      grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+    }
+  }
+
+  .film a {
+    display: grid;
+    text-decoration: none;
+  }
+
+  .film__poster {
+    display: grid;
+    aspect-ratio: 2 / 3;
+    overflow: hidden;
+    border: 1px solid var(--line);
+    border-radius: 8px;
+  }
+
+  .film__poster img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .film__blank {
+    place-self: center;
+    padding: 0.5rem;
+    font-size: 0.8rem;
+    text-align: center;
+    color: var(--muted);
+  }
+
+  /* Only the poster fades: the title and "Not yet" stay readable. */
+  .is-unseen .film__poster {
+    filter: grayscale(1);
+    opacity: 0.4;
+  }
+
+  .is-unseen a:hover .film__poster,
+  .is-unseen a:focus-visible .film__poster {
+    filter: none;
+    opacity: 1;
+  }
+
+  .film__title {
+    margin-top: 0.5rem;
+    font-size: 0.85rem;
+    line-height: 1.25;
+  }
+
+  .film__year,
+  .film__status {
+    font-family: var(--f-mono);
+    font-size: 0.62rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+  }
+
+  .film__status {
+    margin-top: 0.35rem;
+  }
+
+  .is-seen .film__status {
+    color: var(--mint);
+  }
+</style>

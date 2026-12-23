@@ -4,6 +4,7 @@
  */
 import {
   ACESFilmicToneMapping,
+  CanvasTexture,
   Color,
   FogExp2,
   HalfFloatType,
@@ -13,6 +14,7 @@ import {
   PMREMGenerator,
   Quaternion,
   Scene,
+  SRGBColorSpace,
   Vector2,
   Vector3,
   WebGLRenderer,
@@ -28,6 +30,7 @@ import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { shared } from './glsl';
+import type { Sheet } from './logos';
 import {
   CINEMA,
   CORRIDOR,
@@ -41,6 +44,7 @@ import {
   makeIris,
   makeLand,
   makeRecord,
+  makeSigns,
   random,
   type RoadData,
 } from './sets';
@@ -54,6 +58,8 @@ export interface Script {
   films: number[];
   photos: { at: number; ratio: number }[];
   tools: number;
+  /** The stack's logos, for the corridor's walls. */
+  logos: Sheet | null;
   song: string;
   road: (RoadData & { from: number; to: number }) | null;
   /** The test beat: the corridor passes over this stretch of the chapter. */
@@ -119,6 +125,7 @@ export class World {
   private pointer = new Vector2();
   private quality: Quality;
   private view = new Matrix4();
+  private logos: CanvasTexture | null = null;
 
   posters: Pin[] = [];
   prints: Pin[] = [];
@@ -143,6 +150,11 @@ export class World {
     pmrem.dispose();
     this.dust = makeDust(quality === 0 ? 420 : 900);
     this.scene.add(this.dust);
+    if (script.logos) {
+      this.logos = new CanvasTexture(script.logos.canvas);
+      this.logos.colorSpace = SRGBColorSpace;
+      this.logos.anisotropy = 4;
+    }
     this.build(1.7);
   }
 
@@ -187,7 +199,9 @@ export class World {
       knot(V((next() - 0.5) * (0.7 + 1.3 * stray) + (tall ? 0 : 0.8) * stray, -0.9 + (next() - 0.5) * 1.5 * stray + climb, z), green);
     }
     flaky.to = knots.length;
-    this.show(makeCorridor(), top + 0.15, work + 1.12);
+    const corridor = makeCorridor();
+    if (script.logos && this.logos) corridor.add(makeSigns(this.logos, script.logos, tall));
+    this.show(corridor, top + 0.15, work + 1.12);
     const [runFrom, runTo] = script.run;
     this.live.push({
       tick: (u) => {
@@ -409,11 +423,14 @@ export class World {
       return { matrix: new Matrix4().compose(V(alongX(i), LINE.y - 0.06 - height / 2, LINE.z + 0.02), turn, V(1, 1, 1)), height };
     });
     this.tools = Array.from({ length: script.tools }, (_, i) => {
-      // a loose spiral of words the camera flies through at the end of the corridor
+      // a loose spiral of names the camera flies through at the end of the corridor
       this.track.at(work + 0.79 + (i / script.tools) * 0.13, pose);
       const angle = i * 2.4;
       const r = 1.5 + (i % 3) * 0.55;
-      return V(pose.pos.x + Math.cos(angle) * r * (tall ? 0.7 : 1.35), 0.6 + Math.sin(angle) * r * 0.9, pose.pos.z - 9 - (i % 4) * 1.2);
+      const across = Math.cos(angle) * r;
+      // a name runs to the right of its point, so the left ones start further out to clear the line of light
+      const x = tall ? across * 0.7 : across < 0 ? across * 0.75 - 2.3 : across * 0.9 + 0.9;
+      return V(pose.pos.x + x, 0.6 + Math.sin(angle) * r * 0.9, pose.pos.z - 9 - (i % 4) * 1.2);
     });
     this.tall = tall;
   }
@@ -570,6 +587,7 @@ export class World {
   async warm() {
     const { renderer, scene, camera } = this;
     this.track.at(0, this.pose);
+    if (this.logos) renderer.initTexture(this.logos);
     const dark = this.index('darkroom');
     const moments = dark < 0 ? [0] : [0, dark - 0.03, dark + 0.03];
     // materials also differ between drawing to the screen and drawing to the composer

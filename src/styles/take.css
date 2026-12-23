@@ -570,6 +570,18 @@ html:not(.take) .tags {
   font-weight: 300;
 }
 
+.tag[data-tool] {
+  display: flex;
+  align-items: center;
+  gap: 0.45em;
+}
+
+.tag__logo {
+  flex: none;
+  width: 0.95em;
+  height: 0.95em;
+}
+
 html:not(.take) .tags--towns {
   display: none;
 }

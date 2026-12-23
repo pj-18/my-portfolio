@@ -31,10 +31,12 @@ import {
   SpriteMaterial,
   SRGBColorSpace,
   Vector3,
+  type Texture,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { SimplexNoise } from 'three/addons/math/SimplexNoise.js';
 import { fogPars, noise, output, shared } from './glsl';
+import { FILL, type Sheet } from './logos';
 
 /** Repeatable randomness, so every visit films the same take. */
 export function random(seed: number) {
@@ -251,6 +253,78 @@ export function makeCorridor(): Group {
   const group = new Group();
   group.add(mesh);
   return group;
+}
+
+/** The stack's logos, hung along both walls. They end before the toolkit's names fill the frame. */
+const SIGNS = { from: -21, to: -59, size: 1.5, turn: 0.55 };
+
+export function makeSigns(texture: Texture, { grid, count }: Sheet, tall: boolean): Mesh {
+  const cells = new Float32Array(count * 2);
+  const plane = new PlaneGeometry(SIGNS.size / FILL, SIGNS.size / FILL);
+  const mesh = new InstancedMesh(
+    plane,
+    new ShaderMaterial({
+      uniforms: { ...shared, uLogos: { value: texture }, uGrid: { value: grid } },
+      transparent: true,
+      depthWrite: false,
+      vertexShader: /* glsl */ `
+        attribute vec2 aCell;
+        varying vec2 vUv, vCell;
+        varying float vDepth, vZ;
+        void main() {
+          vec4 view = viewMatrix * modelMatrix * instanceMatrix * vec4(position, 1.0);
+          vUv = uv;
+          vCell = aCell;
+          vZ = (modelMatrix * instanceMatrix * vec4(0.0, 0.0, 0.0, 1.0)).z; // a sign lights up all at once
+          vDepth = -view.z;
+          gl_Position = projectionMatrix * view;
+        }`,
+      fragmentShader: /* glsl */ `
+        uniform sampler2D uLogos;
+        uniform float uPass, uGrid;
+        varying vec2 vUv, vCell;
+        varying float vDepth, vZ;
+        ${fogPars}
+        void main() {
+          vec4 logo = texture2D(uLogos, (vCell + vUv) / uGrid);
+          // the darkest brand colours need a lift to read against the dark, and the palest would glare
+          float luma = dot(logo.rgb, vec3(0.2126, 0.7152, 0.0722));
+          vec3 color = logo.rgb * (2.0 - smoothstep(0.05, 0.18, luma)) * min(1.0, 0.58 / max(luma, 0.01));
+          // dimmed until the tests reach it, then a flare that settles at full colour
+          float passed = smoothstep(uPass - 2.5, uPass + 0.5, vZ);
+          float front = exp(-abs(vZ - uPass) * 0.35);
+          color *= mix(0.62, 1.0, passed) + front * passed * 0.6;
+          color = mix(color, uFog, fogAmount(vDepth));
+          // a patch of plain air behind the logo, which reads as a gap in the code
+          float shade = 0.88 * (1.0 - smoothstep(0.3, 0.5, length(vUv - 0.5))) * (1.0 - logo.a);
+          float solid = logo.a + shade;
+          // gone before it is close enough to loom over the words
+          float near = smoothstep(4.6, 6.6, vDepth);
+          gl_FragColor = vec4((color * logo.a + uFog * shade) / max(solid, 0.001), solid * near);
+          ${output}
+        }`,
+    }),
+    count,
+  );
+  const m = new Matrix4();
+  const q = new Quaternion();
+  const up = new Vector3(0, 1, 0);
+  const one = new Vector3(1, 1, 1);
+  for (let i = 0; i < count; i++) {
+    const side = i % 2 ? 1 : -1;
+    const high = Math.floor(i / 2) % 2 === 0;
+    // the words are bottom left, so that wall keeps its signs up out of their way
+    const y = side < 0 || tall ? (high ? 2 : 1.1) : high ? 1.7 : -0.7;
+    const z = SIGNS.from + (i / Math.max(1, count - 1)) * (SIGNS.to - SIGNS.from);
+    q.setFromAxisAngle(up, side * -SIGNS.turn);
+    const slot = count - 1 - i; // drawn far to near, so the near ones cover the far ones
+    mesh.setMatrixAt(slot, m.compose(new Vector3(side * (tall ? 3.4 : 4.5), y, z), q, one));
+    cells.set([i % grid, grid - 1 - Math.floor(i / grid)], slot * 2); // the texture's first row is its top one
+  }
+  plane.setAttribute('aCell', new InstancedBufferAttribute(cells, 2));
+  mesh.frustumCulled = false;
+  mesh.renderOrder = -1; // under the line's glow
+  return mesh;
 }
 
 /* ---------- the film diary: down the aisle, into the screen ---------- */

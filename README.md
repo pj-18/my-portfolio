@@ -73,6 +73,7 @@ npm run dev        # http://localhost:4321
 Everything personal is in this file: name, role, email, links, the about paragraph, the test names the terminal "runs" and the stack ticker.
 
 - In `about`, `[word|green]`, `[word|amber]` and `[word|red]` highlight a keyword, and `*words*` sets them in italic serif.
+- `stack` lists your tools. Their logos are in `src/lib/stack.ts`, matched by name; add one there when you add a tool, or it shows its name alone. The brand logos also hang on the walls of the day-job corridor.
 - `hideFromQuotes` takes film titles whose reviews you'd rather keep out of the one-liners ticker. Reviews are otherwise shown exactly as written on Letterboxd.
 
 ### Photos: `src/photos/`

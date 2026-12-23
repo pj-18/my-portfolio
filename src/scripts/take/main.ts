@@ -7,6 +7,7 @@
 import '../admits';
 import { showStatus } from '../../lib/up-next';
 import { tripStatus } from '../../lib/tours';
+import { drawLogos } from './logos';
 import type { Pin, Quality, Script, World } from './world';
 
 const root = document.documentElement;
@@ -114,7 +115,7 @@ function film() {
   const roadEl = sections[road];
   const roadData = one('#road-data')?.textContent;
 
-  const script: Script = {
+  const script: Omit<Script, 'logos'> = {
     scenes: sections.map((s) => s.dataset.scene ?? 'top'),
     films: all('[data-film]').map((el) => Number(el.dataset.film)),
     photos: all('[data-photo]').map((el, i) => ({ at: Number(el.dataset.photo), ratio: Number(prints[i].dataset.w) / Number(prints[i].dataset.h) })),
@@ -246,7 +247,9 @@ function film() {
       await document.fonts?.ready;
       const modest = window.matchMedia('(pointer: coarse)').matches || (navigator.hardwareConcurrency ?? 8) <= 4;
       const quality = (forced !== null ? clamp(Number(forced) || 0, 0, 2) : modest ? 1 : 2) as Quality;
-      const made = new World(canvas, script, quality);
+      // the corridor's signs are a bonus: without them the film still runs
+      const logos = await drawLogos([...document.querySelectorAll<SVGElement>('[data-sign]')], quality === 2 ? 384 : 256).catch(() => null);
+      const made = new World(canvas, { ...script, logos }, quality);
       made.resize(width, height, window.devicePixelRatio);
       await made.warm();
       world = made;

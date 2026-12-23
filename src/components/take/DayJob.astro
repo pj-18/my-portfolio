@@ -1,7 +1,9 @@
 ---
 import { site } from '../../site.config';
 import { stats } from '../../lib/films';
+import { tools } from '../../lib/stack';
 import { rich } from '../../lib/util';
+import ToolLogo from '../ToolLogo.astro';
 
 const about = rich(site.about);
 const tests = site.tests.map((t) => ({
@@ -51,8 +53,16 @@ const tests = site.tests.map((t) => ({
       <h3 class="title title--sub">The toolkit</h3>
       <p class="line">What I reach for, most weeks.</p>
     </div>
+    {/* the real brand marks (`data-sign`) also hang on the corridor's walls: see logos.ts */}
     <ul class="tags" aria-label="Tools I work with">
-      {site.stack.map((tool) => <li class="tag" data-tool>{tool}</li>)}
+      {
+        tools.map(({ name, logo }) => (
+          <li class="tag" data-tool>
+            {logo && <ToolLogo logo={logo} class="tag__logo" data-sign={logo.stroke ? undefined : ''} />}
+            {name}
+          </li>
+        ))
+      }
     </ul>
   </div>
 </section>

@@ -17,7 +17,8 @@ import {
   stats,
   verdict,
 } from '../lib/films';
-import { dayMonthYear, longDate, pad, ratingLabel, shortDate } from '../lib/util';
+import { dayMonthYear, longDate, pad, ratingLabel, shortDate, withBase } from '../lib/util';
+import { franchises } from '../lib/marathons';
 import { starsInSvg, starsMarkup } from '../lib/stars';
 import { filmSlug, offsetMinutes, showStatus, showTimes, type UpNextData } from '../lib/up-next';
 
@@ -586,6 +587,11 @@ const laurels = laurel(false) + laurel(true);
         )}
 
         <div class="wrap films__cta reveal">
+          {franchises.length > 0 && (
+            <a class="pill" href={withBase('marathons/')}>
+              Franchise marathons <Icon name="arrow" />
+            </a>
+          )}
           <a class="pill pill--solid accent-magenta" href={profile} target="_blank" rel="noopener noreferrer">
             Follow @{handle} on Letterboxd <Icon name="arrow" />
           </a>

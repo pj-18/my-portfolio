@@ -1,6 +1,6 @@
 ---
 /**
- * The header on the tours pages: the PJ mark back to the home page, and where you are.
+ * The header on the tours and marathons pages: the PJ mark back to the home page, and where you are.
  * It looks like the home page's top bar, without the runtime counter (that belongs to the reel).
  */
 import Logo from '../Logo.astro';
@@ -11,15 +11,17 @@ import { withBase } from '../../lib/util';
 interface Props {
   /** The current trip's name, after "Tours". Leave out on the tours list itself. */
   trip?: string;
+  /** The part of the site this page is in. */
+  section?: { label: string; path: string };
 }
 
-const { trip } = Astro.props;
+const { trip, section = { label: 'Tours', path: 'tours/' } } = Astro.props;
 
 // The same trail as the breadcrumb below, for search engines (the last step is this page).
 const abs = (path: string) => new URL(withBase(path), Astro.site).href;
 const trail = [
   { name: 'Home', url: abs('') },
-  { name: 'Tours', url: abs('tours/') },
+  { name: section.label, url: abs(section.path) },
   ...(trip ? [{ name: trip, url: new URL(Astro.url.pathname, Astro.site).href }] : []),
 ];
 const breadcrumbs = {
@@ -39,7 +41,7 @@ const breadcrumbs = {
     <ol>
       <li><a href={withBase()}>Home</a></li>
       <li>
-        {trip ? <a href={withBase('tours/')}>Tours</a> : <span aria-current="page">Tours</span>}
+        {trip ? <a href={withBase(section.path)}>{section.label}</a> : <span aria-current="page">{section.label}</span>}
       </li>
       {trip && <li><span aria-current="page">{trip}</span></li>}
     </ol>

@@ -53,6 +53,12 @@ jobs:
 
       - uses: actions/cache@v4
         with:
+          path: src/data/marathons.json
+          key: marathons-${{ github.run_id }}
+          restore-keys: marathons-
+
+      - uses: actions/cache@v4
+        with:
           path: src/data/music.json
           key: music-${{ github.run_id }}
           restore-keys: music-
@@ -64,6 +70,13 @@ jobs:
           REFRESH: ${{ github.event_name != 'workflow_dispatch' || inputs.films }}
         run: |
           if [ "$REFRESH" = "true" ]; then node scripts/sync-letterboxd.ts; else node scripts/sync-letterboxd.ts --if-missing; fi
+
+      # The franchise lists for /marathons. After the diary, which it reads.
+      - name: Franchise lists
+        env:
+          REFRESH: ${{ github.event_name != 'workflow_dispatch' || inputs.films }}
+        run: |
+          if [ "$REFRESH" = "true" ]; then node scripts/sync-marathons.ts; else node scripts/sync-marathons.ts --if-missing; fi
 
       # LASTFM_API_KEY is a repository secret (Settings → Secrets and variables → Actions).
       # Without it the build still passes; the soundtrack uses whatever music.json is saved (or is left out if there is none).

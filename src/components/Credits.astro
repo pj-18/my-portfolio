@@ -6,6 +6,7 @@ import { diary } from '../lib/films';
 import { headliners, music } from '../lib/music';
 import { dayMonthYear, withBase } from '../lib/util';
 import { tours } from '../lib/tours-data';
+import { franchises } from '../lib/marathons';
 
 const year = new Date().getFullYear();
 const link = (label: string) => site.links.find((l) => l.label === label);
@@ -20,6 +21,7 @@ const credits: { role: string; name: string; href?: string; here?: boolean }[] =
   { role: 'Also known as', name: site.nickname },
   { role: 'Day job', name: site.role },
   ...(tours.length ? [{ role: 'On location', name: 'Tours, day by day', href: withBase('tours/'), here: true }] : []),
+  ...(franchises.length ? [{ role: 'Box sets', name: 'Marathons, franchise by franchise', href: withBase('marathons/'), here: true }] : []),
   { role: 'Film critic', name: `@${site.letterboxd} on Letterboxd`, href: letterboxd?.url },
   ...(music && headliners() ? [{ role: 'Music by', name: `${headliners()}, on repeat`, href: music.profile }] : []),
   { role: 'Cinematography', name: '@frames.by.pj on Instagram', href: instagram?.url },

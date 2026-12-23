@@ -14,6 +14,10 @@ const chapters = [
   ...(tours.length ? [{ id: 'road', label: 'On the road' }] : []),
   { id: 'credits', label: 'Fin.' },
 ];
+
+// "Say hello" opens an Instagram DM: ig.me/m/<handle> goes straight to the chat, in the app on phones.
+const gram = site.links.find((l) => l.label === 'Instagram (personal)');
+const dm = gram ? `https://ig.me/m/${gram.handle}` : '#credits';
 ---
 
 <header class="bar">
@@ -41,7 +45,13 @@ const chapters = [
 </nav>
 
 <div class="corner" data-corner>
-  <a class="chip chip--solid" href="#credits" data-mail data-mail-user={site.email.user} data-mail-domain={site.email.domain}>
+  <a
+    class="chip chip--solid"
+    href={dm}
+    target="_blank"
+    rel="noopener noreferrer"
+    aria-label="Say hello on Instagram (opens a direct message in a new tab)"
+  >
     Say hello
   </a>
   <a class="chip" href={withBase('classic/')}>Classic site</a>

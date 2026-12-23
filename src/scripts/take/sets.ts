@@ -410,17 +410,24 @@ export function makeCinema(): Cinema {
 
 /* ---------- the soundtrack: the thread becomes the groove ---------- */
 
-export const RECORD = { at: new Vector3(0, -6, -192), radius: 13, label: 4.3 };
+export const RECORD = { radius: 13, label: 4.3 };
 
-export function makeRecord(song: string): { group: Group; disc: Object3D } {
+export interface Turntable {
+  group: Group;
+  disc: Object3D;
+  /** The light in the air behind the record, 0 to 1: the camera leaves through it. */
+  haze(amount: number): void;
+}
+
+export function makeRecord(song: string, at: Vector3): Turntable {
   const group = new Group();
   const disc = new Group();
-  disc.position.copy(RECORD.at);
+  disc.position.copy(at);
 
   const vinyl = new Mesh(
     new CircleGeometry(RECORD.radius, 160).rotateX(-Math.PI / 2),
     new ShaderMaterial({
-      uniforms: { ...shared, uCentre: { value: RECORD.at } },
+      uniforms: { ...shared, uCentre: { value: at } },
       vertexShader: /* glsl */ `
         varying vec3 vWorld; varying float vDepth;
         void main() {
@@ -490,9 +497,9 @@ export function makeRecord(song: string): { group: Group; disc: Object3D } {
   group.add(disc);
 
   const haze = glow(0x2b9fc4, 60, 0.32);
-  haze.position.set(0, 4, RECORD.at.z - 34);
+  haze.position.set(at.x, at.y + 10, at.z - 34);
   group.add(haze);
-  return { group, disc };
+  return { group, disc, haze: (amount) => void (haze.material.opacity = amount) };
 }
 
 /* ---------- the darkroom: the thread is the drying line ---------- */

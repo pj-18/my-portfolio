@@ -8,6 +8,8 @@ export const shared = {
   uHead: new Uniform(0),
   /** z of the "tests passed" wave in the day-job corridor. */
   uPass: new Uniform(0),
+  /** How flaky the line is there: 0 calm, 1 red and shaking. It rises just before the tests appear. */
+  uFlaky: new Uniform(0),
   uCamera: new Uniform(new Vector3()),
 };
 

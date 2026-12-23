@@ -189,6 +189,7 @@ export class World {
     this.live.push({
       tick: (u) => {
         const ran = clamp((u - work - runFrom) / (runTo - runFrom));
+        shared.uFlaky.value = smooth(runFrom - 0.07, runFrom + 0.01, u - work);
         shared.uPass.value = CORRIDOR.from + 14 + (CORRIDOR.to - CORRIDOR.from - 34) * smooth(0, 1, ran) - (ran >= 1 ? 40 * smooth(runTo, runTo + 0.1, u - work) : 0);
       },
     });
@@ -212,27 +213,6 @@ export class World {
       },
     });
 
-    /* ---- the soundtrack: the groove ---- */
-    const cyan = color('cyan');
-    const music = this.index('music');
-    const groove = knots.length;
-    if (music >= 0) {
-      const { at, radius, label } = RECORD;
-      knot(V(16, 3, -168), cyan);
-      const turns = 3;
-      for (let i = 0; i <= turns * 14; i++) {
-        const f = i / (turns * 14);
-        const angle = 0.9 - f * turns * Math.PI * 2;
-        const r = radius - 0.5 - f * (radius - label - 1);
-        knot(V(at.x + Math.cos(angle) * r, at.y + 0.06, at.z + Math.sin(angle) * r), cyan, 0.75);
-      }
-      knot(V(1, -3, -204), cyan);
-      knot(V(-6, 1, -222), color('red'));
-      const record = makeRecord(script.song);
-      this.show(record.group, music, music + 1.1);
-      this.live.push({ tick: (_, time) => void (record.disc.rotation.y = -time * 0.55) });
-    }
-
     /* ---- the darkroom: the drying line ---- */
     const dark = this.index('darkroom');
     const red = color('red');
@@ -250,6 +230,39 @@ export class World {
     this.show(darkroom.group, dark - 0.3, dark + 1.15);
     this.live.push({ tick: (u, time) => u > dark - 0.3 && u < dark + 1.15 && darkroom.sway(time) });
 
+    /* ---- the soundtrack: the line runs out, drops, and becomes the groove ---- */
+    const cyan = color('cyan');
+    const music = this.index('music');
+    const deck = V(lineEnd + 3.4, -12, LINE.z - 19);
+    const onDeck = (x: number, y: number, z: number) => V(deck.x + x, deck.y + y, deck.z + z);
+    let groove = 0;
+    if (music >= 0) {
+      const { radius, label } = RECORD;
+      // over the camera's right shoulder, clear of the words, then level with the record before it lands
+      knot(onDeck(7, 13.5, 20), cyan, 0.8);
+      knot(onDeck(14.5, 6.5, 13), cyan, 0.8);
+      knot(onDeck(13.5, 1.6, 5), cyan, 0.75);
+      knot(onDeck(12.85, 0.3, 0.5), cyan, 0.75);
+      groove = knots.length;
+      const turns = 3;
+      for (let i = 0; i <= turns * 14; i++) {
+        const f = i / (turns * 14);
+        const angle = -0.2 - f * turns * Math.PI * 2;
+        const r = radius - 0.5 - f * (radius - label - 1);
+        knot(onDeck(Math.cos(angle) * r, 0.06, Math.sin(angle) * r), cyan, 0.75);
+      }
+      knot(onDeck(4.3, 0.2, -2.9), cyan, 0.75);
+      knot(onDeck(4.6, 1.8, -8), cyan);
+      const record = makeRecord(script.song, deck);
+      this.show(record.group, music - 0.3, music + 1.1);
+      this.live.push({
+        tick: (u, time) => {
+          record.disc.rotation.y = -time * 0.55;
+          record.haze(smooth(music - 0.01, music + 0.2, u) * (1 - smooth(music + 0.7, music + 0.95, u)));
+        },
+      });
+    }
+
     /* ---- the road ---- */
     const road = this.index('road');
     const east = lineEnd + 10;
@@ -258,7 +271,7 @@ export class World {
       const land = makeLand(script.road, east);
       this.town = land.place;
       this.show(land.group, road - 0.45, road + 1.6);
-      knot(V(lineEnd + 5, 0, LINE.z - 22), color('mint'));
+      if (music < 0) knot(V(lineEnd + 5, 0, LINE.z - 22), color('mint'));
       knot(V(east + 2, -20, LINE.z - 60), color('mint'));
       script.road.days.forEach((day, d) => {
         const c = color(day.accent);
@@ -277,7 +290,7 @@ export class World {
 
     /* ---- fin: up to the iris again, and it closes ---- */
     const fin = this.index('credits');
-    const last = V(east - 4, -6, road >= 0 ? -392 : -262);
+    const last = V(east - 4, -6, road >= 0 ? -392 : music >= 0 ? -322 : -262);
     const rise = knots.length;
     knot(V(last.x + 5, last.y - 12, last.z + 24), magenta, 1.2);
     knot(V(last.x + 1.8, last.y - 3, last.z + 9), magenta, 1.4);
@@ -308,26 +321,26 @@ export class World {
     key(films + 0.96, V(0, 4.8, -141), V(0, 6, CINEMA.screen), intoScreen);
     key(films + 1, V(0, 6, -148.5), V(0, 6, CINEMA.screen - 6), intoScreen);
 
-    if (music >= 0) {
-      const { at } = RECORD;
-      key(music, V(-3, 7.5, -167), V(0, -6.5, at.z), groove + 8, true);
-      key(music + 0.32, V(10.5, -0.8, -178), V(-1.5, -6, at.z - 1), groove + 24);
-      key(music + 0.62, V(9.5, -2.2, -181), V(-3, -5.6, at.z - 2), groove + 36);
-      key(music + 0.86, V(6, 0.5, -186), V(-2.5, -5, at.z - 8), groove + 43);
-    }
-
     // the first print starts the tracking shot; the camera then keeps pace with the line
     const away = tall ? 8.2 : 7.2;
-    key(dark, V(LINE.from - 1, 2.4, LINE.z + 15), V(LINE.from + 6, 1.8, LINE.z), lineStart + 3, music < 0);
+    key(dark, V(LINE.from - 1, 2.4, LINE.z + 15), V(LINE.from + 6, 1.8, LINE.z), lineStart + 3, true);
     const alongX = (i: number) => i * gap;
     script.photos.forEach((photo, i) => {
       key(dark + photo.at, V(alongX(i) + 0.5, 1.7, LINE.z + away), V(alongX(i) - 0.1, 1.35, LINE.z), lineStart + 2 + i * 2 + 2.6);
     });
 
+    // past the last print the camera keeps going, and looks down
+    if (music >= 0) {
+      key(music + 0.04, onDeck(-3, 13.5, 25), onDeck(0, -0.5, 0), groove + 6);
+      key(music + 0.32, onDeck(10.5, 5.2, 14), onDeck(-1.5, 0, -1), groove + 23);
+      key(music + 0.62, onDeck(9.5, 3.8, 11), onDeck(-3, 0.4, -2), groove + 35);
+      key(music + 0.86, onDeck(6, 6.5, 6), onDeck(-2.5, 1, -8), groove + 42);
+    }
+
     if (road >= 0 && script.road && this.town) {
       const { days, from, to } = script.road;
       const middle = this.town([(script.road.box[0][0] + script.road.box[1][0]) / 2, (script.road.box[0][1] + script.road.box[1][1]) / 2]);
-      key(road, V(lineEnd + 6, -4, LINE.z - 24), V(middle.x + 12, middle.y, middle.z), dayHeads[0][0] - 1);
+      key(road, V(lineEnd + 6, -4, LINE.z - (music < 0 ? 24 : 31)), V(middle.x + 12, middle.y, middle.z), dayHeads[0][0] - 1);
       const step = (to - from) / days.length;
       days.forEach((day, d) => {
         const points = day.path.map((p) => this.town!(p));

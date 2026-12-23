@@ -1,16 +1,21 @@
 /**
- * The line of light: one continuous tube through every set, with a soft halo ribbon around it.
+ * The line of light: one continuous tube through every set, with a soft halo around it.
  * It is drawn up to `uHead`, so the light always runs a little ahead of the camera.
  */
 import {
-  AdditiveBlending,
   BufferGeometry,
   CatmullRomCurve3,
   Color,
+  CustomBlending,
   DoubleSide,
   Float32BufferAttribute,
   Group,
+  InstancedBufferAttribute,
+  InstancedBufferGeometry,
+  Line3,
+  MaxEquation,
   Mesh,
+  OneFactor,
   ShaderMaterial,
   Vector3,
 } from 'three';
@@ -24,6 +29,42 @@ export interface Knot {
 }
 
 const RADIAL = 6;
+/** Tube rings between two knots. */
+const PER = 16;
+/** The halo is drawn in straight pieces: as long as they can be while staying this close to the line. */
+const STRAY = 0.03;
+
+interface Point {
+  /** x, y, z, and how far along the line it is, in knots. */
+  place: number[];
+  /** r, g, b, width. */
+  look: number[];
+}
+
+/** Drops the points a straight piece can do without. Fewer, longer pieces overlap less, which is what the halo costs. */
+function straighten(path: Point[], flaky: { from: number; to: number }): Point[] {
+  const kept = [path[0]];
+  const chord = new Line3();
+  const at = new Vector3();
+  const near = new Vector3();
+  let start = 0;
+  for (let end = 2; end < path.length; end++) {
+    const t = path[end].place[3];
+    // the shader bends the flaky stretch, so that keeps its short pieces; elsewhere the color still has to follow
+    let fits = end - start <= (t > flaky.from && t < flaky.to + 1 ? 2 : PER * 4);
+    chord.start.fromArray(path[start].place);
+    chord.end.fromArray(path[end].place);
+    for (let i = start + 1; fits && i < end; i++) {
+      at.fromArray(path[i].place);
+      fits = chord.closestPointToPoint(at, true, near).distanceTo(at) <= STRAY;
+    }
+    if (fits) continue;
+    start = end - 1;
+    kept.push(path[start]);
+  }
+  kept.push(path[path.length - 1]);
+  return kept;
+}
 
 export function makeThread(knots: Knot[], flaky: { from: number; to: number }): Group {
   const curve = new CatmullRomCurve3(
@@ -31,12 +72,11 @@ export function makeThread(knots: Knot[], flaky: { from: number; to: number }): 
     false,
     'centripetal',
   );
-  const per = 8;
-  const count = (knots.length - 1) * per;
+  const count = (knots.length - 1) * PER;
   const last = knots.length - 1;
 
   const tube = { position: [] as number[], normal: [] as number[], t: [] as number[], color: [] as number[], index: [] as number[] };
-  const ribbon = { position: [] as number[], tangent: [] as number[], side: [] as number[], t: [] as number[], color: [] as number[], width: [] as number[], index: [] as number[] };
+  const path: Point[] = [];
 
   const p = new Vector3();
   const tangent = new Vector3();
@@ -46,7 +86,7 @@ export function makeThread(knots: Knot[], flaky: { from: number; to: number }): 
   const color = new Color();
 
   for (let i = 0; i <= count; i++) {
-    const k = i / per;
+    const k = i / PER;
     const a = knots[Math.min(last, Math.floor(k))];
     const b = knots[Math.min(last, Math.floor(k) + 1)];
     const mix = k - Math.floor(k);
@@ -74,39 +114,27 @@ export function makeThread(knots: Knot[], flaky: { from: number; to: number }): 
         tube.index.push(c, d, c + RADIAL, d, d + RADIAL, c + RADIAL);
       }
     }
-    for (const side of [-1, 1]) {
-      ribbon.position.push(p.x, p.y, p.z);
-      ribbon.tangent.push(tangent.x, tangent.y, tangent.z);
-      ribbon.side.push(side);
-      ribbon.t.push(k);
-      ribbon.color.push(color.r, color.g, color.b);
-      ribbon.width.push(width);
-    }
-    if (i < count) ribbon.index.push(i * 2, i * 2 + 1, i * 2 + 2, i * 2 + 1, i * 2 + 3, i * 2 + 2);
+    path.push({ place: [p.x, p.y, p.z, k], look: [color.r, color.g, color.b, width] });
   }
 
   const uniforms = { ...shared, uFrom: { value: flaky.from }, uTo: { value: flaky.to } };
 
-  /* Inside the corridor the signal is flaky: ahead of the "passed" wave it jumps about and burns red,
-     behind it the line settles and turns green. */
+  /* The corridor's line is calm and green until the tests are about to run. Then the signal turns flaky:
+     ahead of the "passed" wave it shakes and burns red, behind it the line settles and is green again.
+     The shake is made of smooth waves, longer than the tube's segments, so the line bends and never kinks. */
   const vertexPars = /* glsl */ `
-    attribute float aT;
-    attribute vec3 aColor;
-    uniform float uTime, uPass, uFrom, uTo;
-    varying float vT;
-    varying vec3 vColor;
-    varying float vDepth;
-    float rnd(float n) { return fract(sin(n * 91.3458) * 47453.5453) - 0.5; }
-    vec3 signal(vec3 p) {
-      float inside = smoothstep(uFrom, uFrom + 1.0, aT) * (1.0 - smoothstep(uTo - 1.5, uTo, aT));
-      float ahead = smoothstep(uPass + 1.0, uPass - 5.0, p.z);
-      float n = floor(aT * 5.0);
-      float beat = floor(uTime * 5.0);
-      vec3 jump = vec3(rnd(n + beat * 3.1), rnd(n * 1.7 + beat), 0.0) * vec3(1.15, 0.95, 0.0);
-      vec3 passed = mix(vec3(0.12, 1.0, 0.42), vec3(1.0, 0.09, 0.04), ahead);
-      vColor = mix(aColor, passed, inside);
-      vT = aT;
-      return p + jump * inside * ahead;
+    uniform float uTime, uPass, uFlaky, uFrom, uTo;
+    vec3 wobble(float t) {
+      return vec3(
+        0.22 * sin(t * 3.1 + uTime * 5.3) + 0.04 * sin(t * 6.3 - uTime * 12.7),
+        0.18 * sin(t * 3.6 - uTime * 4.6) + 0.035 * sin(t * 5.9 + uTime * 11.3),
+        0.0);
+    }
+    vec3 signal(vec3 p, float t, vec3 base, out vec3 color) {
+      float inside = smoothstep(uFrom, uFrom + 1.0, t) * (1.0 - smoothstep(uTo - 1.5, uTo, t));
+      float ahead = (1.0 - smoothstep(uPass - 5.0, uPass + 1.0, p.z)) * uFlaky;
+      color = mix(base, mix(vec3(0.12, 1.0, 0.42), vec3(1.0, 0.09, 0.04), ahead), inside);
+      return p + wobble(t) * inside * ahead;
     }`;
 
   const core = new BufferGeometry();
@@ -122,8 +150,13 @@ export function makeThread(knots: Knot[], flaky: { from: number; to: number }): 
       uniforms,
       vertexShader: /* glsl */ `
         ${vertexPars}
+        attribute float aT;
+        attribute vec3 aColor;
+        varying float vT, vDepth;
+        varying vec3 vColor;
         void main() {
-          vec4 view = modelViewMatrix * vec4(signal(position), 1.0);
+          vec4 view = modelViewMatrix * vec4(signal(position, aT, aColor, vColor), 1.0);
+          vT = aT;
           vDepth = -view.z;
           gl_Position = projectionMatrix * view;
         }`,
@@ -144,14 +177,20 @@ export function makeThread(knots: Knot[], flaky: { from: number; to: number }): 
     }),
   );
 
-  const halo = new BufferGeometry();
-  halo.setAttribute('position', new Float32BufferAttribute(ribbon.position, 3));
-  halo.setAttribute('aTangent', new Float32BufferAttribute(ribbon.tangent, 3));
-  halo.setAttribute('aSide', new Float32BufferAttribute(ribbon.side, 1));
-  halo.setAttribute('aT', new Float32BufferAttribute(ribbon.t, 1));
-  halo.setAttribute('aColor', new Float32BufferAttribute(ribbon.color, 3));
-  halo.setAttribute('aWidth', new Float32BufferAttribute(ribbon.width, 1));
-  halo.setIndex(ribbon.index);
+  /* The halo: a camera-facing card per piece of the line. Each pixel measures its real distance to that
+     piece, and the brightest card wins, so the glow keeps its shape however sharply the line turns. */
+  const halo = new InstancedBufferGeometry();
+  halo.setAttribute('position', new Float32BufferAttribute([0, -1, 0, 1, -1, 0, 0, 1, 0, 1, 1, 0], 3));
+  halo.setIndex([0, 1, 2, 1, 3, 2]);
+  const pieces = straighten(path, flaky);
+  const from = pieces.slice(0, -1);
+  const to = pieces.slice(1);
+  const perPiece = (list: number[][]) => new InstancedBufferAttribute(new Float32Array(list.flat()), 4);
+  halo.setAttribute('aFrom', perPiece(from.map((s) => s.place)));
+  halo.setAttribute('aTo', perPiece(to.map((s) => s.place)));
+  halo.setAttribute('aFromLook', perPiece(from.map((s) => s.look)));
+  halo.setAttribute('aToLook', perPiece(to.map((s) => s.look)));
+  halo.instanceCount = from.length;
 
   const haloMesh = new Mesh(
     halo,
@@ -160,36 +199,56 @@ export function makeThread(knots: Knot[], flaky: { from: number; to: number }): 
       transparent: true,
       depthWrite: false,
       side: DoubleSide,
-      blending: AdditiveBlending,
+      blending: CustomBlending,
+      blendEquation: MaxEquation,
+      blendSrc: OneFactor,
+      blendDst: OneFactor,
       vertexShader: /* glsl */ `
+        uniform float uHead;
         ${vertexPars}
-        attribute vec3 aTangent;
-        attribute float aSide, aWidth;
-        varying float vSide, vFacing;
+        attribute vec4 aFrom, aTo, aFromLook, aToLook;
+        varying vec3 vView;
+        flat varying vec3 vA, vB, vColorA, vColorB;
+        flat varying vec3 vReach; // halo radius at each end, and how much of the piece is lit
         void main() {
-          vec4 view = modelViewMatrix * vec4(signal(position), 1.0);
-          vec3 along = normalize(mat3(modelViewMatrix) * aTangent);
-          vec3 eye = normalize(-view.xyz);
-          vec3 across = cross(along, eye);
-          vFacing = length(across);
-          view.xyz += across / max(vFacing, 0.001) * aSide * 0.6 * aWidth;
-          vSide = aSide;
-          vDepth = -view.z;
-          gl_Position = projectionMatrix * view;
+          vA = (modelViewMatrix * vec4(signal(aFrom.xyz, aFrom.w, aFromLook.rgb, vColorA), 1.0)).xyz;
+          vB = (modelViewMatrix * vec4(signal(aTo.xyz, aTo.w, aToLook.rgb, vColorB), 1.0)).xyz;
+          vReach = vec3(0.6 * aFromLook.w, 0.6 * aToLook.w, clamp((uHead - aFrom.w) / (aTo.w - aFrom.w), 0.0, 1.0));
+          gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
+          if (uHead <= aFrom.w || max(-vA.z, -vB.z) < 0.4) return; // not lit yet, or behind the lens
+
+          // the card covers both ends' circles, as the lens sees them
+          float da = max(-vA.z, 0.25), db = max(-vB.z, 0.25);
+          vec2 a = vA.xy / da, b = vB.xy / db;
+          float ra = vReach.x / da, rb = vReach.y / db;
+          float l = length(b - a);
+          vec2 along = l > 1e-5 ? (b - a) / l : vec2(1.0, 0.0);
+          float x = mix(min(-ra, l - rb), max(ra, l + rb), position.x);
+          vec2 q = a + along * x + vec2(-along.y, along.x) * position.y * max(ra, rb);
+          float depth = position.x < 0.5 ? da : db;
+          vView = vec3(q * depth, -depth);
+          gl_Position = projectionMatrix * vec4(vView, 1.0);
+          // tested a little nearer than it is, or whatever the line lies on (a record, a hill) would cut its glow in half
+          float test = max(depth - 2.0, depth * 0.6);
+          gl_Position.z = (projectionMatrix[3][2] / test - projectionMatrix[2][2]) * gl_Position.w;
         }`,
       fragmentShader: /* glsl */ `
-        uniform float uHead;
-        varying float vT, vSide, vDepth, vFacing;
-        varying vec3 vColor;
+        varying vec3 vView;
+        flat varying vec3 vA, vB, vColorA, vColorB, vReach;
         ${fogPars}
         void main() {
-          if (vT > uHead) discard;
-          float d = abs(vSide);
+          // the closest this pixel's line of sight comes to the piece
+          vec3 ray = normalize(vView);
+          vec3 a = vA - ray * dot(vA, ray);
+          vec3 e = (vB - vA) - ray * dot(vB - vA, ray);
+          float t = clamp(-dot(a, e) / max(dot(e, e), 1e-6), 0.0, vReach.z);
+          float d = length(a + e * t) / mix(vReach.x, vReach.y, t);
+          if (d >= 1.0) discard;
+          float depth = -mix(vA.z, vB.z, t);
           float glow = pow(1.0 - d, 3.0) * 0.5 + exp(-d * 16.0) * 0.8;
-          // seen end-on, or right against the lens, the ribbon would show its flat shape
-          glow *= smoothstep(0.05, 0.4, vFacing) * smoothstep(0.4, 2.2, vDepth);
-          glow *= 1.0 - fogAmount(vDepth) * 0.85;
-          gl_FragColor = vec4(vColor * glow, 1.0);
+          glow *= smoothstep(0.4, 2.2, depth); // right against the lens it would flood the picture
+          glow *= 1.0 - fogAmount(depth) * 0.85;
+          gl_FragColor = vec4(mix(vColorA, vColorB, t) * glow, 1.0);
           ${output}
         }`,
     }),

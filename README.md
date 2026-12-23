@@ -9,8 +9,8 @@ The home page is **one take**: a single camera move that follows a line of light
 | Opening | It comes out of a camera iris, and the camera goes in through it. |
 | The day job | A flaky red signal in a corridor of code. As the tests pass, it settles and the walls turn green. |
 | The film diary | Down the aisle of a cinema, past the latest films from Letterboxd, and into the screen. |
-| The soundtrack | It's the groove on a record: top artists and songs from Last.fm (left out until there is data). |
 | The darkroom | It's the drying line. Photos develop as they reach the middle; tap one to open it. |
+| The soundtrack | It's the groove on a record: top artists and songs from Last.fm (left out until there is data). |
 | On the road | It draws the latest trip's real route over the hills, day by day. |
 | Fin. | Back to the iris, which closes. |
 
@@ -25,8 +25,8 @@ The earlier design, with everything the home page leaves out (the ratings histog
 | Countdown | A 3·2·1 film leader. It plays once per visit; tap, Enter or Esc skips it. |
 | Title card | The headline, plus a hanging "Admit one" ticket you can grab and swing. |
 | 01 · The film diary | Live from Letterboxd: stats, a ratings histogram that filters the diary, ticket-stub posters, full reviews in a bottom sheet, the one-liners ticker, a critic's pick, and your lists as cinema programmes. |
-| 02 · The soundtrack | Your top 10 artists and songs from Apple Music (via Last.fm) for the last 30 days, 12 months or all time: the artists as a gig-poster line-up with a spotlight, the songs as a two-sided record on a turntable that plays 30-second previews. |
-| 03 · The darkroom | Your photos on a film strip that "develop" as they scroll in, a contact-sheet view, and a viewfinder lightbox with the camera settings read from EXIF. |
+| 02 · The darkroom | Your photos on a film strip that "develop" as they scroll in, a contact-sheet view, and a viewfinder lightbox with the camera settings read from EXIF. |
+| 03 · The soundtrack | Your top 10 artists and songs from Apple Music (via Last.fm) for the last 30 days, 12 months or all time: the artists as a gig-poster line-up with a spotlight, the songs as a two-sided record on a turntable that plays 30-second previews. |
 | 04 · The day job | About, a Playwright-style test run of your career, and the stack. |
 | Fin. | Contact, rolling credits and a post-credits "spin the reel" film picker. |
 

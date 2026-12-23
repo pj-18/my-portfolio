@@ -1,0 +1,637 @@
+/**
+ * The whole film: builds the sets, strings the thread through them, and moves the camera.
+ * main.ts calls `frame()` with the scroll position; everything here is about pictures, not the page.
+ */
+import {
+  ACESFilmicToneMapping,
+  CanvasTexture,
+  Color,
+  FogExp2,
+  HalfFloatType,
+  Matrix4,
+  Mesh,
+  PerspectiveCamera,
+  PMREMGenerator,
+  Quaternion,
+  Scene,
+  SRGBColorSpace,
+  Vector2,
+  Vector3,
+  WebGLRenderer,
+  WebGLRenderTarget,
+  type Object3D,
+  type Points,
+  type ShaderMaterial,
+} from 'three';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
+import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
+import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
+import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { shared } from './glsl';
+import type { Sheet } from './logos';
+import {
+  CINEMA,
+  CORRIDOR,
+  LINE,
+  RECORD,
+  floorAt,
+  makeCinema,
+  makeCorridor,
+  makeDarkroom,
+  makeDust,
+  makeIris,
+  makeLand,
+  makeRecord,
+  makeSigns,
+  random,
+  type RoadData,
+} from './sets';
+import { makeThread, type Knot } from './thread';
+import { Track, type Key, type Pose } from './track';
+
+export interface Script {
+  /** The chapters on the page, in order ("top", "work", "films", …). */
+  scenes: string[];
+  /** When each poster and print is centre stage, as progress through its chapter. */
+  films: number[];
+  photos: { at: number; ratio: number }[];
+  tools: number;
+  /** The stack's logos, for the corridor's walls. */
+  logos: Sheet | null;
+  song: string;
+  road: (RoadData & { from: number; to: number }) | null;
+  /** The test beat: the corridor passes over this stretch of the chapter. */
+  run: [number, number];
+}
+
+/** Something from the page pinned into the scene. */
+export interface Pin {
+  matrix: Matrix4;
+  /** Height in the scene; the element is scaled to match. */
+  height: number;
+}
+
+const COLORS: Record<string, string> = {
+  magenta: '#ff2f7a',
+  red: '#ff2d16',
+  green: '#2fe07a',
+  amber: '#ff9a1f',
+  cyan: '#25bfe6',
+  mint: '#3df0c0',
+  cobalt: '#3f86ff',
+  violet: '#8f6bff',
+  coral: '#ff6a42',
+  orchid: '#d95cff',
+};
+const color = (name: string) => new Color(COLORS[name] ?? COLORS.magenta);
+
+/** Air colour, dust colour, fog density and where the subject sits (−1…1 of half the frame) per chapter. */
+const MOODS: Record<string, { air: string; dust: string; fog: number; shift: [number, number] }> = {
+  top: { air: '#070308', dust: '#ff9ac0', fog: 0.012, shift: [0.3, 0.04] },
+  work: { air: '#030806', dust: '#9affc4', fog: 0.038, shift: [0.3, 0.1] },
+  films: { air: '#0a0407', dust: '#ffd9a8', fog: 0.012, shift: [0.24, 0.02] },
+  music: { air: '#02090d', dust: '#8fe6ff', fog: 0.014, shift: [0.22, 0.02] },
+  darkroom: { air: '#1b0302', dust: '#ff6a4a', fog: 0.026, shift: [0.16, 0.06] },
+  road: { air: '#04100f', dust: '#a8ffe6', fog: 0.012, shift: [0.2, 0.06] },
+  credits: { air: '#070308', dust: '#ff9ac0', fog: 0.012, shift: [0.26, 0.1] },
+};
+
+const clamp = (v: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
+const smooth = (a: number, b: number, v: number) => {
+  const t = clamp((v - a) / (b - a));
+  return t * t * (3 - 2 * t);
+};
+const V = (x: number, y: number, z: number) => new Vector3(x, y, z);
+
+export type Quality = 0 | 1 | 2;
+
+export class World {
+  private renderer: WebGLRenderer;
+  private scene = new Scene();
+  private camera = new PerspectiveCamera(40, 1, 0.1, 260);
+  private composer: EffectComposer | null = null;
+  private bloom: UnrealBloomPass | null = null;
+  private lensPass: ShaderPass | null = null;
+  private track!: Track;
+  private pose: Pose = { pos: V(0, 0, 10), look: V(0, 0, 0), head: 0 };
+  private parts: { from: number; to: number; object: Object3D }[] = [];
+  private live: { open?: (u: number) => void; tick?: (u: number, time: number) => void }[] = [];
+  private dust: Points;
+  private air = new Color();
+  private fog = new FogExp2(0x000000, 0.02);
+  private size = new Vector2(1, 1);
+  private pointer = new Vector2();
+  private quality: Quality;
+  private view = new Matrix4();
+  private logos: CanvasTexture | null = null;
+
+  posters: Pin[] = [];
+  prints: Pin[] = [];
+  tools: Vector3[] = [];
+  /** Turns a longitude and latitude into a place in the scene (only when there's a trip). */
+  town: ((at: [number, number]) => Vector3) | null = null;
+
+  constructor(
+    canvas: HTMLCanvasElement,
+    private script: Script,
+    quality: Quality,
+  ) {
+    this.quality = quality;
+    this.renderer = new WebGLRenderer({ canvas, antialias: quality < 2, powerPreference: 'high-performance', stencil: false });
+    this.renderer.toneMapping = ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.05;
+    this.scene.background = this.air;
+    this.scene.fog = this.fog;
+    const pmrem = new PMREMGenerator(this.renderer);
+    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
+    this.scene.environmentIntensity = 0.16;
+    pmrem.dispose();
+    this.dust = makeDust(quality === 0 ? 420 : 900);
+    this.scene.add(this.dust);
+    if (script.logos) {
+      this.logos = new CanvasTexture(script.logos.canvas);
+      this.logos.colorSpace = SRGBColorSpace;
+      this.logos.anisotropy = 4;
+    }
+    this.build(1.7);
+  }
+
+  private index(id: string) {
+    return this.script.scenes.indexOf(id);
+  }
+
+  private show(object: Object3D, from: number, to: number) {
+    this.scene.add(object);
+    this.parts.push({ from, to, object });
+  }
+
+  /** Lays out the sets, the thread and the camera. The framing differs a little on tall screens. */
+  private build(aspect: number) {
+    const { script } = this;
+    const tall = aspect < 0.9;
+    const knots: Knot[] = [];
+    const knot = (at: Vector3, c: Color, width = 1) => knots.push({ at, color: c, width }) - 1;
+    const keys: Key[] = [];
+    const key = (u: number, pos: Vector3, look: Vector3, head: number, cut = false) => keys.push({ u, pos, look, head, cut });
+    const next = random(21);
+
+    /* ---- opening: through the iris ---- */
+    const magenta = color('magenta');
+    const top = this.index('top');
+    const iris = makeIris(V(0, 0, 0), magenta);
+    this.show(iris.group, top - 1, top + 1.2);
+    this.live.push({ open: (u) => iris.open(0.16 + 0.84 * smooth(top + 0.05, top + 0.62, u), this.camera.position.distanceTo(iris.group.position)) });
+    knot(V(4.6, -3.4, 15), magenta, 1.5);
+    knot(V(2.4, -1.75, 8), magenta, 1.4);
+    knot(V(0, 0, 0), magenta, 1.3);
+    knot(V(-0.4, -0.3, -5), magenta, 1.2);
+
+    /* ---- the day job: the corridor ---- */
+    const work = this.index('work');
+    const flaky = { from: knots.length, to: 0 };
+    const green = color('green');
+    for (let z = CORRIDOR.from; z > CORRIDOR.to; z -= 4) {
+      // it wanders, then steadies and climbs, to come out on top of the cinema's floor and not under it
+      const stray = 1 - smooth(-54, -70, z);
+      const climb = 4.35 * clamp((-54 - z) / 22);
+      knot(V((next() - 0.5) * (0.7 + 1.3 * stray) + (tall ? 0 : 0.8) * stray, -0.9 + (next() - 0.5) * 1.5 * stray + climb, z), green);
+    }
+    flaky.to = knots.length;
+    const corridor = makeCorridor();
+    if (script.logos && this.logos) corridor.add(makeSigns(this.logos, script.logos, tall));
+    this.show(corridor, top + 0.15, work + 1.12);
+    const [runFrom, runTo] = script.run;
+    this.live.push({
+      tick: (u) => {
+        const ran = clamp((u - work - runFrom) / (runTo - runFrom));
+        shared.uFlaky.value = smooth(runFrom - 0.07, runFrom + 0.01, u - work);
+        shared.uPass.value = CORRIDOR.from + 14 + (CORRIDOR.to - CORRIDOR.from - 34) * smooth(0, 1, ran) - (ran >= 1 ? 40 * smooth(runTo, runTo + 0.1, u - work) : 0);
+      },
+    });
+
+    /* ---- the diary: down the aisle and through the screen ---- */
+    const films = this.index('films');
+    const amber = color('amber');
+    const red = color('red');
+    const aisle = knots.length;
+    knot(V(0.2, 3.64, CINEMA.from + 7.5), amber);
+    for (let z = CINEMA.from - 2; z > CINEMA.to; z -= 7) knot(V(Math.sin(z * 0.11) * 0.8, floorAt(z) + 0.22, z), amber, 0.9);
+    knot(V(-0.1, 1.9, CINEMA.screen + 5.5), amber);
+    const intoScreen = knot(V(CINEMA.touch.x, CINEMA.touch.y, CINEMA.screen), magenta, 1.4);
+    // out the other side, and round to the right to become the drying line
+    knot(V(-0.1, 4.9, CINEMA.screen - 7), magenta.clone().lerp(red, 0.6), 1.2);
+    knot(V(1.2, 4.3, CINEMA.screen - 15), red);
+    knot(V(4.4, 3.7, LINE.z + 5), red, 0.8);
+    const cinema = makeCinema();
+    this.show(cinema.group, work + 0.72, films + 1);
+    this.live.push({
+      tick: (u) => {
+        const p = u - films;
+        // the screen dims behind the last words of the chapter, then the line burns a hole in it for the camera to follow
+        const dim = 1 - 0.88 * smooth(0.8, 0.85, p) * (1 - smooth(0.945, 0.975, p));
+        cinema.count(p < 0.42 ? 3 : p < 0.8 ? 2 : 1, dim, 16 * clamp((p - 0.943) / 0.057) ** 2.2);
+      },
+    });
+
+    /* ---- the darkroom: the drying line ---- */
+    const dark = this.index('darkroom');
+    const count = script.photos.length;
+    const gap = 6.6;
+    const alongX = (i: number) => LINE.first + i * gap;
+    const lastPrint = alongX(Math.max(1, count) - 1);
+    const lineEnd = lastPrint + gap + 4;
+    const lineStart = knots.length;
+    for (let i = 0; i < count; i++) {
+      knot(V(alongX(i) - gap / 2, LINE.y + 0.2, LINE.z), red, 0.7);
+      knot(V(alongX(i), LINE.y, LINE.z), red, 0.7);
+    }
+    const darkroom = makeDarkroom(lineEnd);
+    // not before the screen fills the frame, or the lamps would show on either side of it
+    const [lit, unlit] = [dark - 0.06, dark + 1.15];
+    this.show(darkroom.group, lit, unlit);
+    this.live.push({ tick: (u, time) => u > lit && u < unlit && darkroom.sway(time) });
+
+    /* ---- the soundtrack: the line runs out, drops, and becomes the groove ---- */
+    const cyan = color('cyan');
+    const music = this.index('music');
+    const deck = V(lineEnd + 3.4, -12, LINE.z - 19);
+    const onDeck = (x: number, y: number, z: number) => V(deck.x + x, deck.y + y, deck.z + z);
+    let groove = 0;
+    const drop = knots.length;
+    knot(V(lastPrint + 3.6, 3.15, LINE.z), red, 0.7);
+    if (music >= 0) {
+      const { radius, label } = RECORD;
+      // down in front of the camera, to land on the near side and sweep round the rim. The camera then
+      // passes over it, so the fall is out of the picture before the words change
+      knot(onDeck(-8.2, 12.9, 20.3), color('orchid'), 0.75);
+      knot(onDeck(-3, 3.9, 14.9), color('violet'), 0.8);
+      knot(onDeck(4, 0.25, 12.6), cyan, 0.8);
+      const turns = 3;
+      const step = (Math.PI * 2) / 14;
+      for (let i = -2; i <= turns * 14; i++) {
+        if (i === 0) groove = knots.length;
+        const angle = -0.2 - i * step;
+        const r = radius - 0.5 - Math.max(0, i / (turns * 14)) * (radius - label - 1);
+        knot(onDeck(Math.cos(angle) * r, i === -2 ? 0.2 : 0.06, Math.sin(angle) * r), cyan, 0.75);
+      }
+      knot(onDeck(4.3, 0.2, -2.9), cyan, 0.75);
+      knot(onDeck(4.6, 1.8, -8), cyan);
+      const record = makeRecord(script.song, deck);
+      this.show(record.group, music - 0.3, music + 1.1);
+      this.live.push({
+        tick: (u, time) => {
+          record.disc.rotation.y = -time * 0.55;
+          record.haze(smooth(music - 0.01, music + 0.2, u) * (1 - smooth(music + 0.7, music + 0.95, u)));
+        },
+      });
+    }
+
+    /* ---- the road ---- */
+    const road = this.index('road');
+    const east = lineEnd + 10;
+    const dayHeads: [number, number][] = [];
+    if (road >= 0 && script.road) {
+      const land = makeLand(script.road, east);
+      this.town = land.place;
+      this.show(land.group, road - 0.45, road + 1.6);
+      if (music < 0) {
+        // straight on from the darkroom: it drops, and the camera passes over it and follows it down
+        knot(V(lastPrint + 5.8, -2.5, LINE.z - 1), red.clone().lerp(color('amber'), 0.5), 0.9);
+        knot(V(lastPrint + 9.5, -8.5, LINE.z - 9), color('amber'));
+        knot(V(lastPrint + 14.5, -12.5, LINE.z - 23), color('mint'));
+        knot(V(lastPrint + 20, -16, LINE.z - 40), color('mint'));
+      }
+      knot(V(east + 2, -20, LINE.z - 60), color('mint'));
+      script.road.days.forEach((day, d) => {
+        const c = color(day.accent);
+        const start = knots.length;
+        const back = d === script.road!.days.length - 1 && d > 0;
+        day.path.forEach((p, i) => {
+          // the last leg retraces the way out, so it flies a little above it
+          const lift = back ? Math.sin((i / Math.max(1, day.path.length - 1)) * Math.PI) * 2.6 : 0;
+          const at = land.place(p);
+          at.y += lift;
+          knot(at, c, 1.25);
+        });
+        dayHeads.push([start, knots.length - 1]);
+      });
+    }
+
+    /* ---- fin: up to the iris again, and it closes ---- */
+    const fin = this.index('credits');
+    const last = V(east - 4, -6, LINE.z - (road >= 0 ? 156 : music >= 0 ? 86 : 26));
+    const rise = knots.length;
+    knot(V(last.x + 5, last.y - 12, last.z + 24), magenta, 1.2);
+    knot(V(last.x + 1.8, last.y - 3, last.z + 9), magenta, 1.4);
+    const through = knot(last.clone(), magenta, 1.4);
+    knot(V(last.x - 1, last.y + 1, last.z - 16), magenta, 1.4);
+    const out = makeIris(last, magenta);
+    this.show(out.group, fin - 0.4, fin + 2);
+    this.live.push({ open: (u) => out.open(1 - 0.985 * smooth(fin + 0.12, fin + 0.5, u), 9) });
+
+    this.show(makeThread(knots, flaky), -1, 99);
+
+    /* ================= camera ================= */
+    const deep = tall ? 1.25 : 1;
+
+    key(top, V(2.7, 0.9, 13 * deep), V(0, 0, 0), 2.6);
+    key(top + 0.45, V(1.5, 0.6, 7), V(0, 0, -3), 3.2);
+    key(top + 0.8, V(0.8, 0.5, 0.5), V(0, -0.1, -9), 5.5);
+    const depth = CORRIDOR.from - 2 - (CORRIDOR.to + 10);
+    for (const p of [0, 0.25, 0.5, 0.78]) {
+      const z = CORRIDOR.from + 2 - depth * p;
+      key(work + p, V(Math.sin(p * 9) * 0.9, 0.35 + Math.cos(p * 7) * 0.35, z), V(Math.sin(p * 9 + 0.8) * 0.5, -0.25, z - 14), flaky.from + 5 + p * 13);
+    }
+
+    key(films - 0.02, V(0, 6.6, -80), V(0, 4.8, -120), aisle + 2);
+    key(films + 0.14, V(0.2, 6.1, -86), V(0, 5, -130), aisle + 4);
+    const walk = -87;
+    key(films + 0.84, V(0, 3.1, -128), V(0, 5.2, CINEMA.screen), intoScreen - 1);
+    // through the hole just above the line, and round the bend on the inside of it
+    key(films + 0.95, V(0.3, 5.2, CINEMA.screen + 12), V(-0.1, 5.5, CINEMA.screen - 2), intoScreen);
+    key(films + 1, V(0.9, 6.4, CINEMA.screen), V(1.6, 4.6, LINE.z + 10), intoScreen + 2.4);
+    key(dark + 0.055, V(4.4, 4.1, CINEMA.screen - 11), V(LINE.first - 2.5, 2.9, LINE.z - 1), lineStart + 1);
+
+    // the first print starts the tracking shot; the camera then keeps pace with the line
+    const away = tall ? 8.2 : 7.2;
+    script.photos.forEach((photo, i) => {
+      key(dark + photo.at, V(alongX(i) + 0.5, 1.7, LINE.z + away), V(alongX(i) - 0.1, 1.35, LINE.z), lineStart + i * 2 + 3);
+    });
+
+    // past the last print the camera keeps going, and looks down along the line as it falls
+    if (music >= 0) {
+      key(dark + 0.985, V(lastPrint + 4.5, 3.2, LINE.z + 9.7), V(lastPrint + 7.5, -3.6, LINE.z - 4), drop + 3.2);
+      key(music + 0.05, tall ? onDeck(-1.5, 17.5, 32) : onDeck(-3.9, 14.5, 21.2), onDeck(tall ? 1.8 : 2.8, -0.5, 0), groove + 6);
+      key(music + 0.32, onDeck(10.5, 5.2, 14), onDeck(-1.5, 0, -1), groove + 23);
+      key(music + 0.62, onDeck(9.5, 3.8, 11), onDeck(-3, 0.4, -2), groove + 35);
+      key(music + 0.86, onDeck(6, 6.5, 6), onDeck(-2.5, 1, -8), groove + 42);
+    }
+
+    if (road >= 0 && script.road && this.town) {
+      if (music < 0) key(dark + 0.98, V(lastPrint + 6, 3.2, LINE.z + 7.5), V(lastPrint + 8.5, -4.5, LINE.z - 6), drop + 2.2);
+      const { days, from, to } = script.road;
+      const middle = this.town([(script.road.box[0][0] + script.road.box[1][0]) / 2, (script.road.box[0][1] + script.road.box[1][1]) / 2]);
+      key(road, V(lineEnd + 6, -4, LINE.z - (music < 0 ? 24 : 31)), V(middle.x + 12, middle.y, middle.z), dayHeads[0][0] - 1);
+      const step = (to - from) / days.length;
+      days.forEach((day, d) => {
+        const points = day.path.map((p) => this.town!(p));
+        const [h0, h1] = dayHeads[d];
+        const spanX = Math.max(...points.map((p) => p.x)) - Math.min(...points.map((p) => p.x));
+        const spanZ = Math.max(...points.map((p) => p.z)) - Math.min(...points.map((p) => p.z));
+        const reach = clamp(Math.hypot(spanX, spanZ), 7, 60) * (tall ? 1.15 : 1);
+        const wide = d === days.length - 1;
+        for (const f of [0.08, 0.36, 0.64, 0.92]) {
+          // look at where the light has been and is going, not just its tip
+          const head = clamp(f * 1.12);
+          const at = V(0, 0, 0);
+          const around = [head - 0.22, head - 0.1, head, head + 0.08].map((g) => points[Math.round(clamp(g) * (points.length - 1))]);
+          around.forEach((p) => at.addScaledVector(p, 1 / around.length));
+          if (wide) at.lerp(middle, 0.9).add(V(tall ? 0 : 5, 0, 0));
+          const rise = (wide ? 44 : 5.5 + reach * 0.26) * (tall ? 1.2 : 1);
+          const pos = at.clone().add(V((f - 0.5) * reach * 0.2 + 2, rise, rise * 1.05 + 2));
+          key(road + from + (d + f) * step, pos, at, h0 + (h1 - h0) * head);
+        }
+      });
+    }
+
+    key(fin, V(last.x + 4, last.y - 3.5, last.z + 26), V(last.x, last.y, last.z), rise + 1, road < 0);
+    key(fin + 0.3, V(last.x + 2.2, last.y + 0.7, last.z + 14 * deep), last, through + 1);
+    key(fin + 0.6, V(last.x + 1.4, last.y + 0.4, last.z + 11.5 * deep), last, through + 1);
+    key(fin + 1.6, V(last.x + 0.6, last.y + 0.2, last.z + 10 * deep), last, through + 1);
+
+    this.track = new Track(keys);
+
+    /* ================= pins: posters, prints, tools ================= */
+    const pose: Pose = { pos: V(0, 0, 0), look: V(0, 0, 0), head: 0 };
+    const up = V(0, 1, 0);
+    this.posters = script.films.map((p, i) => {
+      this.track.at(films + p, pose);
+      const side = i % 2 ? 1 : -1;
+      const forward = pose.look.clone().sub(pose.pos).normalize();
+      const right = forward.clone().cross(up).normalize();
+      const at = pose.pos.clone().addScaledVector(forward, tall ? 8 : 7).addScaledVector(right, side * (tall ? 0.55 : 1.15));
+      at.y += tall ? 0.15 : 0.1;
+      if (at.z > walk - 4) at.z = Math.min(at.z, walk - 4);
+      const turn = new Quaternion().setFromAxisAngle(up, side * -0.2);
+      return { matrix: new Matrix4().compose(at, turn, V(1, 1, 1)), height: tall ? 3.2 : 2.9 };
+    });
+    this.prints = script.photos.map((photo, i) => {
+      const height = Math.min(3.5, (tall ? 3.55 : 5.4) / photo.ratio);
+      const turn = new Quaternion().setFromAxisAngle(up, (next() - 0.5) * 0.12);
+      return { matrix: new Matrix4().compose(V(alongX(i), LINE.y - 0.06 - height / 2, LINE.z + 0.02), turn, V(1, 1, 1)), height };
+    });
+    this.tools = Array.from({ length: script.tools }, (_, i) => {
+      // a loose spiral of names the camera flies through at the end of the corridor
+      this.track.at(work + 0.79 + (i / script.tools) * 0.13, pose);
+      const angle = i * 2.4;
+      const r = 1.5 + (i % 3) * 0.55;
+      const across = Math.cos(angle) * r;
+      // a name runs to the right of its point, so the left ones start further out to clear the line of light
+      const x = tall ? across * 0.7 : across < 0 ? across * 0.75 - 2.3 : across * 0.9 + 0.9;
+      return V(pose.pos.x + x, 0.6 + Math.sin(angle) * r * 0.9, pose.pos.z - 9 - (i % 4) * 1.2);
+    });
+    this.tall = tall;
+  }
+
+  private tall = false;
+
+  resize(width: number, height: number, ratio: number) {
+    const aspect = width / height;
+    this.size.set(width, height);
+    this.camera.aspect = aspect;
+    // tall screens get a wider lens, so the subject still fits across
+    this.camera.fov = clamp((2 * Math.atan(Math.tan(0.31) / aspect) * 180) / Math.PI, 40, 74);
+    if (aspect < 0.9 !== this.tall) this.rebuild(aspect);
+    const cap = this.quality === 2 ? 1.75 : this.quality === 1 ? 1.25 : 1;
+    this.renderer.setPixelRatio(Math.min(ratio, cap));
+    this.renderer.setSize(width, height, false);
+    this.compose(width, height);
+  }
+
+  private rebuild(aspect: number) {
+    for (const { object } of this.parts) {
+      this.scene.remove(object);
+      object.traverse((o) => {
+        if (o instanceof Mesh) o.geometry.dispose();
+      });
+    }
+    this.parts = [];
+    this.live = [];
+    this.build(aspect);
+  }
+
+  private compose(width: number, height: number) {
+    if (this.quality === 0) {
+      this.composer?.dispose();
+      this.composer = null;
+      return;
+    }
+    const ratio = this.renderer.getPixelRatio();
+    if (!this.composer) {
+      const target = new WebGLRenderTarget(width * ratio, height * ratio, { type: HalfFloatType, samples: this.quality === 2 ? 4 : 0 });
+      this.composer = new EffectComposer(this.renderer, target);
+      this.composer.addPass(new RenderPass(this.scene, this.camera));
+      this.bloom = new UnrealBloomPass(new Vector2(width / 2, height / 2), 0.36, 0.7, 0.6);
+      this.composer.addPass(this.bloom);
+      this.composer.addPass(new OutputPass());
+      this.lensPass = new ShaderPass(lens);
+      this.composer.addPass(this.lensPass);
+    }
+    this.composer.setPixelRatio(ratio);
+    this.composer.setSize(width, height);
+    this.bloom?.setSize((width * ratio) / 2, (height * ratio) / 2);
+  }
+
+  /** One step down when the device can't keep up. Returns the new level. */
+  soften(ratio: number): Quality {
+    if (this.quality > 0) this.quality = (this.quality - 1) as Quality;
+    this.resize(this.size.x, this.size.y, ratio);
+    return this.quality;
+  }
+
+  point(x: number, y: number) {
+    this.pointer.set(x, y);
+  }
+
+  frame(u: number, speed: number, time: number) {
+    const { scenes } = this.script;
+    shared.uTime.value = time % 3600;
+    for (const { open, tick } of this.live) {
+      open?.(u);
+      tick?.(u, time);
+    }
+    this.stage(u);
+
+    /* light and air drift from one chapter's mood to the next around the join */
+    const i = clamp(Math.floor(u), 0, scenes.length - 1);
+    const here = MOODS[scenes[i]] ?? MOODS.top;
+    const after = MOODS[scenes[Math.min(i + 1, scenes.length - 1)]] ?? here;
+    const mix = smooth(0.86, 1, u - i);
+    this.air.set(here.air).lerp(scratch.set(after.air), mix);
+    this.fog.color.copy(this.air);
+    this.fog.density = here.fog + (after.fog - here.fog) * mix;
+    shared.uFog.value.copy(this.air);
+    shared.uFogDensity.value = this.fog.density;
+    const dust = (this.dust.material as ShaderMaterial).uniforms;
+    dust.uTint.value.set(here.dust).lerp(scratch.set(after.dust), mix);
+    dust.uScale.value = this.size.y * this.renderer.getPixelRatio() * 0.0042;
+
+    /* the camera, with a slight handheld lean towards the pointer */
+    this.track.at(u, this.pose);
+    const { camera, pose } = this;
+    camera.position.copy(pose.pos);
+    camera.lookAt(pose.look);
+    const reach = Math.min(0.32, pose.pos.distanceTo(pose.look) * 0.03);
+    camera.translateX(this.pointer.x * reach + Math.sin(time * 0.31) * 0.05);
+    camera.translateY(-this.pointer.y * reach * 0.7 + Math.sin(time * 0.43) * 0.04);
+    camera.lookAt(pose.look);
+    camera.rotateZ(clamp(speed * -0.05, -0.05, 0.05));
+    camera.updateProjectionMatrix();
+    // slide the picture sideways (or up, on tall screens) to leave room for the words
+    const shift = this.tall ? [0, 0.2] : [here.shift[0] + (after.shift[0] - here.shift[0]) * mix, here.shift[1] + (after.shift[1] - here.shift[1]) * mix];
+    camera.projectionMatrix.elements[8] = -shift[0];
+    camera.projectionMatrix.elements[9] = -shift[1];
+    camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
+    camera.updateMatrixWorld();
+    shared.uCamera.value.copy(camera.position);
+    shared.uHead.value = pose.head;
+
+    this.view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    if (this.composer) {
+      if (this.lensPass) this.lensPass.uniforms.uSpeed.value = clamp(Math.abs(speed), 0, 1);
+      this.composer.render();
+    } else this.renderer.render(this.scene, camera);
+  }
+
+  /**
+   * The CSS matrix3d that lays a flat element over `pin` in perspective, and how far away it is.
+   * `cssHeight` is the element's own height in pixels; its transform-origin must be its top left.
+   */
+  lay(pin: Pin, cssHeight: number): { transform: string; distance: number } {
+    const m = this.view;
+    centre.setFromMatrixPosition(pin.matrix);
+    const distance = -centre.applyMatrix4(this.camera.matrixWorldInverse).z;
+    if (distance < 0.8) return { transform: '', distance };
+    const k = pin.height / cssHeight;
+    const { x: w, y: h } = this.size;
+    work.multiplyMatrices(m, pin.matrix).scale(sizeOf.set(k, -k, 1));
+    screenOf.set(w / 2, 0, 0, w / 2, 0, -h / 2, 0, h / 2, 0, 0, 1, 0, 0, 0, 0, 1);
+    const e = screenOf.multiply(work).elements;
+    // flatten depth: the page only needs x, y and w
+    e[2] = e[6] = e[14] = 0;
+    e[8] = e[9] = e[11] = 0;
+    e[10] = 1;
+    return { transform: `matrix3d(${e.map((v) => +v.toFixed(6)).join(',')}) translate(-50%, -50%)`, distance };
+  }
+
+  /** Where a point lands on the page, in CSS pixels. */
+  spot(at: Vector3): { x: number; y: number; distance: number } {
+    centre.copy(at).applyMatrix4(this.camera.matrixWorldInverse);
+    const distance = -centre.z;
+    centre.applyMatrix4(this.camera.projectionMatrix);
+    return { x: ((centre.x + 1) / 2) * this.size.x, y: ((1 - centre.y) / 2) * this.size.y, distance };
+  }
+
+  /** Shows only the sets that are in play at this moment. */
+  private stage(u: number) {
+    for (const part of this.parts) part.object.visible = u >= part.from && u <= part.to;
+  }
+
+  /**
+   * Compile everything up front, so the first pass through a chapter doesn't stutter. Lit materials are
+   * compiled for a number of lights, so the moments where sets come and go around the darkroom each
+   * need their own pass: there's no cut there to hide a pause behind.
+   */
+  async warm() {
+    const { renderer, scene, camera } = this;
+    this.track.at(0, this.pose);
+    if (this.logos) renderer.initTexture(this.logos);
+    const dark = this.index('darkroom');
+    const moments = dark < 0 ? [0] : [0, dark - 0.03, dark + 0.03];
+    // materials also differ between drawing to the screen and drawing to the composer
+    const target = this.composer?.readBuffer ?? null;
+    const compiled = moments.map((u) => {
+      this.stage(u);
+      renderer.setRenderTarget(target);
+      return renderer.compileAsync(scene, camera);
+    });
+    renderer.setRenderTarget(null);
+    await Promise.all(compiled);
+  }
+}
+
+const scratch = new Color();
+const centre = new Vector3();
+const sizeOf = new Vector3();
+const work = new Matrix4();
+const screenOf = new Matrix4();
+
+/** The glass: streaks outward when the camera moves fast, plus a vignette and a touch of fringing. */
+const lens = {
+  name: 'Lens',
+  uniforms: { tDiffuse: { value: null }, uSpeed: { value: 0 } },
+  vertexShader: /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
+  fragmentShader: /* glsl */ `
+    uniform sampler2D tDiffuse;
+    uniform float uSpeed;
+    varying vec2 vUv;
+    void main() {
+      vec2 out_ = vUv - 0.5;
+      float edge = dot(out_, out_);
+      vec3 sum = vec3(0.0);
+      float jitter = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
+      float reach = uSpeed * 0.16 * smoothstep(0.0, 0.3, edge);
+      for (int i = 0; i < 8; i++) {
+        float s = (float(i) + jitter) / 8.0;
+        sum += texture2D(tDiffuse, vUv - out_ * reach * s).rgb;
+      }
+      vec3 color = sum / 8.0;
+      float fringe = edge * 0.006;
+      color.r = mix(color.r, texture2D(tDiffuse, vUv - out_ * fringe).r, 0.6);
+      color.b = mix(color.b, texture2D(tDiffuse, vUv + out_ * fringe).b, 0.6);
+      color *= 1.0 - smoothstep(0.12, 0.62, edge) * 0.55;
+      gl_FragColor = vec4(color, 1.0);
+    }`,
+};

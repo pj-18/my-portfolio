@@ -464,6 +464,10 @@ main > section.post {
   contain-intrinsic-block-size: auto 360px;
 }
 
+main > #darkroom {
+  contain-intrinsic-block-size: auto 1020px;
+}
+
 main > #music {
   contain-intrinsic-block-size: auto 2500px;
 }

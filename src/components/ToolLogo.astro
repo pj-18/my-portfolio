@@ -1,0 +1,25 @@
+---
+import type { HTMLAttributes } from 'astro/types';
+import type { Logo } from '../lib/stack';
+
+interface Props extends HTMLAttributes<'svg'> {
+  logo: Logo;
+}
+
+// the rest carries `class` and the scope attribute that a parent's own styles need
+const { logo, ...rest } = Astro.props;
+---
+
+<svg
+  viewBox="0 0 24 24"
+  style={`color:${logo.color}`}
+  fill={logo.stroke ? 'none' : 'currentColor'}
+  stroke={logo.stroke ? 'currentColor' : undefined}
+  stroke-width={logo.stroke ? 2 : undefined}
+  stroke-linecap={logo.stroke ? 'round' : undefined}
+  stroke-linejoin={logo.stroke ? 'round' : undefined}
+  aria-hidden="true"
+  focusable="false"
+  {...rest}
+  set:html={logo.body}
+/>

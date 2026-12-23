@@ -1,0 +1,58 @@
+---
+import Logo from '../Logo.astro';
+import { site } from '../../site.config';
+import { music } from '../../lib/music';
+import { tours } from '../../lib/tours-data';
+import { withBase } from '../../lib/util';
+
+const chapters = [
+  { id: 'top', label: 'Opening' },
+  { id: 'work', label: 'The day job' },
+  { id: 'films', label: 'The film diary' },
+  { id: 'darkroom', label: 'The darkroom' },
+  ...(music ? [{ id: 'music', label: 'The soundtrack' }] : []),
+  ...(tours.length ? [{ id: 'road', label: 'On the road' }] : []),
+  { id: 'credits', label: 'Fin.' },
+];
+
+// "Say hello" opens an Instagram DM: ig.me/m/<handle> goes straight to the chat, in the app on phones.
+const gram = site.links.find((l) => l.label === 'Instagram (personal)');
+const dm = gram ? `https://ig.me/m/${gram.handle}` : '#credits';
+---
+
+<header class="bar">
+  <a class="bar__mark" href="#top" aria-label={`${site.name}, back to the start`}>
+    <Logo />
+    <span aria-hidden="true">{site.name}</span>
+  </a>
+  <p class="bar__time" aria-hidden="true"><span data-runtime>00:00:00</span> <i>/ 02:07:00</i></p>
+  <button type="button" class="bar__index" data-index aria-expanded="false" aria-controls="chapters">Chapters</button>
+</header>
+
+<nav class="rail" id="chapters" aria-label="Chapters" data-rail>
+  <i class="rail__fill" data-rail-fill aria-hidden="true"></i>
+  <ol>
+    {
+      chapters.map((chapter, i) => (
+        <li>
+          <a href={`#${chapter.id}`} data-chapter={chapter.id} aria-current={i === 0 ? 'true' : undefined}>
+            <span>{chapter.label}</span>
+          </a>
+        </li>
+      ))
+    }
+  </ol>
+</nav>
+
+<div class="corner" data-corner>
+  <a
+    class="chip chip--solid"
+    href={dm}
+    target="_blank"
+    rel="noopener noreferrer"
+    aria-label="Say hello on Instagram (opens a direct message in a new tab)"
+  >
+    Say hello
+  </a>
+  <a class="chip" href={withBase('classic/')}>Classic site</a>
+</div>

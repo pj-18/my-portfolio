@@ -1,0 +1,80 @@
+---
+import { firstChart, isSample, music, sized } from '../../lib/music';
+
+const count = new Intl.NumberFormat('en-GB');
+const acts = firstChart?.acts.slice(0, 5) ?? [];
+const cuts = firstChart?.cuts.slice(0, 5) ?? [];
+---
+
+{
+  music && firstChart && (
+    <section class="ch" id="music" data-scene="music" data-record={cuts[0]?.name} style="--len:3.6" aria-labelledby="music-title">
+      <div class="ch__stage">
+        <div class="beat" data-beat="0 0.24">
+          <h2 class="title" id="music-title">The soundtrack</h2>
+          <p class="line">
+            What's on repeat, counted over {firstChart.long}.{isSample && ' (Sample charts, in dev only.)'}
+          </p>
+          {music.scrobbles && (
+            <dl class="stats">
+              <div>
+                <dd>{count.format(music.scrobbles)}</dd>
+                <dt>plays</dt>
+              </div>
+              {music.artistCount && (
+                <div>
+                  <dd>{count.format(music.artistCount)}</dd>
+                  <dt>artists</dt>
+                </div>
+              )}
+            </dl>
+          )}
+        </div>
+
+        {acts.length > 0 && (
+          <div class="beat" data-beat="0.29 0.58">
+            <h3 class="kicker">Top artists</h3>
+            <ol class="bill">
+              {acts.map((act) => (
+                <li>
+                  <a href={act.url} target="_blank" rel="noopener noreferrer">{act.name}</a>
+                </li>
+              ))}
+            </ol>
+          </div>
+        )}
+
+        {cuts.length > 0 && (
+          <div class="beat" data-beat="0.63 0.96">
+            <h3 class="kicker">Top songs</h3>
+            <ol class="cuts">
+              {cuts.map((cut) => (
+                <li>
+                  {cut.preview ? (
+                    <button type="button" data-preview={cut.preview} aria-pressed="false">
+                      <Fragment>
+                        {cut.art && <img src={sized(cut.art, 120)} width="44" height="44" alt="" loading="lazy" decoding="async" />}
+                        <span class="cuts__text">
+                          <span class="sr-only">Play thirty seconds of </span>
+                          <b>{cut.name}</b> <span>{cut.artist}</span>
+                        </span>
+                        <span class="cuts__state" aria-hidden="true" />
+                      </Fragment>
+                    </button>
+                  ) : (
+                    <a href={cut.apple ?? cut.url} target="_blank" rel="noopener noreferrer">
+                      {cut.art && <img src={sized(cut.art, 120)} width="44" height="44" alt="" loading="lazy" decoding="async" />}
+                      <span class="cuts__text">
+                        <b>{cut.name}</b> <span>{cut.artist}</span>
+                      </span>
+                    </a>
+                  )}
+                </li>
+              ))}
+            </ol>
+          </div>
+        )}
+      </div>
+    </section>
+  )
+}

@@ -3,32 +3,15 @@ import Icon from './Icon.astro';
 import { site } from '../site.config';
 import { brands, brandFills } from '../lib/brands';
 import { diary } from '../lib/films';
-import { headliners, music } from '../lib/music';
 import { dayMonthYear, withBase } from '../lib/util';
-import { tours } from '../lib/tours-data';
-import { franchises } from '../lib/marathons';
+import { credits } from '../lib/credits';
 
 const year = new Date().getFullYear();
-const link = (label: string) => site.links.find((l) => l.label === label);
-const letterboxd = link('Letterboxd');
-const github = link('GitHub');
-const instagram = link('Instagram (photography)');
-const instagramPersonal = link('Instagram (personal)');
-
-// `here` links stay on this site, so they open in the same tab.
-const credits: { role: string; name: string; href?: string; here?: boolean }[] = [
-  { role: 'Written & directed by', name: site.name },
-  { role: 'Also known as', name: site.nickname },
-  { role: 'Day job', name: site.role },
-  ...(tours.length ? [{ role: 'On location', name: 'Tours, day by day', href: withBase('tours/'), here: true }] : []),
-  ...(franchises.length ? [{ role: 'Box sets', name: 'Marathons, franchise by franchise', href: withBase('marathons/'), here: true }] : []),
-  { role: 'Film critic', name: `@${site.letterboxd} on Letterboxd`, href: letterboxd?.url },
-  ...(music && headliners() ? [{ role: 'Music by', name: `${headliners()}, on repeat`, href: music.profile }] : []),
-  { role: 'Cinematography', name: '@frames.by.pj on Instagram', href: instagram?.url },
-  { role: 'Behind the scenes', name: '@urstruly.pj on Instagram', href: instagramPersonal?.url },
-  { role: 'Source code', name: github ? `github.com/${github.handle}` : 'GitHub', href: github?.url },
+const rows = [
+  ...credits,
   { role: 'Typefaces', name: 'Archivo, Instrument Serif, JetBrains Mono' },
   { role: 'Built with', name: 'Astro and a little vanilla JS' },
+  { role: 'Alternate cut', name: 'The whole site in one take', href: withBase(), here: true },
 ];
 // The address is only put together in the browser (scripts/credits.ts), so it's never in the HTML.
 const { user, domain } = site.email;
@@ -106,7 +89,7 @@ const contacts: { label: string; brand: string; url: string; mail?: boolean }[] 
 
   <dl class="wrap rolling">
     {
-      credits.map((credit) => (
+      rows.map((credit) => (
         <div class="rolling__row reveal">
           <dt>{credit.role}</dt>
           <dd>

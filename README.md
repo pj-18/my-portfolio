@@ -2,15 +2,31 @@
 
 The personal site of Praveen Kumar (PJ): code by day, cinema by night, frames in between.
 
-It's one page staged like a night at the cinema:
+The home page is **one take**: a single camera move that follows a line of light through everything PJ does.
+
+| Chapter | What the light does |
+| --- | --- |
+| Opening | It comes out of a camera iris, and the camera goes in through it. |
+| The day job | A flaky red signal in a corridor of code. As the tests pass, it settles and the walls turn green. Then it climbs out into the cinema. |
+| The film diary | Down the aisle, past the latest films from Letterboxd, and it burns a hole in the screen for the camera to follow it through. |
+| The darkroom | It bends round to become the drying line. Photos develop as they reach the middle; tap one to open it. |
+| The soundtrack | It drops off the end of the drying line and becomes the groove on a record: top artists and songs from Last.fm (left out until there is data). |
+| On the road | It draws the latest trip's real route over the hills, day by day. |
+| Fin. | Back to the iris, which closes. |
+
+See [The one-take page](#the-one-take-page) for how it works.
+
+### The classic site: `/classic/`
+
+The earlier design, with everything the home page leaves out (the ratings histogram, full reviews, the turntable, the reel spinner). It's linked from the home page, and kept out of search results so the two don't compete. It's staged like a night at the cinema:
 
 | Reel | What's there |
 | --- | --- |
 | Countdown | A 3·2·1 film leader. It plays once per visit; tap, Enter or Esc skips it. |
 | Title card | The headline, plus a hanging "Admit one" ticket you can grab and swing. |
 | 01 · The film diary | Live from Letterboxd: stats, a ratings histogram that filters the diary, ticket-stub posters, full reviews in a bottom sheet, the one-liners ticker, a critic's pick, and your lists as cinema programmes. |
-| 02 · The soundtrack | Your top 10 artists and songs from Apple Music (via Last.fm) for the last 30 days, 12 months or all time: the artists as a gig-poster line-up with a spotlight, the songs as a two-sided record on a turntable that plays 30-second previews. |
-| 03 · The darkroom | Your photos on a film strip that "develop" as they scroll in, a contact-sheet view, and a viewfinder lightbox with the camera settings read from EXIF. |
+| 02 · The darkroom | Your photos on a film strip that "develop" as they scroll in, a contact-sheet view, and a viewfinder lightbox with the camera settings read from EXIF. |
+| 03 · The soundtrack | Your top 10 artists and songs from Apple Music (via Last.fm) for the last 30 days, 12 months or all time: the artists as a gig-poster line-up with a spotlight, the songs as a two-sided record on a turntable that plays 30-second previews. |
 | 04 · The day job | About, a Playwright-style test run of your career, and the stack. |
 | Fin. | Contact, rolling credits and a post-credits "spin the reel" film picker. |
 
@@ -43,6 +59,14 @@ npm run dev        # http://localhost:4321
 | `npm run photos:placeholders` | Repaints the placeholder photos (never overwrites existing files). |
 | `npm run tours:roads` | Looks up the driving route for each trip day that has none yet (`-- --all` redoes every day). |
 
+## The one-take page
+
+- **It's a normal document first.** Each chapter in `src/components/take/` is ordinary HTML. With reduced motion, data saver, no WebGL 2 or no JavaScript, that's what you get: a plain, stacked page with the same content. If the film fails to start, or the graphics context is lost, the page falls back to it.
+- **Timing is in the markup.** `data-beat="0.18 0.42"` shows a passage between 18% and 42% of its chapter; `--len` is the chapter's length in screens. The number of posters, photos and days sets the rest.
+- **The film is in `src/scripts/take/`**: `track.ts` is the camera's path, `thread.ts` the line of light, `sets.ts` the places, `world.ts` puts them together, and `main.ts` connects them to the page. It uses [three.js](https://threejs.org) (about 650 kB), fetched after the page has loaded.
+- **Posters and photos are real links and buttons**, laid into the scene with CSS transforms, so they can be tabbed to, clicked and read out. Tabbing to one rolls the film to it.
+- **Quality adapts**: if frames take too long, the page lowers resolution, then drops the glow. `?quality=0`, `1` or `2` pins a level, which is handy for screenshots and tests.
+
 ## Make it yours
 
 ### Words: `src/site.config.ts`
@@ -50,6 +74,7 @@ npm run dev        # http://localhost:4321
 Everything personal is in this file: name, role, email, links, the about paragraph, the test names the terminal "runs" and the stack ticker.
 
 - In `about`, `[word|green]`, `[word|amber]` and `[word|red]` highlight a keyword, and `*words*` sets them in italic serif.
+- `stack` lists your tools. Their logos are in `src/lib/stack.ts`, matched by name; add one there when you add a tool, or it shows its name alone. The brand logos also hang on the walls of the day-job corridor.
 - `hideFromQuotes` takes film titles whose reviews you'd rather keep out of the one-liners ticker. Reviews are otherwise shown exactly as written on Letterboxd.
 
 ### Photos: `src/photos/`

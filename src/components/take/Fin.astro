@@ -1,0 +1,62 @@
+---
+import { site } from '../../site.config';
+import { credits } from '../../lib/credits';
+import { diary } from '../../lib/films';
+import { dayMonthYear, withBase } from '../../lib/util';
+
+const { user, domain } = site.email;
+const year = new Date().getFullYear();
+// GoatCounter's public visitor total (scripts/admits.ts): the page's own counter stands in while the total rolls up.
+const counter = site.goatcounter ? `https://${site.goatcounter}.goatcounter.com/counter` : undefined;
+---
+
+<section class="ch ch--fin" id="credits" data-scene="credits" style="--len:2.1" aria-labelledby="credits-title">
+  <div class="ch__stage">
+    <div class="beat" data-beat="0.04 0.95">
+      <h2 class="title" id="credits-title">Fin.</h2>
+      <p class="line">Thanks for watching. The sequel starts with an email.</p>
+    </div>
+  </div>
+</section>
+
+<footer class="end" data-end>
+  <div class="end__top">
+    <p class="end__mail">
+      <a href="#credits" data-mail data-mail-print data-mail-user={user} data-mail-domain={domain}>{user} [at] {domain}</a>
+    </p>
+    <ul class="end__links">
+      {
+        site.links.map((l) => (
+          <li>
+            <a href={l.url} target="_blank" rel="me noopener noreferrer">{l.label}</a>
+          </li>
+        ))
+      }
+    </ul>
+  </div>
+  <dl class="end__credits">
+    {
+      credits.map((credit) => (
+        <div>
+          <dt>{credit.role}</dt>
+          <dd>
+            {credit.href ? (
+              <a href={credit.href} target={credit.here ? undefined : '_blank'} rel={credit.here ? undefined : 'noopener noreferrer'}>
+                {credit.name}
+              </a>
+            ) : (
+              credit.name
+            )}
+          </dd>
+        </div>
+      ))
+    }
+  </dl>
+  <div class="end__base">
+    <p>© {year} {site.name}</p>
+    {diary.fetchedAt && <p>Diary synced {dayMonthYear(diary.fetchedAt)}</p>}
+    <p data-admits={counter && `${counter}/TOTAL.json`} data-admits-home={counter && `${counter}//.json`}></p>
+    <a href={withBase('classic/')}>Classic site</a>
+    <a href="#top">Roll it again</a>
+  </div>
+</footer>

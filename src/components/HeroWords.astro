@@ -1,0 +1,205 @@
+---
+import Icon from './Icon.astro';
+import { site } from '../site.config';
+import type { IconName } from '../lib/icons';
+
+/* The hero's words, shared by the home page's opening shot and the classic page.
+   Anything slotted in lands under the intro. */
+const lines: { word: string; rest: string; accent: string; icons: IconName[] }[] = [
+  { word: 'code', rest: 'by day.', accent: 'green', icons: ['code', 'check', 'terminal'] },
+  { word: 'cinema', rest: 'by night.', accent: 'amber', icons: ['clapper', 'reel', 'popcorn'] },
+  { word: 'frames', rest: 'in between.', accent: 'red', icons: ['camera', 'aperture', 'frame'] },
+];
+---
+
+<p class="hero__kicker">{site.name}</p>
+
+<h1 id="hero-title" class="hero__title">
+  <span class="sr-only">{site.name}, {site.nickname} for short: code by day, cinema by night, frames in between.</span>
+  {
+    lines.map((line, i) => (
+      <span class="hero__line" style={`--i:${i}`} aria-hidden="true">
+        <span class={`hero__word accent-${line.accent}`}>{line.word}</span>{' '}
+        <span class={`slot accent-${line.accent}`} style={`--o:${i}`}>
+          <span class="slot__paren">(</span>
+          <span class="slot__icons">
+            {line.icons.map((name) => (
+              <Icon name={name} stroke={2} />
+            ))}
+          </span>
+          <span class="slot__paren">)</span>
+        </span>{' '}
+        <span class="hero__rest">{line.rest}</span>
+      </span>
+    ))
+  }
+</h1>
+
+<div class="hero__foot">
+  <p class="hero__intro">
+    I'm <strong>{site.name}</strong>, {site.nickname} for short: a {site.role.toLowerCase()} who ships web apps and
+    the tests that keep them honest. Grab a seat, the feature is about to start.
+  </p>
+
+  <slot />
+</div>
+
+<style>
+  .hero__kicker {
+    margin-bottom: 1.1rem;
+    font-family: var(--f-mono);
+    font-size: clamp(1.05rem, 4.4vw, 1.9rem);
+    font-weight: 600;
+    line-height: 1.1;
+    letter-spacing: 0.16em;
+    text-transform: uppercase;
+    color: var(--paper);
+  }
+
+  .hero__title {
+    font-family: var(--f-display-condensed);
+    font-size: clamp(3.4rem, 16.2vw, 6.4rem);
+    font-stretch: 62%;
+    font-weight: 820;
+    line-height: 0.86;
+    letter-spacing: -0.012em;
+  }
+
+  .hero__line {
+    display: block;
+    /* Each phrase is one row by design, and Archivo always fits (checked 320–2560px).
+       The wider fallback font would wrap "cinema ( )" onto an extra row until Archivo
+       arrives, and that drop moved the whole hero (a 0.2 layout shift on slow loads). */
+    white-space: nowrap;
+    animation: rise 1.05s var(--ease-out) both;
+    animation-delay: calc(0.1s + var(--i) * 0.11s);
+  }
+
+  :global(.intro) .hero__line,
+  :global(.intro) .hero__foot {
+    animation-play-state: paused;
+  }
+
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(0.4em);
+    }
+  }
+
+  .hero__word {
+    color: var(--accent);
+  }
+
+  .hero__rest {
+    display: block;
+  }
+
+  .slot {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .slot__paren {
+    font-weight: 250;
+    color: var(--paper-dim);
+    transform: translateY(-0.04em);
+  }
+
+  .slot__icons {
+    display: inline-grid;
+    width: 0.74em;
+    height: 0.74em;
+    margin-inline: 0.06em;
+    color: var(--accent);
+  }
+
+  .slot__icons :global(svg) {
+    grid-area: 1 / 1;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+    animation: slot-cycle 7.5s var(--ease-out) infinite both;
+    animation-delay: calc(var(--o) * 0.7s);
+  }
+
+  .slot__icons :global(svg:nth-child(2)) {
+    animation-delay: calc(var(--o) * 0.7s + 2.5s);
+  }
+
+  .slot__icons :global(svg:nth-child(3)) {
+    animation-delay: calc(var(--o) * 0.7s + 5s);
+  }
+
+  @keyframes slot-cycle {
+    0% {
+      opacity: 0;
+      transform: translateY(45%) rotate(-14deg) scale(0.6);
+    }
+    5%,
+    30% {
+      opacity: 1;
+      transform: none;
+    }
+    35%,
+    100% {
+      opacity: 0;
+      transform: translateY(-45%) rotate(12deg) scale(0.6);
+    }
+  }
+
+  .hero__foot {
+    display: grid;
+    gap: 1.25rem;
+    margin-top: 1.75rem;
+    animation: rise 1.05s var(--ease-out) 0.45s both;
+  }
+
+  .hero__intro {
+    max-width: 34ch;
+    color: var(--muted);
+    font-size: 1.05rem;
+    line-height: 1.5;
+  }
+
+  .hero__intro strong {
+    color: var(--paper);
+    font-weight: 600;
+  }
+
+  @media (min-width: 64rem) {
+    .hero__title {
+      font-size: clamp(4rem, 8.4vw, 9.5rem);
+    }
+
+    .hero__rest {
+      display: inline;
+    }
+  }
+
+  @media (min-width: 48rem) {
+    .hero__foot {
+      gap: 1.5rem;
+      margin-top: 2.5rem;
+    }
+
+    .hero__intro {
+      font-size: 1.15rem;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .hero__line,
+    .hero__foot {
+      animation: none;
+    }
+
+    .slot__icons :global(svg) {
+      animation: none;
+    }
+
+    .slot__icons :global(svg:first-child) {
+      opacity: 1;
+    }
+  }
+</style>

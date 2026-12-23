@@ -321,6 +321,8 @@ document.addEventListener('click', (event) => {
     const heading = sections[scene].querySelector<HTMLElement>('h1, h2');
     heading?.setAttribute('tabindex', '-1');
     heading?.focus({ preventScroll: true });
+    // focusing a title rolls the film to the middle of its words (see focusin); the opening starts at the very top
+    if (scene === 0) window.scrollTo({ top: 0, behavior: 'instant' });
     window.setTimeout(() => {
       blackout.style.opacity = '0';
       window.setTimeout(() => delete blackout.dataset.state, 420);

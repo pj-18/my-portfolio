@@ -70,6 +70,21 @@ export const site = {
   letterboxd: 'pj_18',
 
   /**
+   * /marathons shows your public Letterboxd lists tagged "marathon", each with every film of a
+   * franchise, seen or not. New ones are found by themselves. Naming a list here (the name in its
+   * address) sets its place on the page, and finds it even after it leaves your RSS feed.
+   */
+  marathons: [
+    'marvel-cinematic-universe',
+    'harry-potter-universe',
+    'middle-earth',
+    'star-wars-universe',
+    'm-i-universe',
+    'john-wick-universe',
+    'f-f-universe',
+  ],
+
+  /**
    * Visitor count, from GoatCounter (free, no cookies, page views only). Sign up at
    * goatcounter.com, put your code here ('pjportfolio' for pjportfolio.goatcounter.com), and turn on
    * Settings → "Allow adding visitor counts on your website" so the footer can show the total.

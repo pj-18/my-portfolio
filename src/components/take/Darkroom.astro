@@ -1,0 +1,63 @@
+---
+import { loadPhotos } from '../../lib/photos';
+import { site } from '../../site.config';
+
+const photos = await loadPhotos();
+const gram = site.links.find((l) => l.label === 'Instagram (photography)');
+const exif = (p: (typeof photos)[number]) => [p.focal, p.aperture, p.shutter, p.iso].filter(Boolean).join('  ');
+
+const FROM = 0.13;
+const TO = 0.985;
+const step = photos.length ? (TO - FROM) / photos.length : 0;
+const at = (i: number) => FROM + (i + 0.5) * step;
+const span = (i: number) => `${(FROM + i * step).toFixed(4)} ${(FROM + (i + 0.94) * step).toFixed(4)}`;
+---
+
+<section class="ch" id="darkroom" data-scene="darkroom" style={`--len:${(1.4 + photos.length * 0.56).toFixed(2)}`} aria-labelledby="darkroom-title">
+  <div class="ch__stage">
+    <div class="beat" data-beat="0 0.115">
+      <h2 class="title" id="darkroom-title">The darkroom</h2>
+      <p class="line">Frames I keep coming back to, hung up to dry.</p>
+      {gram && <p class="line"><a class="more" href={gram.url} target="_blank" rel="me noopener noreferrer">@{gram.handle}</a></p>}
+    </div>
+
+    <ol class="prints">
+      {
+        photos.map((photo, i) => (
+          <li data-photo={at(i).toFixed(4)}>
+            <button
+              type="button"
+              class="print"
+              style={`--ratio:${photo.ratio.toFixed(4)};--tone:${photo.tone}`}
+              data-open={i}
+              data-full={photo.full.src}
+              data-full-set={photo.full.srcset}
+              data-w={photo.width}
+              data-h={photo.height}
+              aria-label={`Open “${photo.title}”, photo ${i + 1} of ${photos.length}`}
+            >
+              <img src={photo.thumb.src} srcset={photo.thumb.srcset} sizes="(min-width: 48rem) 50vw, 86vw" width={photo.width} height={photo.height} alt={photo.alt} loading="lazy" decoding="async" />
+            </button>
+            <div class="beat label" data-beat={span(i)}>
+              <h3 class="label__name" data-photo-title>{photo.title}</h3>
+              <p class="label__take" data-photo-place>{[photo.place, photo.date].filter(Boolean).join(', ')}</p>
+              {exif(photo) && <p class="label__exif" data-photo-exif>{exif(photo)}</p>}
+            </div>
+          </li>
+        ))
+      }
+    </ol>
+  </div>
+</section>
+
+<dialog class="box" data-box aria-label="Photo viewer">
+  <img data-box-img alt="" />
+  <div class="box__bar">
+    <p><b data-box-title></b> <span data-box-meta></span></p>
+    <div class="box__nav">
+      <button type="button" class="chip" data-box-step="-1">Previous</button>
+      <button type="button" class="chip" data-box-step="1">Next</button>
+      <button type="button" class="chip chip--solid" data-box-close>Close</button>
+    </div>
+  </div>
+</dialog>

@@ -19,7 +19,7 @@ import {
 } from '../lib/films';
 import { dayMonthYear, longDate, pad, ratingLabel, shortDate } from '../lib/util';
 import { starsInSvg, starsMarkup } from '../lib/stars';
-import { filmSlug, offsetMinutes, showStatus, showTimes, type UpNextData } from '../lib/up-next';
+import { booked, showOffset, whenText } from '../lib/booked';
 
 const handle = diary.username || site.letterboxd;
 const profile = diary.profile;
@@ -33,39 +33,11 @@ function ratingTone(rating: number) {
     : `color-mix(in oklch, var(--green) ${Math.round((t - 0.5) * 200)}%, var(--violet))`;
 }
 
-/* "Up next": shows booked as GitHub issues (saved by scripts/sync-up-next.ts). Each ticket counts down,
-   then reads "Rolling" and "Wrapped", then leaves the page (see src/lib/up-next.ts; the browser keeps it current). */
-const { utcOffset } = site.upNext;
-const offset = offsetMinutes(utcOffset);
-const builtAt = Date.now();
-const upNextData = Object.values(
-  import.meta.glob<UpNextData>('../data/up-next.json', { eager: true, import: 'default' }),
-)[0];
-const letterboxdFilms = upNextData?.films ?? {};
-const booked = (upNextData?.shows ?? [])
-  // the same film on the same day only once, in case it was booked in two issues
-  .filter((show, i, list) => list.findIndex((other) => filmSlug(other) === filmSlug(show) && other.date === show.date) === i)
-  .map((show) => {
-    const slug = filmSlug(show);
-    const film = slug ? letterboxdFilms[slug] : undefined;
-    const times = showTimes(show.date, show.time, film?.runtime, utcOffset);
-    return {
-      ...show,
-      times,
-      status: showStatus(times, builtAt, offset),
-      title: show.title || film?.title || slug || 'Untitled',
-      art: film?.poster ?? null,
-      link: film?.url ?? null,
-      where: show.at || null,
-    };
-  })
-  .filter((show) => Number.isFinite(show.times.gone) && show.status.state !== 'gone')
-  .sort((a, b) => (a.times.start ?? a.times.day) - (b.times.start ?? b.times.day));
+/* "Up next" (src/lib/booked.ts): each ticket counts down, then reads "Rolling" and "Wrapped", then leaves
+   the page (see src/lib/up-next.ts; the browser keeps it current). */
 const NUMBERS = ['one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten'];
 /** The tickets are numbered in the order of the shows: "Admit one", "Admit two", and so on. */
 const admit = (n: number) => NUMBERS[n - 1] ?? String(n);
-const whenText = (date: string) =>
-  new Date(`${date}T00:00:00Z`).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short', timeZone: 'UTC' });
 
 const rows = oneLiners.length >= 8 ? [oneLiners.filter((_, i) => i % 2 === 0), oneLiners.filter((_, i) => i % 2 === 1)] : [oneLiners];
 
@@ -247,7 +219,7 @@ const laurels = laurel(false) + laurel(true);
               </div>
             </div>
           </div>
-          <ul class="wrap upnext__list" data-utc-offset={offset}>
+          <ul class="wrap upnext__list" data-utc-offset={showOffset}>
             <li class="pass pass--empty reveal" data-upnext-empty hidden={booked.length > 0}>
               <span class="pass__poster" aria-hidden="true">
                 <span class="pass__mono">?</span>

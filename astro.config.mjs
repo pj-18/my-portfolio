@@ -8,12 +8,13 @@ import sitemap from '@astrojs/sitemap';
 export default defineConfig({
   site: process.env.SITE_URL || 'https://urstrulypj.in',
   base: process.env.BASE_PATH || '/',
-  integrations: [sitemap()],
+  // /classic/ is the same content in its earlier design: linked from the home page, not indexed.
+  integrations: [sitemap({ filter: (page) => !page.endsWith('/classic/') })],
   // Astro 7 defaults to JSX-style whitespace, which glues inline elements together.
   // Classic HTML whitespace collapsing is what this markup is written for.
   compressHTML: true,
   devToolbar: { enabled: false },
   // MapLibre (the tours map) is one ~1.1 MB chunk. It only loads on trip pages, after the page
-  // is up, so the default 500 kB warning would just be noise on every build.
+  // is up (three.js, for the home page, loads the same way), so the default 500 kB warning would just be noise on every build.
   vite: { build: { chunkSizeWarningLimit: 1200 } },
 });

@@ -1,0 +1,58 @@
+---
+import { site } from '../../site.config';
+import { stats } from '../../lib/films';
+import { rich } from '../../lib/util';
+
+const about = rich(site.about);
+const tests = site.tests.map((t) => ({
+  ...t,
+  name: t.name.replace('{films}', String(stats.logged)).replace('{reviews}', String(stats.reviews)),
+}));
+---
+
+<section class="ch" id="work" data-scene="work" style="--len:5.6" aria-labelledby="work-title">
+  <div class="ch__stage">
+    <div class="beat" data-beat="0 0.15">
+      <h2 class="title" id="work-title">The day job</h2>
+      <p class="line">Web apps, and the tests that tell you when it's safe to ship them.</p>
+    </div>
+
+    <p class="beat about" data-beat="0.18 0.42">
+      {
+        about.map((part) =>
+          part.kind === 'hl' ? (
+            <b class={`accent-${part.accent}`}>{part.text}</b>
+          ) : part.kind === 'em' ? (
+            <em>{part.text}</em>
+          ) : (
+            part.text
+          ),
+        )
+      }
+    </p>
+
+    {/* every pass turns a stretch of the corridor green (world.ts reads the same beat) */}
+    <div class="beat run" data-beat="0.45 0.76" data-run>
+      <p class="run__cmd"><span aria-hidden="true">$</span> npx playwright test --project=pj</p>
+      <ol class="run__tests">
+        {
+          tests.map((test) => (
+            <li data-test>
+              <span class="run__name">{test.name}</span>
+              <span class="run__time">{test.time}</span>
+            </li>
+          ))
+        }
+      </ol>
+      <p class="run__sum" data-test>{tests.length} passed</p>
+    </div>
+
+    <div class="beat" data-beat="0.8 0.97">
+      <h3 class="title title--sub">The toolkit</h3>
+      <p class="line">What I reach for, most weeks.</p>
+    </div>
+    <ul class="tags" aria-label="Tools I work with">
+      {site.stack.map((tool) => <li class="tag" data-tool>{tool}</li>)}
+    </ul>
+  </div>
+</section>

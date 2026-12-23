@@ -1,18 +1,23 @@
 ---
 import Base from '../layouts/Base.astro';
-import Intro from '../components/Intro.astro';
-import TopBar from '../components/TopBar.astro';
-import Hero from '../components/Hero.astro';
-import Work from '../components/Work.astro';
-import Films from '../components/Films.astro';
-import PostCredits from '../components/PostCredits.astro';
-import Music from '../components/Music.astro';
-import Darkroom from '../components/Darkroom.astro';
-import Credits from '../components/Credits.astro';
-import Dock from '../components/Dock.astro';
 import JsonLd from '../components/JsonLd.astro';
+import Chrome from '../components/take/Chrome.astro';
+import Opening from '../components/take/Opening.astro';
+import DayJob from '../components/take/DayJob.astro';
+import Diary from '../components/take/Diary.astro';
+import Soundtrack from '../components/take/Soundtrack.astro';
+import Darkroom from '../components/take/Darkroom.astro';
+import Road from '../components/take/Road.astro';
+import Fin from '../components/take/Fin.astro';
+import '../styles/take.css';
 import { site } from '../site.config';
 import { withBase } from '../lib/util';
+
+/**
+ * The home page is one unbroken camera move along a line of light. Each chapter below is a tall
+ * section of ordinary HTML; `src/scripts/take/` turns scroll position into a place on the camera's
+ * path and pins the words, posters and photos into the scene. See "The one-take page" in the README.
+ */
 
 // Tells search engines the profiles below belong to one person. There's no photo of Praveen on
 // the site, so no `image`: the preview card is a logo, and a logo isn't a picture of a person.
@@ -38,22 +43,22 @@ const profile = {
 };
 ---
 
-<Base>
+<Base intro={false} skip="#work" take>
   <JsonLd data={profile} />
-  <Intro />
-  <TopBar />
-  <main>
-    <Hero />
-    <Films />
-    <PostCredits />
-    <Music />
+  <canvas class="lens" data-lens aria-hidden="true"></canvas>
+  <Chrome />
+  <main class="reel-one">
+    <Opening />
+    <DayJob />
+    <Diary />
+    <Soundtrack />
     <Darkroom />
-    <Work />
-    <Credits />
+    <Road />
+    <Fin />
   </main>
-  <Dock />
+  <div class="blackout" data-blackout aria-hidden="true"></div>
 </Base>
 
 <script>
-  import '../scripts/scenes';
+  import '../scripts/take/main';
 </script>

@@ -1,0 +1,92 @@
+---
+import Stars from '../Stars.astro';
+import { booked, showOffset, whenText } from '../../lib/booked';
+import { diary, entries, lists, poster, stats, verdict } from '../../lib/films';
+import { dayMonthYear, withBase } from '../../lib/util';
+
+/** The newest entry of each film, as posters down the aisle. */
+const SHOWN = 8;
+const reel = entries
+  .filter((e, i) => e.poster && entries.findIndex((other) => other.title === e.title && other.year === e.year) === i)
+  .slice(0, SHOWN);
+
+// The posters share this stretch of the chapter, one after another.
+const FROM = 0.16;
+const TO = 0.82;
+const step = reel.length ? (TO - FROM) / reel.length : 0;
+const at = (i: number) => FROM + (i + 0.5) * step;
+const span = (i: number) => `${(FROM + i * step).toFixed(4)} ${(FROM + (i + 0.94) * step).toFixed(4)}`;
+const next = booked[0];
+---
+
+<section class="ch" id="films" data-scene="films" style={`--len:${(2.4 + reel.length * 0.62).toFixed(2)}`} aria-labelledby="films-title">
+  <div class="ch__stage">
+    <div class="beat" data-beat={reel.length ? '0 0.14' : '0 0.75'}>
+      <h2 class="title" id="films-title">The film diary</h2>
+      <p class="line">Every film I watch gets logged, rated out of five and, more often than not, summed up in a sentence.</p>
+      {
+        stats.logged > 0 && (
+          <dl class="stats">
+            {stats.average != null && (
+              <div>
+                <dd>{stats.average.toFixed(1)}</dd>
+                <dt>average rating, {verdict(stats.average)}</dt>
+              </div>
+            )}
+            <div>
+              <dd>{stats.logged}</dd>
+              <dt>latest entries, {stats.liked} loved</dt>
+            </div>
+          </dl>
+        )
+      }
+      {reel.length === 0 && (
+        <p class="line"><a class="more" href={diary.profile} target="_blank" rel="noopener noreferrer">Read it on Letterboxd</a></p>
+      )}
+    </div>
+
+    <ol class="posters">
+      {
+        reel.map((film, i) => {
+          const art = poster(film.poster);
+          const take = film.spoilers ? null : film.review[0]?.replace(/\s*\n\s*/g, ' ');
+          return (
+            <li data-film={at(i).toFixed(4)}>
+              <a class="poster" href={film.url} target="_blank" rel="noopener noreferrer" aria-label={`${film.title}, my diary entry on Letterboxd`}>
+                <img src={art?.src} srcset={art?.srcset} sizes="(min-width: 48rem) 28rem, 60vw" width="600" height="900" alt="" loading="lazy" decoding="async" />
+              </a>
+              <div class="beat label" data-beat={span(i)}>
+                <p class="label__meta">Watched {dayMonthYear(film.watched)}{film.liked && ', loved it'}</p>
+                <h3 class="label__name">{film.title} {film.year && <span>{film.year}</span>}</h3>
+                <Stars rating={film.rating} class="label__stars" />
+                {take && <p class="label__take">{take}</p>}
+              </div>
+            </li>
+          );
+        })
+      }
+    </ol>
+
+    <div class="beat" data-beat="0.85 0.965">
+      {
+        next ? (
+          <p class="ticket" data-show data-offset={showOffset} data-day={next.times.day} data-start={next.times.start} data-wraps={next.times.wraps} data-gone={next.times.gone}>
+            <span class="ticket__stub"><b data-show-num>{next.status.num}</b> <span data-show-unit>{next.status.unit}</span></span>
+            <span class="ticket__body">
+              <b>{next.title}</b>
+              <span>{[whenText(next.date), next.time, next.tag].filter(Boolean).join(', ')}</span>
+              {next.where && <span>{next.where}</span>}
+            </span>
+          </p>
+        ) : null
+      }
+      {lists.length > 0 && <h3 class="title title--sub">Box sets</h3>}
+      <ul class="lists">
+        {lists.map((list) => (
+          <li><a href={list.url} target="_blank" rel="noopener noreferrer">{list.title} <span>{list.total}</span></a></li>
+        ))}
+      </ul>
+      <p class="line"><a class="more" href={withBase('classic/#films')}>The full diary</a></p>
+    </div>
+  </div>
+</section>

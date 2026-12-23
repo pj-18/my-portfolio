@@ -2,7 +2,23 @@
 
 The personal site of Praveen Kumar (PJ): code by day, cinema by night, frames in between.
 
-It's one page staged like a night at the cinema:
+The home page is **one take**: a single camera move that follows a line of light through everything PJ does.
+
+| Chapter | What the light does |
+| --- | --- |
+| Opening | It comes out of a camera iris, and the camera goes in through it. |
+| The day job | A flaky red signal in a corridor of code. As the tests pass, it settles and the walls turn green. |
+| The film diary | Down the aisle of a cinema, past the latest films from Letterboxd, and into the screen. |
+| The soundtrack | It's the groove on a record: top artists and songs from Last.fm (left out until there is data). |
+| The darkroom | It's the drying line. Photos develop as they reach the middle; tap one to open it. |
+| On the road | It draws the latest trip's real route over the hills, day by day. |
+| Fin. | Back to the iris, which closes. |
+
+See [The one-take page](#the-one-take-page) for how it works.
+
+### The classic site: `/classic/`
+
+The earlier design, with everything the home page leaves out (the ratings histogram, full reviews, the turntable, the reel spinner). It's linked from the home page, and kept out of search results so the two don't compete. It's staged like a night at the cinema:
 
 | Reel | What's there |
 | --- | --- |
@@ -41,6 +57,14 @@ npm run dev        # http://localhost:4321
 | `npm run check` | Type-checks everything. |
 | `npm run photos:placeholders` | Repaints the placeholder photos (never overwrites existing files). |
 | `npm run tours:roads` | Looks up the driving route for each trip day that has none yet (`-- --all` redoes every day). |
+
+## The one-take page
+
+- **It's a normal document first.** Each chapter in `src/components/take/` is ordinary HTML. With reduced motion, data saver, no WebGL 2 or no JavaScript, that's what you get: a plain, stacked page with the same content. If the film fails to start, or the graphics context is lost, the page falls back to it.
+- **Timing is in the markup.** `data-beat="0.18 0.42"` shows a passage between 18% and 42% of its chapter; `--len` is the chapter's length in screens. The number of posters, photos and days sets the rest.
+- **The film is in `src/scripts/take/`**: `track.ts` is the camera's path, `thread.ts` the line of light, `sets.ts` the places, `world.ts` puts them together, and `main.ts` connects them to the page. It uses [three.js](https://threejs.org) (about 650 kB), fetched after the page has loaded.
+- **Posters and photos are real links and buttons**, laid into the scene with CSS transforms, so they can be tabbed to, clicked and read out. Tabbing to one rolls the film to it.
+- **Quality adapts**: if frames take too long, the page lowers resolution, then drops the glow. `?quality=0`, `1` or `2` pins a level, which is handy for screenshots and tests.
 
 ## Make it yours
 

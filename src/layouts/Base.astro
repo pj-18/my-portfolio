@@ -17,6 +17,11 @@ interface Props {
   skip?: string;
   /** The scene lighting the page starts in (global.css → .ambient). */
   scene?: string;
+  /**
+   * The one-take home page: the script in <head> adds `take` to <html> when the browser can film it
+   * (WebGL 2, motion welcome, no data saver). Without that class the page is a plain, stacked document.
+   */
+  take?: boolean;
   /** Keep the page out of search results (the 404 page). It also gets no canonical URL. */
   noindex?: boolean;
 }
@@ -27,6 +32,7 @@ const {
   intro = true,
   skip = '#films',
   scene = 'top',
+  take = false,
   noindex = false,
 } = Astro.props;
 const canonical = new URL(Astro.url.pathname, Astro.site).href;
@@ -38,7 +44,7 @@ const counter = import.meta.env.PROD && site.goatcounter ? `https://${site.goatc
 ---
 
 <!doctype html>
-<html lang="en" class="no-js" data-intro={intro ? 'play' : 'skip'}>
+<html lang="en" class="no-js" data-intro={intro ? 'play' : 'skip'} data-take={take ? '' : undefined}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -75,6 +81,7 @@ const counter = import.meta.env.PROD && site.goatcounter ? `https://${site.goatc
         try {
           var calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
           if (root.dataset.intro === 'play' && !calm && !sessionStorage.getItem('pj:intro')) root.classList.add('intro');
+          if ('take' in root.dataset && !calm && !(navigator.connection && navigator.connection.saveData) && window.WebGL2RenderingContext) root.classList.add('take');
         } catch (e) {}
       })(document.documentElement);
     </script>

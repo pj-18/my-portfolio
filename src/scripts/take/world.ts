@@ -11,6 +11,7 @@ import {
   Matrix4,
   Mesh,
   PerspectiveCamera,
+  PlaneGeometry,
   PMREMGenerator,
   Quaternion,
   Scene,
@@ -19,6 +20,7 @@ import {
   Vector3,
   WebGLRenderer,
   WebGLRenderTarget,
+  type Material,
   type Object3D,
   type Points,
   type ShaderMaterial,
@@ -58,8 +60,6 @@ export interface Script {
   films: number[];
   photos: { at: number; ratio: number }[];
   tools: number;
-  /** The stack's logos, for the corridor's walls. */
-  logos: Sheet | null;
   song: string;
   road: (RoadData & { from: number; to: number }) | null;
   /** The test beat: the corridor passes over this stretch of the chapter. */
@@ -71,6 +71,13 @@ export interface Pin {
   matrix: Matrix4;
   /** Height in the scene; the element is scaled to match. */
   height: number;
+}
+
+/** A set, and the stretch of the film it is in the picture for. */
+interface Part {
+  from: number;
+  to: number;
+  object: Object3D;
 }
 
 const COLORS: Record<string, string> = {
@@ -124,7 +131,10 @@ export class World {
   private lensPass: ShaderPass | null = null;
   private track!: Track;
   private pose: Pose = { pos: V(0, 0, 10), look: V(0, 0, 0), head: 0 };
-  private parts: { from: number; to: number; object: Object3D }[] = [];
+  private parts: Part[] = [];
+  /** Sets still to be made, in film order, and the moments to compile each one for. See `fill()`. */
+  private later: { from: number; to: number; moments: number[]; make: () => Object3D }[] = [];
+  private filled = false;
   private live: { open?: (u: number) => void; tick?: (u: number, time: number) => void }[] = [];
   private dust: Points;
   private air = new Color();
@@ -135,7 +145,8 @@ export class World {
   /** Lowered before the glow goes, on a handheld that can't keep up. */
   private detail = 1;
   private view = new Matrix4();
-  private logos: CanvasTexture | null = null;
+  /** The stack's logos, for the corridor's walls. They arrive with `fill()`. */
+  private logos: { sheet: Sheet; texture: CanvasTexture } | null = null;
 
   posters: Pin[] = [];
   prints: Pin[] = [];
@@ -151,26 +162,20 @@ export class World {
     private best: Quality,
     /** A phone or a tablet: a small screen with a lot of pixels. */
     private handheld: boolean,
+    aspect: number,
   ) {
     const quality = best;
     this.quality = quality;
     this.renderer = new WebGLRenderer({ canvas, antialias: quality < 2, powerPreference: 'high-performance', stencil: false });
+    this.renderer.debug.checkShaderErrors = import.meta.env.DEV; // reading a shader's log waits for it to compile
     this.renderer.toneMapping = ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
     this.scene.background = this.air;
     this.scene.fog = this.fog;
-    const pmrem = new PMREMGenerator(this.renderer);
-    this.scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     this.scene.environmentIntensity = 0.16;
-    pmrem.dispose();
     this.dust = makeDust(quality === 0 ? 420 : 900);
     this.scene.add(this.dust);
-    if (script.logos) {
-      this.logos = new CanvasTexture(script.logos.canvas);
-      this.logos.colorSpace = SRGBColorSpace;
-      this.logos.anisotropy = 4;
-    }
-    this.build(1.7);
+    this.build(aspect);
   }
 
   private index(id: string) {
@@ -182,7 +187,15 @@ export class World {
     this.parts.push({ from, to, object });
   }
 
-  /** Lays out the sets, the thread and the camera. The framing differs a little on tall screens. */
+  /** For every set but the opening's: a promise to make it, so the first picture doesn't wait for the last. */
+  private plan(from: number, to: number, moments: number[], make: () => Object3D) {
+    this.later.push({ from, to, moments, make });
+  }
+
+  /**
+   * Lays out the whole film (the thread, the camera, the pins) but only makes the opening's set.
+   * The framing differs a little on tall screens.
+   */
   private build(aspect: number) {
     const { script } = this;
     const tall = aspect < 0.9;
@@ -214,9 +227,11 @@ export class World {
       knot(V((next() - 0.5) * (0.7 + 1.3 * stray) + (tall ? 0 : 0.8) * stray, -0.9 + (next() - 0.5) * 1.5 * stray + climb, z), green);
     }
     flaky.to = knots.length;
-    const corridor = makeCorridor();
-    if (script.logos && this.logos) corridor.add(makeSigns(this.logos, script.logos, tall));
-    this.show(corridor, top + 0.15, work + 1.12);
+    this.plan(top + 0.15, work + 1.12, [top + 0.5], () => {
+      const corridor = makeCorridor();
+      if (this.logos) corridor.add(makeSigns(this.logos.texture, this.logos.sheet, tall));
+      return corridor;
+    });
     const [runFrom, runTo] = script.run;
     this.live.push({
       tick: (u) => {
@@ -239,15 +254,17 @@ export class World {
     knot(V(-0.1, 4.9, CINEMA.screen - 7), magenta.clone().lerp(red, 0.6), 1.2);
     knot(V(1.2, 4.3, CINEMA.screen - 15), red);
     knot(V(4.4, 3.7, LINE.z + 5), red, 0.8);
-    const cinema = makeCinema();
-    this.show(cinema.group, work + 0.72, films + 1);
-    this.live.push({
-      tick: (u) => {
-        const p = u - films;
-        // the screen dims behind the last words of the chapter, then the line burns a hole in it for the camera to follow
-        const dim = 1 - 0.88 * smooth(0.8, 0.85, p) * (1 - smooth(0.945, 0.975, p));
-        cinema.count(p < 0.42 ? 3 : p < 0.8 ? 2 : 1, dim, 16 * clamp((p - 0.943) / 0.057) ** 2.2);
-      },
+    this.plan(work + 0.72, films + 1, [films + 0.1], () => {
+      const cinema = makeCinema();
+      this.live.push({
+        tick: (u) => {
+          const p = u - films;
+          // the screen dims behind the last words of the chapter, then the line burns a hole in it for the camera to follow
+          const dim = 1 - 0.88 * smooth(0.8, 0.85, p) * (1 - smooth(0.945, 0.975, p));
+          cinema.count(p < 0.42 ? 3 : p < 0.8 ? 2 : 1, dim, 16 * clamp((p - 0.943) / 0.057) ** 2.2);
+        },
+      });
+      return cinema.group;
     });
 
     /* ---- the darkroom: the drying line ---- */
@@ -262,11 +279,14 @@ export class World {
       knot(V(alongX(i) - gap / 2, LINE.y + 0.2, LINE.z), red, 0.7);
       knot(V(alongX(i), LINE.y, LINE.z), red, 0.7);
     }
-    const darkroom = makeDarkroom(lineEnd);
     // not before the screen fills the frame, or the lamps would show on either side of it
     const [lit, unlit] = [dark - 0.06, dark + 1.15];
-    this.show(darkroom.group, lit, unlit);
-    this.live.push({ tick: (u, time) => u > lit && u < unlit && darkroom.sway(time) });
+    // lit materials are compiled for a number of lights, and the cinema's are still on when it comes into view
+    this.plan(lit, unlit, [dark - 0.03, dark + 0.03], () => {
+      const darkroom = makeDarkroom(lineEnd);
+      this.live.push({ tick: (u, time) => u > lit && u < unlit && darkroom.sway(time) });
+      return darkroom.group;
+    });
 
     /* ---- the soundtrack: the line runs out, drops, and becomes the groove ---- */
     const cyan = color('cyan');
@@ -293,13 +313,15 @@ export class World {
       }
       knot(onDeck(4.3, 0.2, -2.9), cyan, 0.75);
       knot(onDeck(4.6, 1.8, -8), cyan);
-      const record = makeRecord(script.song, deck);
-      this.show(record.group, music - 0.3, music + 1.1);
-      this.live.push({
-        tick: (u, time) => {
-          record.disc.rotation.y = -time * 0.55;
-          record.haze(smooth(music - 0.01, music + 0.2, u) * (1 - smooth(music + 0.7, music + 0.95, u)));
-        },
+      this.plan(music - 0.3, music + 1.1, [music + 0.5], () => {
+        const record = makeRecord(script.song, deck);
+        this.live.push({
+          tick: (u, time) => {
+            record.disc.rotation.y = -time * 0.55;
+            record.haze(smooth(music - 0.01, music + 0.2, u) * (1 - smooth(music + 0.7, music + 0.95, u)));
+          },
+        });
+        return record.group;
       });
     }
 
@@ -310,7 +332,7 @@ export class World {
     if (road >= 0 && script.road) {
       const land = makeLand(script.road, east);
       this.town = land.place;
-      this.show(land.group, road - 0.45, road + 1.6);
+      this.plan(road - 0.45, road + 1.6, [road + 0.3], land.ground);
       if (music < 0) {
         // straight on from the darkroom: it drops, and the camera passes over it and follows it down
         knot(V(lastPrint + 5.8, -2.5, LINE.z - 1), red.clone().lerp(color('amber'), 0.5), 0.9);
@@ -342,9 +364,11 @@ export class World {
     knot(V(last.x + 1.8, last.y - 3, last.z + 9), magenta, 1.4);
     const through = knot(last.clone(), magenta, 1.4);
     knot(V(last.x - 1, last.y + 1, last.z - 16), magenta, 1.4);
-    const out = makeIris(last, magenta);
-    this.show(out.group, fin - 0.4, fin + 2);
-    this.live.push({ open: (u) => out.open(1 - 0.985 * smooth(fin + 0.12, fin + 0.5, u), 9) });
+    this.plan(fin - 0.4, fin + 2, [fin + 0.5], () => {
+      const out = makeIris(last, magenta);
+      this.live.push({ open: (u) => out.open(1 - 0.985 * smooth(fin + 0.12, fin + 0.5, u), 9) });
+      return out.group;
+    });
 
     this.show(makeThread(knots, flaky), -1, 99);
 
@@ -486,15 +510,20 @@ export class World {
   }
 
   private rebuild(aspect: number) {
-    for (const { object } of this.parts) {
-      this.scene.remove(object);
-      object.traverse((o) => {
-        if (o instanceof Mesh) o.geometry.dispose();
-      });
-    }
+    for (const { object } of this.parts) this.strike(object);
     this.parts = [];
+    this.later = [];
     this.live = [];
     this.build(aspect);
+    // everything is compiled by now, so the sets can all come back at once. While still filling, `fill()` picks up the new ones
+    if (this.filled) for (const { from, to, make } of this.later.splice(0)) this.show(make(), from, to);
+  }
+
+  private strike(object: Object3D) {
+    this.scene.remove(object);
+    object.traverse((o) => {
+      if (o instanceof Mesh) o.geometry.dispose();
+    });
   }
 
   private compose(width: number, height: number) {
@@ -628,27 +657,89 @@ export class World {
   }
 
   /**
-   * Compile everything up front, so the first pass through a chapter doesn't stutter. Lit materials are
-   * compiled for a number of lights, so the moments where sets come and go around the darkroom each
-   * need their own pass: there's no cut there to hide a pause behind.
+   * Compiles what is in the picture at this moment, off the main thread where the browser can.
+   * `extra` is a set that isn't in the film yet.
    */
-  async warm() {
+  private compile(u: number, extra?: Object3D): Promise<unknown> {
     const { renderer, scene, camera } = this;
-    this.track.at(0, this.pose);
-    if (this.logos) renderer.initTexture(this.logos);
-    const dark = this.index('darkroom');
-    const moments = dark < 0 ? [0] : [0, dark - 0.03, dark + 0.03];
+    // three compiles hidden objects too, so the sets that aren't in play leave the scene for a moment
+    const away = this.parts.filter((part) => u < part.from || u > part.to).map((part) => part.object);
+    this.stage(u);
+    if (away.length) scene.remove(...away);
+    if (extra) scene.add(extra);
     // materials also differ between drawing to the screen and drawing to the composer
-    const target = this.composer?.readBuffer ?? null;
-    const compiled = moments.map((u) => {
-      this.stage(u);
-      renderer.setRenderTarget(target);
-      return renderer.compileAsync(scene, camera);
-    });
+    renderer.setRenderTarget(this.composer?.readBuffer ?? null);
+    const compiled = renderer.compileAsync(scene, camera);
     renderer.setRenderTarget(null);
+    if (extra) scene.remove(extra);
+    if (away.length) scene.add(...away);
+    return compiled;
+  }
+
+  /** Compiles the finishing passes, and the room the metal reflects. Left alone, each would hold up the page when first drawn. */
+  private async prepare(room: Scene) {
+    const { renderer, camera, bloom, lensPass } = this;
+    const plane = new PlaneGeometry().deleteAttribute('normal'); // like the passes' own: with normals it would be another program
+    const sheets = (materials: Material[]) => new Scene().add(...materials.map((material) => new Mesh(plane, material)));
+    const target = new WebGLRenderTarget(1, 1, { type: HalfFloatType });
+    renderer.setRenderTarget(target);
+    const compiled = [renderer.compileAsync(room, camera)];
+    if (bloom) compiled.push(renderer.compileAsync(sheets([bloom.materialHighPassFilter, ...bloom.separableBlurMaterials, bloom.compositeMaterial, bloom.blendMaterial]), camera));
+    renderer.setRenderTarget(null);
+    if (lensPass) compiled.push(renderer.compileAsync(sheets([lensPass.material]), camera)); // the last pass draws to the screen
     await Promise.all(compiled);
+    plane.dispose();
+    target.dispose();
+  }
+
+  /** Gets the opening ready to draw, in steps short enough for the page to stay responsive. Call `resize()` first. */
+  async warm() {
+    const room = new RoomEnvironment();
+    await this.prepare(room);
+    await breath();
+    const pmrem = new PMREMGenerator(this.renderer);
+    this.scene.environment = pmrem.fromScene(room, 0.04).texture;
+    pmrem.dispose();
+    room.dispose();
+    await breath();
+    await this.compile(0);
+  }
+
+  /**
+   * Makes the rest of the film while the opening plays, one set at a time, with a breath between them.
+   * A set joins the film once it is compiled, so the first pass through a chapter doesn't stutter.
+   */
+  async fill(logos: Sheet | null, stopped: () => boolean) {
+    if (logos) {
+      const texture = new CanvasTexture(logos.canvas);
+      texture.colorSpace = SRGBColorSpace;
+      texture.anisotropy = 4;
+      this.logos = { sheet: logos, texture };
+      this.renderer.initTexture(texture);
+    }
+    while (this.later.length) {
+      await breath();
+      if (stopped()) return;
+      const queue = this.later;
+      const next = queue.shift();
+      if (!next) break;
+      const object = next.make();
+      for (const u of next.moments) await this.compile(u, object);
+      if (stopped()) return;
+      // turned on its side in the meantime: this one was framed for the old shape
+      if (queue !== this.later) this.strike(object);
+      else this.show(object, next.from, next.to);
+    }
+    this.filled = true;
   }
 }
+
+/** Lets the browser draw and answer the visitor before the next piece of work. */
+const breath = () =>
+  new Promise<void>((resolve) => {
+    if (typeof window.requestIdleCallback === 'function') window.requestIdleCallback(() => resolve(), { timeout: 200 });
+    else window.setTimeout(resolve, 30);
+  });
 
 const scratch = new Color();
 const centre = new Vector3();

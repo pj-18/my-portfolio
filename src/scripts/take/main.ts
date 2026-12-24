@@ -115,7 +115,7 @@ function film() {
   const roadEl = sections[road];
   const roadData = one('#road-data')?.textContent;
 
-  const script: Omit<Script, 'logos'> = {
+  const script: Script = {
     scenes: sections.map((s) => s.dataset.scene ?? 'top'),
     films: all('[data-film]').map((el) => Number(el.dataset.film)),
     photos: all('[data-photo]').map((el, i) => ({ at: Number(el.dataset.photo), ratio: Number(prints[i].dataset.w) / Number(prints[i].dataset.h) })),
@@ -126,6 +126,7 @@ function film() {
   };
 
   let world: World | null = null;
+  let whole = false; // every set is in place, not just the opening's
   let u = place();
   let speed = 0;
   let before = performance.now();
@@ -189,7 +190,7 @@ function film() {
   let first = 0; // the average at the best quality, once that was too slow
   let held: boolean | null = null; // null until one step down has shown which it is
   const watch = (ms: number) => {
-    if (forced !== null || document.hidden || ms > 400) return;
+    if (!whole || forced !== null || document.hidden || ms > 400) return; // still building: slow frames say nothing yet
     if (++counted <= 0) return;
     slow += ms;
     if (counted < WINDOW) return;
@@ -253,34 +254,62 @@ function film() {
     if (beat && !beat.el.classList.contains('on')) scrollToMoment(beat.scene, (beat.from + beat.to) / 2);
   });
 
-  /* The picture arrives after the words: three.js is only fetched once the page is up. */
+  /* The words come first, over a still of the opening (.plate). three.js is fetched meanwhile, the opening is built and
+     takes the still's place, and the rest of the film is built behind it. */
+  const arriving = import('./world');
+  /** The next frame, or soon after in a background tab, which has none. */
+  const drawn = () =>
+    new Promise<void>((resolve) => {
+      requestAnimationFrame(() => resolve());
+      window.setTimeout(resolve, 200);
+    });
   const roll = async () => {
+    let lost = false;
     try {
-      const { World } = await import('./world');
-      await document.fonts?.ready;
+      // two frames, so the words are on screen before the heavy work starts. The scene writes in Archivo
+      const painted = drawn().then(drawn);
+      const [{ World }] = await Promise.all([arriving, painted, document.fonts?.load('600 25px "Archivo Variable"').catch(() => null)]);
       const handheld = window.matchMedia('(pointer: coarse)').matches;
       const modest = handheld || (navigator.hardwareConcurrency ?? 8) <= 4;
       const quality = (forced !== null ? clamp(Number(forced) || 0, 0, 2) : modest ? 1 : 2) as Quality;
-      // the corridor's signs are a bonus: without them the film still runs
-      const logos = await drawLogos([...document.querySelectorAll<SVGElement>('[data-sign]')], quality === 2 || handheld ? 384 : 256).catch(() => null);
-      const made = new World(canvas, { ...script, logos }, quality, handheld);
-      made.resize(width, height, window.devicePixelRatio);
-      await made.warm();
-      world = made;
-      u = place();
+      const made = new World(canvas, script, quality, handheld, width / height);
       canvas.addEventListener('webglcontextlost', (e) => {
         e.preventDefault();
+        lost = true;
         world = null;
         still();
       });
+      await drawn();
+      const [w, h] = [width, height];
+      made.resize(w, h, window.devicePixelRatio);
+      await made.warm();
+
+      const fill = async () => {
+        // the corridor's signs are a bonus: without them the film still runs
+        const logos = await drawLogos([...document.querySelectorAll<SVGElement>('[data-sign]')], quality === 2 || handheld ? 384 : 256).catch(() => null);
+        await made.fill(logos, () => lost);
+        whole = !lost;
+      };
+      const opening = place() < 0.15;
+      if (!opening) await fill(); // already further in: that part isn't there yet
+      if (lost) return;
+      if (w !== width || h !== height) made.resize(width, height, window.devicePixelRatio);
+      u = place();
+      // the first frame is a slow one, so it is drawn before the fade starts
+      made.frame(u, 0, (performance.now() - started) / 1000);
+      world = made;
+      await drawn();
+      if (lost) return;
       root.classList.add('rolling');
+      if (opening) await fill();
     } catch (error) {
+      if (lost) return;
       console.warn('The film could not start; showing the still version.', error);
+      world = null;
       still();
     }
   };
-  if (document.readyState === 'complete') roll();
-  else window.addEventListener('load', roll, { once: true });
+  roll();
 }
 
 /** Fall back to the plain document, keeping the reader's chapter. */

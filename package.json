@@ -24,6 +24,7 @@
     "check": "astro check",
     "test": "node --test tests/*.test.ts",
     "og:image": "node scripts/make-og-image.ts",
+    "stills": "node scripts/make-stills.ts",
     "icons": "node scripts/make-icons.ts",
     "photos:placeholders": "node scripts/make-placeholder-photos.ts",
     "tours:roads": "node scripts/fetch-tour-roads.ts"

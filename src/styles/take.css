@@ -497,6 +497,7 @@ body:has(.reel-one)[data-scene='road'],
 .rail,
 .cue,
 .lens,
+.plate,
 .blackout {
   display: none;
 }
@@ -621,7 +622,8 @@ html:not(.take) .tags--towns {
   pointer-events: none;
 }
 
-.take .lens {
+.take .lens,
+.take .plate {
   position: fixed;
   z-index: 0;
   top: 0;
@@ -630,8 +632,30 @@ html:not(.take) .tags--towns {
   width: 100vw;
   height: 100vh;
   height: 100lvh;
+}
+
+.take .lens {
   opacity: 0;
-  transition: opacity 1.6s var(--ease-out);
+  transition: opacity 0.6s var(--ease-out);
+}
+
+/* A still of the opening (`npm run stills`), there with the words, until the live picture has faded in over it.
+   Like the camera's view, the wide one scales with the window's height and the tall one with its width, and the
+   percentages are where world.ts puts the subject: MOODS.top, `shift` and `lift`. */
+.take .plate {
+  background: #070308 url('../assets/take/opening-wide.webp') 65% 48% / auto 100% no-repeat;
+}
+
+.take.rolling .plate {
+  visibility: hidden;
+  transition: visibility 0s 0.7s;
+}
+
+/* opened further into the film: the lens isn't what is behind these words */
+body:not([data-scene='top']) .plate,
+body:has(.ch:target:not(#top)) .plate {
+  visibility: hidden;
+  transition: none;
 }
 
 .take.rolling .lens {
@@ -1120,6 +1144,15 @@ html:not(.take) .tags--towns {
 
   .label__take--long {
     font-size: 1rem;
+  }
+}
+
+/* the camera's own idea of a tall screen (`tall` in world.ts) */
+@media (max-aspect-ratio: 899 / 1000) {
+  .take .plate {
+    background-image: url('../assets/take/opening-tall.webp');
+    background-position: 50% 35%;
+    background-size: 100% auto;
   }
 }
 

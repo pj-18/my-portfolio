@@ -38,20 +38,20 @@ jobs:
           cache: npm
 
       - id: pages
-        uses: actions/configure-pages@v5
+        uses: actions/configure-pages@v6
 
       - run: npm ci
 
       # The saved lists and charts are kept in the Actions cache (after every run), so nothing has to be
       # committed and a run that doesn't refresh a source still deploys its last fetch.
       # music.json also remembers the artwork/preview lookups, so each refresh only searches for new songs.
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: src/data/marathons.json
           key: marathons-${{ github.run_id }}
           restore-keys: marathons-
 
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         with:
           path: src/data/music.json
           key: music-${{ github.run_id }}
@@ -95,7 +95,7 @@ jobs:
           SITE_URL: ${{ steps.pages.outputs.origin }}
           BASE_PATH: ${{ steps.pages.outputs.base_path }}
 
-      - uses: actions/upload-pages-artifact@v4
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
 
@@ -107,4 +107,4 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5

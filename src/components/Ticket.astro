@@ -1,11 +1,8 @@
 ---
 import { site } from '../site.config';
+import { admits } from '../lib/admits';
 
 // GoatCounter's public visitor total becomes the ticket's serial number (scripts/admits.ts).
-// The home page's own counter is the live fallback while the site-wide total is still rolling up.
-const counterBase = site.goatcounter ? `https://${site.goatcounter}.goatcounter.com/counter` : undefined;
-const admits = counterBase && `${counterBase}/TOTAL.json`;
-const admitsHome = counterBase && `${counterBase}//.json`;
 ---
 
 <div class="hanger" data-hanger aria-hidden="true">
@@ -23,7 +20,7 @@ const admitsHome = counterBase && `${counterBase}//.json`;
         <div><dt>Seat</dt><dd>18</dd></div>
       </dl>
       <span class="ticket__code"></span>
-      <p class="ticket__no" data-admits={admits} data-admits-home={admitsHome}>Nº 000718</p>
+      <p class="ticket__no" {...admits}>Nº 000718</p>
     </div>
   </div>
 </div>

@@ -2,12 +2,11 @@
 import { site } from '../../site.config';
 import { credits } from '../../lib/credits';
 import { diary } from '../../lib/films';
+import { admits } from '../../lib/admits';
 import { dayMonthYear, withBase } from '../../lib/util';
 
 const { user, domain } = site.email;
 const year = new Date().getFullYear();
-// GoatCounter's public visitor total (scripts/admits.ts): the page's own counter stands in while the total rolls up.
-const counter = site.goatcounter ? `https://${site.goatcounter}.goatcounter.com/counter` : undefined;
 ---
 
 <section class="ch ch--fin" id="credits" data-scene="credits" style="--len:2.1" aria-labelledby="credits-title">
@@ -55,7 +54,7 @@ const counter = site.goatcounter ? `https://${site.goatcounter}.goatcounter.com/
   <div class="end__base">
     <p>© {year} {site.name}</p>
     {diary.fetchedAt && <p>Diary synced {dayMonthYear(diary.fetchedAt)}</p>}
-    <p data-admits={counter && `${counter}/TOTAL.json`} data-admits-home={counter && `${counter}//.json`}></p>
+    {admits && <p {...admits} />}
     <a href={withBase('classic/')}>Classic site</a>
     <a href="#top">Roll it again</a>
   </div>

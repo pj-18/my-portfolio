@@ -4,6 +4,7 @@ import { site } from '../../site.config';
 import { music } from '../../lib/music';
 import { tours } from '../../lib/tours-data';
 import { withBase } from '../../lib/util';
+import { admits } from '../../lib/admits';
 
 const chapters = [
   { id: 'top', label: 'Opening' },
@@ -26,7 +27,10 @@ const dm = gram ? `https://ig.me/m/${gram.handle}` : '#credits';
     <span aria-hidden="true">{site.name}</span>
   </a>
   <p class="bar__time" aria-hidden="true"><span data-runtime>00:00:00</span> <i>/ 02:07:00</i></p>
-  <button type="button" class="bar__index" data-index aria-expanded="false" aria-controls="chapters">Chapters</button>
+  <div class="bar__end">
+    {admits && <p class="bar__guests" {...admits} />}
+    <button type="button" class="bar__index" data-index aria-expanded="false" aria-controls="chapters">Chapters</button>
+  </div>
 </header>
 
 <nav class="rail" id="chapters" aria-label="Chapters" data-rail>

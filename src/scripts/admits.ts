@@ -1,11 +1,12 @@
 export {};
 
-/* The hanging ticket's serial number is the site's total viewers from GoatCounter: "Guests 1,234".
+/* The site's total viewers from GoatCounter, "Guests 1,234": the ticket's serial number on the classic
+   page, and the top bar and footer of the home page.
    It refreshes while the page is open, so the number climbs as people arrive.
    If the count can't be fetched (blocked, offline, or counts not made public) the printed number stays. */
-const serial = document.querySelector<HTMLElement>('[data-admits]');
-const totalUrl = serial?.dataset.admits;
-const homeUrl = serial?.dataset.admitsHome;
+const serials = [...document.querySelectorAll<HTMLElement>('[data-admits]')];
+const totalUrl = serials[0]?.dataset.admits;
+const homeUrl = serials[0]?.dataset.admitsHome;
 
 const REFRESH_MS = 30_000;
 
@@ -26,26 +27,28 @@ async function fetchTotal(): Promise<number> {
   return homeUrl ? get(homeUrl) : 0;
 }
 
-if (serial && totalUrl) {
+if (serials.length && totalUrl) {
   let shown = 0;
-  let number: HTMLElement | null = null;
 
   const render = (total: number) => {
     if (!total || total === shown) return;
-    const first = !number;
-    if (!number) {
-      number = document.createElement('b');
-      number.className = 'ticket__count';
-      serial.replaceChildren('Guests ', number);
+    for (const serial of serials) {
+      let number = serial.querySelector<HTMLElement>('.ticket__count');
+      const first = !number;
+      if (!number) {
+        number = document.createElement('b');
+        number.className = 'ticket__count';
+        serial.replaceChildren('Guests ', number);
+      }
+      number.textContent = total.toLocaleString('en');
+      if (!first) {
+        // a brief nudge so a live change is noticed (CSS turns it off for reduced motion)
+        number.classList.remove('is-bumped');
+        void number.offsetWidth;
+        number.classList.add('is-bumped');
+      }
     }
-    number.textContent = total.toLocaleString('en');
     shown = total;
-    if (!first) {
-      // a brief nudge so a live change is noticed (CSS turns it off for reduced motion)
-      number.classList.remove('is-bumped');
-      void number.offsetWidth;
-      number.classList.add('is-bumped');
-    }
   };
 
   const refresh = () => {

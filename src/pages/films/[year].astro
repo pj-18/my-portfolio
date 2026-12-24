@@ -1,0 +1,13 @@
+---
+/** One year's diary cards and nothing else: the films section fetches them when you tap a bar of its graph. */
+import FilmCards from '../../components/FilmCards.astro';
+import { entriesOf, years } from '../../lib/films';
+
+export const partial = true;
+
+export const getStaticPaths = () => years.map((year) => ({ params: { year } }));
+
+const { year } = Astro.params;
+---
+
+<FilmCards entries={entriesOf(year)} />

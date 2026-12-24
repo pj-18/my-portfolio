@@ -1,36 +1,92 @@
 import { starsLabel, starsMarkup } from '../lib/stars';
 import { showStatus } from '../lib/up-next';
+import type { YearView } from '../lib/films';
 
 const section = document.querySelector<HTMLElement>('#films');
 
 if (section) {
-  /* ---- histogram → filter the diary strip ---- */
+  /* ---- box office: a year's numbers and graph, and the diary strip ----
+     The strip opens on the latest films. Tapping a bar swaps them for the chosen year's films with
+     that rating, which come from /films/<year>/ the first time they're needed. */
+  const office = section.querySelector<HTMLElement>('[data-boxoffice]');
+  const strip = section.querySelector<HTMLElement>('[data-diary]');
   const scroller = section.querySelector<HTMLElement>('.diary-scroller');
   const status = section.querySelector<HTMLElement>('[data-diary-status]');
   const clear = section.querySelector<HTMLButtonElement>('[data-diary-clear]');
   const bars = [...section.querySelectorAll<HTMLButtonElement>('.bar')];
-  const stubs = [...section.querySelectorAll<HTMLLIElement>('.stub')];
   const defaultStatus = status?.textContent ?? '';
   let active: number | null = null;
 
-  const filter = (rating: number | null) => {
-    active = rating;
-    let shown = 0;
-    for (const bar of bars) bar.setAttribute('aria-pressed', String(Number(bar.dataset.rating) === rating));
-    for (const stub of stubs) {
-      const match = rating == null || Number(stub.dataset.rating) === rating;
-      stub.hidden = !match;
-      if (match) shown++;
+  /** The details of every film loaded so far, by entry id. */
+  const details = new Map<string, HTMLTemplateElement>();
+  /** Takes the cards out of some markup from FilmCards.astro, and remembers their details. */
+  const readCards = (root: ParentNode) => {
+    for (const template of root.querySelectorAll<HTMLTemplateElement>('template[id^="entry-"]')) {
+      details.set(template.id.slice('entry-'.length), template);
     }
-    if (status) {
-      if (rating == null) status.textContent = defaultStatus;
-      else {
-        // stars are drawn for the eye, spelled out for screen readers
-        status.innerHTML = `${shown} ${shown === 1 ? 'film' : 'films'} rated <span class="status-stars">${starsMarkup(rating)}</span><span class="sr-only">${starsLabel(rating)}</span>`;
-      }
+    return [...root.querySelectorAll<HTMLLIElement>('.stub')];
+  };
+  const latest = strip ? readCards(strip) : [];
+  let stubs = latest; // the ones in the strip
+
+  const viewData = office?.querySelector('[data-year-views]')?.textContent;
+  const views = new Map((viewData ? (JSON.parse(viewData) as YearView[]) : []).map((view) => [view.year, view]));
+  const yearButtons = [...section.querySelectorAll<HTMLButtonElement>('[data-year]')];
+  let year = views.keys().next().value ?? '';
+
+  const cards = new Map<string, Promise<HTMLLIElement[]>>();
+  const cardsOf = (which: string) => {
+    let loading = cards.get(which);
+    if (!loading) {
+      loading = fetch(`${office?.dataset.films}${which}/`).then(async (response) => {
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return readCards(new DOMParser().parseFromString(await response.text(), 'text/html'));
+      });
+      loading.catch(() => cards.delete(which)); // so the next tap tries again
+      cards.set(which, loading);
     }
-    if (clear) clear.hidden = rating == null;
+    return loading;
+  };
+  const show = (films: HTMLLIElement[]) => {
+    stubs = films;
+    strip?.replaceChildren(...films);
     scroller?.scrollTo({ left: 0 });
+  };
+
+  /** Shows the year's films with this rating, or the latest films for null. */
+  const filter = async (rating: number | null) => {
+    const from = year;
+    active = rating;
+    for (const bar of bars) bar.setAttribute('aria-pressed', String(Number(bar.dataset.rating) === rating));
+    if (clear) clear.hidden = rating == null;
+    if (rating == null) {
+      show(latest);
+      if (status) status.textContent = defaultStatus;
+      return;
+    }
+    const stale = () => active !== rating || year !== from; // something else was tapped meanwhile
+    const slow = window.setTimeout(() => {
+      if (status && !stale()) status.textContent = `Loading the films of ${from}`;
+    }, 300);
+    try {
+      const films = (await cardsOf(from)).filter((stub) => Number(stub.dataset.rating) === rating);
+      if (stale()) return;
+      show(films);
+      if (status) {
+        // stars are drawn for the eye, spelled out for screen readers
+        status.textContent = `${films.length} ${films.length === 1 ? 'film' : 'films'} of ${from} rated `;
+        status.insertAdjacentHTML(
+          'beforeend',
+          `<span class="status-stars">${starsMarkup(rating)}</span><span class="sr-only">${starsLabel(rating)}</span>`,
+        );
+      }
+    } catch {
+      if (stale()) return;
+      filter(null);
+      if (status) status.textContent = `Couldn't load the films of ${from}. Tap the bar to try again.`;
+    } finally {
+      window.clearTimeout(slow);
+    }
   };
 
   for (const bar of bars) {
@@ -41,6 +97,33 @@ if (section) {
     });
   }
   clear?.addEventListener('click', () => filter(null));
+
+  /* ---- one year's numbers for another's ---- */
+  const pickYear = (view: YearView) => {
+    year = view.year;
+    if (active != null) filter(null);
+    for (const button of yearButtons) button.setAttribute('aria-pressed', String(button.dataset.year === year));
+    for (const el of office?.querySelectorAll<HTMLElement>('[data-view]') ?? []) {
+      el.textContent = String(view[el.dataset.view as Exclude<keyof YearView, 'bars'>]);
+    }
+    view.bars.forEach(({ count, height, label }, i) => {
+      const bar = bars[i];
+      bar.disabled = count === 0;
+      bar.style.setProperty('--h', String(height));
+      bar.setAttribute('aria-label', label);
+      const number = bar.querySelector('.bar__count');
+      if (number) number.textContent = String(count);
+    });
+  };
+  for (const button of yearButtons) {
+    button.addEventListener('click', () => {
+      const view = views.get(button.dataset.year ?? '');
+      if (view && view.year !== year) pickYear(view);
+      button.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+    });
+  }
+  const yearRow = section.querySelector<HTMLElement>('[data-years]');
+  if (yearRow) yearRow.hidden = false;
 
   /* ---- desktop arrows for the strip ---- */
   const page = (direction: number) =>
@@ -103,7 +186,7 @@ if (section) {
         return;
       }
       const inset = parseFloat(getComputedStyle(scroller).scrollPaddingLeft) || 0;
-      const next = stubs.find((stub) => !stub.hidden && stub.offsetLeft - inset > scroller.scrollLeft + 4);
+      const next = stubs.find((stub) => stub.offsetLeft - inset > scroller.scrollLeft + 4);
       if (next) glide(Math.min(max, next.offsetLeft - inset), 1800);
     };
 
@@ -154,9 +237,9 @@ if (section) {
     section.addEventListener('click', (event) => {
       const trigger = (event.target as Element).closest<HTMLElement>('[data-entry]');
       if (!trigger) return;
-      const template = document.getElementById(`entry-${trigger.dataset.entry}`);
-      if (!(template instanceof HTMLTemplateElement)) return;
-      body.replaceChildren(template.content.cloneNode(true));
+      const template = details.get(trigger.dataset.entry ?? '');
+      if (!template) return;
+      body.replaceChildren(document.importNode(template.content, true));
       sheet.showModal();
       sheet.scrollTop = 0;
     });

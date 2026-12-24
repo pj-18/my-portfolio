@@ -9,7 +9,7 @@ on:
   workflow_dispatch:
     inputs:
       films:
-        description: 'Fetch the latest Letterboxd diary'
+        description: 'Fetch the latest franchise lists (the film diary is always fetched)'
         type: boolean
         default: true
       music:
@@ -42,15 +42,9 @@ jobs:
 
       - run: npm ci
 
-      # The saved data is kept in the Actions cache (after every run), so nothing has to be committed
-      # and a run that doesn't refresh a source still deploys its last fetch.
+      # The saved lists and charts are kept in the Actions cache (after every run), so nothing has to be
+      # committed and a run that doesn't refresh a source still deploys its last fetch.
       # music.json also remembers the artwork/preview lookups, so each refresh only searches for new songs.
-      - uses: actions/cache@v4
-        with:
-          path: src/data/letterboxd.json
-          key: films-${{ github.run_id }}
-          restore-keys: films-
-
       - uses: actions/cache@v4
         with:
           path: src/data/marathons.json
@@ -63,13 +57,16 @@ jobs:
           key: music-${{ github.run_id }}
           restore-keys: music-
 
+      # The full diary is on the `data` branch, which refresh-films.yml commits to. If it can't be read
+      # this fails and the live site stays as it is. The sync adds anything logged since (only to
+      # this build), and carries on with the saved copy if the feed is down.
+      - name: Letterboxd diary
+        run: |
+          node scripts/pull-diary.ts
+          node scripts/sync-letterboxd.ts
+
       # Pushes and manual runs with the boxes ticked fetch fresh data; the other sources only
       # fetch when there is nothing saved yet. A failed fetch falls back to the saved copy.
-      - name: Letterboxd diary
-        env:
-          REFRESH: ${{ github.event_name != 'workflow_dispatch' || inputs.films }}
-        run: |
-          if [ "$REFRESH" = "true" ]; then node scripts/sync-letterboxd.ts; else node scripts/sync-letterboxd.ts --if-missing; fi
 
       # The franchise lists for /marathons. After the diary, which it reads.
       - name: Franchise lists

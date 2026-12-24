@@ -1,0 +1,276 @@
+---
+/**
+ * Diary entries as ticket stubs, each followed by a template with its details (shown in the sheet).
+ * The latest ones are on the page; the rest come a year at a time from src/pages/films/[year].astro,
+ * so it all has to work as loose <li>s dropped into the strip by src/scripts/films.ts.
+ */
+import Icon from './Icon.astro';
+import Stars from './Stars.astro';
+import { filmUrl, poster, type DiaryEntry } from '../lib/films';
+import { starsMarkup } from '../lib/stars';
+import { longDate, ratingLabel, shortDate } from '../lib/util';
+
+interface Props {
+  entries: DiaryEntry[];
+}
+const { entries } = Astro.props;
+---
+
+{
+  entries.map((entry, i) => {
+    const art = poster(entry.poster);
+    return (
+      <Fragment>
+        <li class="stub" data-rating={entry.rating ?? ''}>
+          <button type="button" class="stub__btn" data-entry={entry.id} aria-haspopup="dialog">
+            <span class="stub__poster" aria-hidden="true">
+              {art ? (
+                <img
+                  src={art.src}
+                  srcset={art.srcset}
+                  sizes="(min-width: 48rem) 190px, 40vw"
+                  width="300"
+                  height="450"
+                  alt=""
+                  loading={i < 4 ? 'eager' : 'lazy'}
+                  decoding="async"
+                />
+              ) : (
+                <span class="stub__blank">{entry.title}</span>
+              )}
+              <span class="stub__flags">
+                {entry.review.length > 0 && <span class="stub__flag stub__flag--review">“</span>}
+                {entry.liked && (
+                  <span class="stub__flag stub__flag--liked">
+                    <Icon name="heart" stroke={2.2} />
+                  </span>
+                )}
+                {entry.rewatch && (
+                  <span class="stub__flag">
+                    <Icon name="rewatch" stroke={2.2} />
+                  </span>
+                )}
+              </span>
+            </span>
+            <span class="stub__ticket" aria-hidden="true">
+              <span class="stub__title">{entry.title}</span>
+              <span class="stub__meta">
+                <span>{shortDate(entry.watched)}</span>
+                {entry.rating != null ? (
+                  <span class="stub__stars" set:html={starsMarkup(entry.rating)} />
+                ) : (
+                  <span class="stub__stars">—</span>
+                )}
+              </span>
+            </span>
+            <span class="sr-only">
+              {entry.title}
+              {entry.year ? ` (${entry.year})` : ''}. {ratingLabel(entry.rating)}. Watched{' '}
+              {longDate(entry.watched)}.{entry.liked ? ' Liked.' : ''}
+              {entry.rewatch ? ' Rewatch.' : ''}
+              {entry.review.length ? ' Has a review.' : ''}
+            </span>
+          </button>
+        </li>
+        <template id={`entry-${entry.id}`}>
+          <article class="entry">
+            {art && (
+              <img
+                class="entry__poster"
+                src={art.src}
+                srcset={art.srcset}
+                sizes="(min-width: 48rem) 200px, 36vw"
+                width="300"
+                height="450"
+                alt={`Poster for ${entry.title}`}
+              />
+            )}
+            <header class="entry__head">
+              <p class="entry__when">
+                {entry.kind === 'review' ? 'Review' : 'Diary entry'} · {longDate(entry.watched)}
+              </p>
+              <h3 class="entry__title" id="sheet-title">
+                {entry.title} {entry.year && <span>{entry.year}</span>}
+              </h3>
+              <p class="entry__badges">
+                <Stars rating={entry.rating} class="entry__stars" />
+                {entry.liked && (
+                  <span class="entry__badge entry__badge--liked">
+                    <Icon name="heart" stroke={2.2} /> Liked
+                  </span>
+                )}
+                {entry.rewatch && (
+                  <span class="entry__badge">
+                    <Icon name="rewatch" stroke={2.2} /> Rewatch
+                  </span>
+                )}
+              </p>
+            </header>
+            <div class="entry__review">
+              {entry.spoilers && <p class="entry__spoiler">Contains spoilers.</p>}
+              {entry.review.length ? (
+                entry.review.map((paragraph) => <p>{paragraph}</p>)
+              ) : (
+                <p class="entry__none">No review, just the stars.</p>
+              )}
+            </div>
+            <footer class="entry__links">
+              <a class="pill pill--solid accent-cobalt" href={entry.url} target="_blank" rel="noopener noreferrer">
+                On Letterboxd <Icon name="arrow" />
+              </a>
+              {filmUrl(entry) !== entry.url && (
+                <a class="pill" href={filmUrl(entry)} target="_blank" rel="noopener noreferrer">
+                  Film page <Icon name="arrow" />
+                </a>
+              )}
+            </footer>
+          </article>
+        </template>
+      </Fragment>
+    );
+  })
+}
+
+<style>
+  .stub {
+    scroll-snap-align: start;
+  }
+
+  .stub[hidden] {
+    display: none;
+  }
+
+  .stub__btn {
+    display: block;
+    width: 100%;
+    text-align: left;
+    transition: transform 0.35s var(--ease-spring);
+  }
+
+  .stub__btn:hover {
+    transform: translateY(-4px) rotate(-0.6deg);
+  }
+
+  .stub__btn:active {
+    transform: scale(0.98);
+  }
+
+  .stub__poster {
+    position: relative;
+    display: block;
+    aspect-ratio: 2 / 3;
+    overflow: hidden;
+    border-radius: 8px 8px 3px 3px;
+    background: var(--ink-3);
+    box-shadow: 0 16px 30px -18px rgb(0 0 0 / 0.9);
+  }
+
+  .stub__poster img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+  }
+
+  .stub__blank {
+    display: grid;
+    place-items: center;
+    height: 100%;
+    padding: 1rem;
+    font-family: var(--f-display);
+    font-size: 1.5rem;
+    font-stretch: 62%;
+    font-weight: 800;
+    line-height: 1;
+    text-align: center;
+    text-transform: uppercase;
+    color: var(--paper-dim);
+  }
+
+  .stub__flags {
+    position: absolute;
+    top: 0.45rem;
+    right: 0.45rem;
+    display: flex;
+    gap: 0.3rem;
+  }
+
+  .stub__flag {
+    display: grid;
+    place-items: center;
+    width: 1.6rem;
+    height: 1.6rem;
+    border-radius: 50%;
+    background: rgb(13 12 10 / 0.72);
+    color: var(--paper);
+    font-size: 0.8rem;
+    -webkit-backdrop-filter: blur(6px);
+    backdrop-filter: blur(6px);
+  }
+
+  .stub__flag--liked {
+    color: #ff7a8a;
+  }
+
+  .stub__flag--review {
+    font-family: var(--f-serif);
+    font-size: 1.35rem;
+    line-height: 1;
+    padding-top: 0.45rem;
+    color: var(--cobalt);
+  }
+
+  .stub__ticket {
+    position: relative;
+    display: grid;
+    gap: 0.2rem;
+    margin-top: 2px;
+    padding: 0.6rem 0.65rem 0.65rem;
+    border-radius: 3px 3px 8px 8px;
+    background: var(--ticket);
+    color: var(--ticket-ink);
+    -webkit-mask:
+      radial-gradient(circle at 0 0, transparent 0.42rem, #000 calc(0.42rem + 0.5px)) left / 51% 100% no-repeat,
+      radial-gradient(circle at 100% 0, transparent 0.42rem, #000 calc(0.42rem + 0.5px)) right / 51% 100% no-repeat;
+    mask:
+      radial-gradient(circle at 0 0, transparent 0.42rem, #000 calc(0.42rem + 0.5px)) left / 51% 100% no-repeat,
+      radial-gradient(circle at 100% 0, transparent 0.42rem, #000 calc(0.42rem + 0.5px)) right / 51% 100% no-repeat;
+  }
+
+  .stub__ticket::before {
+    content: '';
+    position: absolute;
+    inset: 0 0.6rem auto;
+    border-top: 2px dashed rgb(35 28 19 / 0.25);
+  }
+
+  .stub__title {
+    overflow: hidden;
+    font-size: 0.86rem;
+    font-weight: 650;
+    line-height: 1.25;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .stub__meta {
+    display: flex;
+    justify-content: space-between;
+    gap: 0.4rem;
+    font-family: var(--f-mono);
+    font-size: 0.62rem;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  /* deep cobalt: reads clearly on the cool ivory ticket */
+  .stub__stars {
+    flex: none;
+    color: #234ea8;
+    font-size: 0.95rem;
+    line-height: 1;
+  }
+
+  .stub__meta {
+    align-items: center;
+  }
+</style>

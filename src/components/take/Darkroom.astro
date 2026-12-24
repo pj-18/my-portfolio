@@ -1,4 +1,5 @@
 ---
+import Viewfinder from '../Viewfinder.astro';
 import { loadPhotos } from '../../lib/photos';
 import { site } from '../../site.config';
 
@@ -30,8 +31,6 @@ const span = (i: number) => `${(FROM + i * step).toFixed(4)} ${(FROM + (i + 0.94
               class="print"
               style={`--ratio:${photo.ratio.toFixed(4)};--tone:${photo.tone}`}
               data-open={i}
-              data-full={photo.full.src}
-              data-full-set={photo.full.srcset}
               data-w={photo.width}
               data-h={photo.height}
               aria-label={`Open “${photo.title}”, photo ${i + 1} of ${photos.length}`}
@@ -50,14 +49,4 @@ const span = (i: number) => `${(FROM + i * step).toFixed(4)} ${(FROM + (i + 0.94
   </div>
 </section>
 
-<dialog class="box" data-box aria-label="Photo viewer">
-  <img data-box-img alt="" />
-  <div class="box__bar">
-    <p><b data-box-title></b> <span data-box-meta></span></p>
-    <div class="box__nav">
-      <button type="button" class="chip" data-box-step="-1">Previous</button>
-      <button type="button" class="chip" data-box-step="1">Next</button>
-      <button type="button" class="chip chip--solid" data-box-close>Close</button>
-    </div>
-  </div>
-</dialog>
+<Viewfinder photos={photos} />

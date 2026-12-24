@@ -249,6 +249,8 @@ function film() {
     const returning = el === left;
     left = null;
     if (returning) return;
+    // a press on a photo must open it: scrolling now would slide it out from under the pointer before the click lands
+    if (el.matches('.print:not(:focus-visible)')) return;
     const item = el.closest<HTMLElement>('[data-film], [data-photo]');
     const beat = beats.find((b) => b.el === (item ? item.querySelector('[data-beat]') : el.closest('[data-beat]')));
     if (beat && !beat.el.classList.contains('on')) scrollToMoment(beat.scene, (beat.from + beat.to) / 2);
@@ -418,42 +420,5 @@ for (const button of all<HTMLButtonElement>('[data-preview]')) {
     audio.play().catch(() => {
       if (playing === button) hush();
     });
-  });
-}
-
-/* ---------- the photo viewer ---------- */
-
-const box = one<HTMLDialogElement>('[data-box]');
-const frames = all<HTMLButtonElement>('[data-open]');
-if (box && frames.length) {
-  const image = box.querySelector<HTMLImageElement>('[data-box-img]')!;
-  const title = box.querySelector<HTMLElement>('[data-box-title]')!;
-  const meta = box.querySelector<HTMLElement>('[data-box-meta]')!;
-  let shown = 0;
-  const showFrame = (i: number) => {
-    shown = (i + frames.length) % frames.length;
-    const button = frames[shown];
-    const item = button.closest('li')!;
-    image.removeAttribute('srcset');
-    image.width = Number(button.dataset.w);
-    image.height = Number(button.dataset.h);
-    image.style.background = button.style.getPropertyValue('--tone');
-    image.sizes = '100vw';
-    image.srcset = button.dataset.fullSet ?? '';
-    image.src = button.dataset.full ?? '';
-    image.alt = button.querySelector('img')?.alt ?? '';
-    title.textContent = item.querySelector('[data-photo-title]')?.textContent ?? '';
-    meta.textContent = ['[data-photo-place]', '[data-photo-exif]'].map((s) => item.querySelector(s)?.textContent).filter(Boolean).join('  ');
-  };
-  frames.forEach((button, i) => button.addEventListener('click', () => (showFrame(i), box.showModal())));
-  box.addEventListener('click', (event) => {
-    const target = event.target as HTMLElement;
-    const step = target.closest<HTMLElement>('[data-box-step]')?.dataset.boxStep;
-    if (step) showFrame(shown + Number(step));
-    else if (target === box || target.closest('[data-box-close]')) box.close();
-  });
-  box.addEventListener('keydown', (event) => {
-    if (event.key === 'ArrowRight') showFrame(shown + 1);
-    if (event.key === 'ArrowLeft') showFrame(shown - 1);
   });
 }

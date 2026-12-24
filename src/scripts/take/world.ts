@@ -270,13 +270,21 @@ export class World {
     /* ---- the darkroom: the drying line ---- */
     const dark = this.index('darkroom');
     const count = script.photos.length;
-    const gap = 6.6;
-    const alongX = (i: number) => LINE.first + i * gap;
+    // phones keep the full size: the print has the screen's width to itself there
+    const [tallest, widest, between] = tall ? [3.5, 3.55, 2.3] : [2.8, 4.3, 1.7];
+    const sizes = script.photos.map(({ ratio }) => {
+      const height = Math.min(tallest, widest / ratio);
+      return { height, width: height * ratio };
+    });
+    // spaced edge to edge, so the gap is the same whatever shape the neighbours are
+    const xs = [LINE.first];
+    for (let i = 1; i < count; i++) xs.push(xs[i - 1] + (sizes[i - 1].width + sizes[i].width) / 2 + between);
+    const alongX = (i: number) => xs[i];
     const lastPrint = alongX(Math.max(1, count) - 1);
-    const lineEnd = lastPrint + gap + 4;
+    const lineEnd = lastPrint + 10.6;
     const lineStart = knots.length;
     for (let i = 0; i < count; i++) {
-      knot(V(alongX(i) - gap / 2, LINE.y + 0.2, LINE.z), red, 0.7);
+      knot(V(i ? (alongX(i - 1) + alongX(i)) / 2 : alongX(0) - 3.3, LINE.y + 0.2, LINE.z), red, 0.7);
       knot(V(alongX(i), LINE.y, LINE.z), red, 0.7);
     }
     // not before the screen fills the frame, or the lamps would show on either side of it
@@ -395,8 +403,9 @@ export class World {
 
     // the first print starts the tracking shot; the camera then keeps pace with the line
     const away = tall ? 6.6 : 7.2;
+    const printRise = tall ? 0 : 0.3;
     script.photos.forEach((photo, i) => {
-      key(dark + photo.at, V(alongX(i) + 0.5, 1.7, LINE.z + away), V(alongX(i) - 0.1, 1.35, LINE.z), lineStart + i * 2 + 3);
+      key(dark + photo.at, V(alongX(i) + 0.5, 1.7 + printRise, LINE.z + away), V(alongX(i) - 0.1, 1.35 + printRise, LINE.z), lineStart + i * 2 + 3);
     });
 
     // past the last print the camera keeps going, and looks down along the line as it falls
@@ -461,8 +470,8 @@ export class World {
       const turn = new Quaternion().setFromAxisAngle(up, side * -0.2);
       return { matrix: new Matrix4().compose(at, turn, V(1, 1, 1)), height: posterHeight };
     });
-    this.prints = script.photos.map((photo, i) => {
-      const height = Math.min(3.5, (tall ? 3.55 : 5.4) / photo.ratio);
+    this.prints = script.photos.map((_, i) => {
+      const { height } = sizes[i];
       const turn = new Quaternion().setFromAxisAngle(up, (next() - 0.5) * 0.12);
       return { matrix: new Matrix4().compose(V(alongX(i), LINE.y - 0.06 - height / 2, LINE.z + 0.02), turn, V(1, 1, 1)), height };
     });

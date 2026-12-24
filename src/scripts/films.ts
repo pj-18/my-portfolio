@@ -74,7 +74,11 @@ if (section) {
       show(films);
       if (status) {
         // stars are drawn for the eye, spelled out for screen readers
-        status.innerHTML = `${films.length} ${films.length === 1 ? 'film' : 'films'} of ${from} rated <span class="status-stars">${starsMarkup(rating)}</span><span class="sr-only">${starsLabel(rating)}</span>`;
+        status.textContent = `${films.length} ${films.length === 1 ? 'film' : 'films'} of ${from} rated `;
+        status.insertAdjacentHTML(
+          'beforeend',
+          `<span class="status-stars">${starsMarkup(rating)}</span><span class="sr-only">${starsLabel(rating)}</span>`,
+        );
       }
     } catch {
       if (stale()) return;

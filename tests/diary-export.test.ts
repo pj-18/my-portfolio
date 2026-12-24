@@ -26,6 +26,7 @@ test('entryNumber: a short link holds the number in the feed', () => {
 
 test('reviewParagraphs: blank lines split it, tags go, entities are decoded', () => {
   assert.deepEqual(reviewParagraphs('<i>Good</i> &amp; loud\nvery\n\n\nThe end <3'), ['Good & loud\nvery', 'The end <3']);
+  assert.deepEqual(reviewParagraphs('<scr<b>ipt>Nice try'), ['Nice try']);
 });
 
 test('exportEntries: puts the three files together', () => {

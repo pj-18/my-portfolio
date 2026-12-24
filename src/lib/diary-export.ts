@@ -50,11 +50,15 @@ export function entryNumber(link: string): string {
 
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'", nbsp: ' ' };
 
+/** Takes HTML tags out, again and again until there are none: removing one can leave another behind ("<<b>i>"). */
+function withoutTags(html: string): string {
+  const text = html.replace(/<\/?[a-z][^>]*>/gi, '');
+  return text === html ? text : withoutTags(text);
+}
+
 /** A review as plain-text paragraphs, like the ones from the feed. */
 export const reviewParagraphs = (review: string) =>
-  review
-    .replace(/<br\s*\/?>/gi, '\n')
-    .replace(/<\/?[a-z][^>]*>/gi, '')
+  withoutTags(review.replace(/<br\s*\/?>/gi, '\n'))
     .replace(/&(amp|lt|gt|quot|#39|nbsp);/g, (_, name: string) => ENTITIES[name])
     .split(/\n\s*\n/)
     .map((p) => p.replace(/[ \t]*\n[ \t]*/g, '\n').trim())

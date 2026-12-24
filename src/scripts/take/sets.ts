@@ -663,9 +663,10 @@ export interface RoadData {
 }
 
 export interface Land {
-  group: Group;
   /** A longitude/latitude, on the ground. */
   place(at: [number, number]): Vector3;
+  /** The hills themselves. Slow to shape, and only the end of the film shows them, so they are made on request. */
+  ground(): Group;
 }
 
 const LAND = { width: 64, height: 56, y: -34, top: LINE.z - 109 };
@@ -707,72 +708,75 @@ export function makeLand(road: RoadData, east: number): Land {
     return new Vector3(x, LAND.y + heightAt(x, z) + 0.16, z);
   };
 
-  const pad = 34;
-  const x0 = toX(w) - pad;
-  const x1 = east + pad;
-  const z0 = LAND.top - pad;
-  const z1 = toZ(s) + pad;
-  const plane = new PlaneGeometry(x1 - x0, z1 - z0, 190, 170).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, 0, (z0 + z1) / 2);
-  const at = plane.attributes.position;
-  const route = road.days.flatMap((d) => d.path.map((p) => ({ x: toX(p[0]), z: toZ(p[1]) })));
-  const lit = new Float32Array(at.count);
-  const sea = new Float32Array(at.count);
-  for (let i = 0; i < at.count; i++) {
-    const x = at.getX(i);
-    const z = at.getZ(i);
-    at.setY(i, heightAt(x, z));
-    sea[i] = shore.length ? Math.max(-1, Math.min(1, coastAt(z) - x)) : -1;
-    let near = Infinity;
-    for (const r of route) near = Math.min(near, (r.x - x) ** 2 + (r.z - z) ** 2);
-    lit[i] = Math.exp(-near * 0.18);
-  }
-  plane.setAttribute('aLit', new Float32BufferAttribute(lit, 1));
-  plane.setAttribute('aSea', new Float32BufferAttribute(sea, 1));
-  plane.computeVertexNormals();
+  const ground = () => {
+    const pad = 34;
+    const x0 = toX(w) - pad;
+    const x1 = east + pad;
+    const z0 = LAND.top - pad;
+    const z1 = toZ(s) + pad;
+    const plane = new PlaneGeometry(x1 - x0, z1 - z0, 190, 170).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, 0, (z0 + z1) / 2);
+    const at = plane.attributes.position;
+    const route = road.days.flatMap((d) => d.path.map((p) => ({ x: toX(p[0]), z: toZ(p[1]) })));
+    const lit = new Float32Array(at.count);
+    const sea = new Float32Array(at.count);
+    for (let i = 0; i < at.count; i++) {
+      const x = at.getX(i);
+      const z = at.getZ(i);
+      at.setY(i, heightAt(x, z));
+      sea[i] = shore.length ? Math.max(-1, Math.min(1, coastAt(z) - x)) : -1;
+      let near = Infinity;
+      for (const r of route) near = Math.min(near, (r.x - x) ** 2 + (r.z - z) ** 2);
+      lit[i] = Math.exp(-near * 0.18);
+    }
+    plane.setAttribute('aLit', new Float32BufferAttribute(lit, 1));
+    plane.setAttribute('aSea', new Float32BufferAttribute(sea, 1));
+    plane.computeVertexNormals();
 
-  const ground = new Mesh(
-    plane,
-    new ShaderMaterial({
-      uniforms: { ...shared },
-      vertexShader: /* glsl */ `
-        attribute float aLit, aSea;
-        varying float vH, vLit, vSea, vDepth; varying vec3 vN, vWorld;
-        void main() {
-          vH = position.y; vLit = aLit; vSea = aSea; vN = normal;
-          vec4 world = modelMatrix * vec4(position, 1.0);
-          vec4 view = viewMatrix * world;
-          vWorld = world.xyz; vDepth = -view.z;
-          gl_Position = projectionMatrix * view;
-        }`,
-      fragmentShader: /* glsl */ `
-        uniform float uTime;
-        varying float vH, vLit, vSea, vDepth; varying vec3 vN, vWorld;
-        ${fogPars}
-        ${noise}
-        float contour(float v, float width) {
-          float f = abs(fract(v - 0.5) - 0.5) / fwidth(v);
-          return 1.0 - smoothstep(width, width + 1.0, f);
-        }
-        void main() {
-          float shade = dot(normalize(vN), normalize(vec3(-0.55, 0.6, 0.35)));
-          vec3 land = mix(vec3(0.006, 0.02, 0.018), vec3(0.05, 0.115, 0.1), smoothstep(0.35, 1.0, shade));
-          float fade = 1.0 - smoothstep(28.0, 60.0, vDepth);
-          land += vec3(0.1, 0.42, 0.34) * contour(vH * 3.4, 0.25) * (0.2 + vH * 0.2) * fade;
-          float ripple = vnoise(vWorld.xz * vec2(0.9, 2.6) + vec2(uTime * 0.25, uTime * 0.1));
-          vec3 water = vec3(0.004, 0.02, 0.034) + vec3(0.05, 0.2, 0.26) * smoothstep(0.72, 1.0, ripple) * 0.6;
-          float surf = exp(-abs(vSea - 0.06 - 0.05 * sin(uTime * 0.7 + vWorld.z * 1.4)) * 14.0);
-          vec3 color = mix(land, water, smoothstep(-0.05, 0.05, vSea)) + vec3(0.35, 0.8, 0.72) * surf * 0.5;
-          color += vec3(0.16, 0.5, 0.4) * vLit * 0.16;
-          color = mix(color, uFog, fogAmount(vDepth));
-          gl_FragColor = vec4(color, 1.0);
-          ${output}
-        }`,
-    }),
-  );
-  ground.position.y = LAND.y;
-  const group = new Group();
-  group.add(ground);
-  return { group, place };
+    const hills = new Mesh(
+      plane,
+      new ShaderMaterial({
+        uniforms: { ...shared },
+        vertexShader: /* glsl */ `
+          attribute float aLit, aSea;
+          varying float vH, vLit, vSea, vDepth; varying vec3 vN, vWorld;
+          void main() {
+            vH = position.y; vLit = aLit; vSea = aSea; vN = normal;
+            vec4 world = modelMatrix * vec4(position, 1.0);
+            vec4 view = viewMatrix * world;
+            vWorld = world.xyz; vDepth = -view.z;
+            gl_Position = projectionMatrix * view;
+          }`,
+        fragmentShader: /* glsl */ `
+          uniform float uTime;
+          varying float vH, vLit, vSea, vDepth; varying vec3 vN, vWorld;
+          ${fogPars}
+          ${noise}
+          float contour(float v, float width) {
+            float f = abs(fract(v - 0.5) - 0.5) / fwidth(v);
+            return 1.0 - smoothstep(width, width + 1.0, f);
+          }
+          void main() {
+            float shade = dot(normalize(vN), normalize(vec3(-0.55, 0.6, 0.35)));
+            vec3 land = mix(vec3(0.006, 0.02, 0.018), vec3(0.05, 0.115, 0.1), smoothstep(0.35, 1.0, shade));
+            float fade = 1.0 - smoothstep(28.0, 60.0, vDepth);
+            land += vec3(0.1, 0.42, 0.34) * contour(vH * 3.4, 0.25) * (0.2 + vH * 0.2) * fade;
+            float ripple = vnoise(vWorld.xz * vec2(0.9, 2.6) + vec2(uTime * 0.25, uTime * 0.1));
+            vec3 water = vec3(0.004, 0.02, 0.034) + vec3(0.05, 0.2, 0.26) * smoothstep(0.72, 1.0, ripple) * 0.6;
+            float surf = exp(-abs(vSea - 0.06 - 0.05 * sin(uTime * 0.7 + vWorld.z * 1.4)) * 14.0);
+            vec3 color = mix(land, water, smoothstep(-0.05, 0.05, vSea)) + vec3(0.35, 0.8, 0.72) * surf * 0.5;
+            color += vec3(0.16, 0.5, 0.4) * vLit * 0.16;
+            color = mix(color, uFog, fogAmount(vDepth));
+            gl_FragColor = vec4(color, 1.0);
+            ${output}
+          }`,
+      }),
+    );
+    hills.position.y = LAND.y;
+    const group = new Group();
+    group.add(hills);
+    return group;
+  };
+  return { place, ground };
 }
 
 /* ---------- dust in the light, everywhere ---------- */

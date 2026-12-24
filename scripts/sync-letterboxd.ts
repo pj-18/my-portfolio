@@ -1,6 +1,9 @@
 /**
  * Pulls a public Letterboxd RSS feed into src/data/letterboxd.json.
  *
+ * The feed only holds your latest few entries (it went from 50 to 10 in December 2026), so each
+ * fetch is merged into the saved copy: older entries and lists stay.
+ *
  *   npm run films                         # username from src/site.config.ts
  *   LETTERBOXD_USER=someone npm run films  # or override it
  *   node scripts/sync-letterboxd.ts --if-missing   # only fetch when there is no data yet
@@ -8,8 +11,9 @@
  * It never fails a build. If the feed can't be fetched or parsed, the last good
  * copy stays in place, and an empty diary is written if there is no copy at all.
  */
-import { access, mkdir, writeFile } from 'node:fs/promises';
+import { access, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { site } from '../src/site.config.ts';
+import { mergeDiary } from '../src/lib/diary-merge.ts';
 import type { Diary, DiaryEntry, FilmList } from '../src/lib/letterboxd-types.ts';
 
 const OUT = new URL('../src/data/letterboxd.json', import.meta.url);
@@ -144,6 +148,19 @@ async function exists(url: URL) {
   }
 }
 
+/** The last good copy, or null if there is none or it can't be read. */
+async function readSaved(): Promise<Diary | null> {
+  if (!(await exists(OUT))) return null;
+  try {
+    const saved = JSON.parse(await readFile(OUT, 'utf8')) as Diary;
+    if (typeof saved.username === 'string' && Array.isArray(saved.entries) && Array.isArray(saved.lists)) return saved;
+    throw new Error('unexpected shape');
+  } catch (error) {
+    console.warn(`[films] couldn't read the saved diary (${(error as Error).message}), starting afresh`);
+    return null;
+  }
+}
+
 async function save(diary: Diary) {
   await mkdir(new URL('.', OUT), { recursive: true });
   await writeFile(OUT, JSON.stringify(diary, null, 2) + '\n', 'utf8');
@@ -186,14 +203,16 @@ async function main() {
     return keepLastGoodCopy(`couldn't fetch ${feed} (${(error as Error).message})`);
   }
 
-  const diary = parseFeed(xml);
-  if (!diary.entries.length && !diary.lists.length) {
+  const fresh = parseFeed(xml);
+  if (!fresh.entries.length && !fresh.lists.length) {
     return keepLastGoodCopy(`the feed for @${username} had no diary entries or lists`);
   }
+  const diary = mergeDiary(await readSaved(), fresh);
   await save(diary);
   const reviews = diary.entries.filter((e) => e.kind === 'review').length;
   console.log(
-    `[films] @${username}: ${diary.entries.length} diary entries (${reviews} reviews), ${diary.lists.length} lists`,
+    `[films] @${username}: ${diary.entries.length} diary entries (${reviews} reviews), ${diary.lists.length} lists` +
+      ` (the feed had ${fresh.entries.length} and ${fresh.lists.length})`,
   );
 }
 

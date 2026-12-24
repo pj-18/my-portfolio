@@ -1,6 +1,5 @@
 ---
 import Base from '../layouts/Base.astro';
-import Intro from '../components/Intro.astro';
 import TopBar from '../components/TopBar.astro';
 import Hero from '../components/Hero.astro';
 import Work from '../components/Work.astro';
@@ -17,7 +16,6 @@ import { site } from '../site.config';
 ---
 
 <Base title={`${site.name} (${site.nickname}) · The classic cut`} scene="top" noindex>
-  <Intro />
   <TopBar />
   <main>
     <Hero />

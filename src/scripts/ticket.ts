@@ -148,16 +148,5 @@ if (hanger && arm && ticket) {
     if (inView) wake();
   }).observe(hanger.parentElement ?? hanger);
 
-  // wait for the countdown before the first swing
-  const start = () => wake();
-  if (document.documentElement.classList.contains('intro')) {
-    new MutationObserver((_, observer) => {
-      if (!document.documentElement.classList.contains('intro')) {
-        observer.disconnect();
-        start();
-      }
-    }).observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
-  } else {
-    start();
-  }
+  wake();
 }

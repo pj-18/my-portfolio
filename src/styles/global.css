@@ -445,8 +445,8 @@ body[data-scene='tours'] .a-tours {
 
 /*
  * Sections below the hero aren't laid out or painted until they come near the screen.
- * Each web font that arrives, and the end of the countdown, makes the browser lay the page out
- * again: without this that was the whole page each time, about a second apiece on a mid-range phone.
+ * Each web font that arrives makes the browser lay the page out again: without this that was the
+ * whole page each time, about a second apiece on a mid-range phone.
  * `auto` remembers a section's real height once it has been shown. The numbers are first guesses,
  * close to the real heights, so the scrollbar and the dock's links don't jump. Nothing in these
  * sections may draw outside them (it would be clipped).

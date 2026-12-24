@@ -11,8 +11,6 @@ import { withBase } from '../lib/util';
 interface Props {
   title?: string;
   description?: string;
-  /** Whether the 3·2·1 countdown can play. Only the home page has one; other pages must say false. */
-  intro?: boolean;
   /** Where "Skip to content" jumps to. */
   skip?: string;
   /** The scene lighting the page starts in (global.css → .ambient). */
@@ -29,7 +27,6 @@ interface Props {
 const {
   title = site.title,
   description = site.description,
-  intro = true,
   skip = '#films',
   scene = 'top',
   take = false,
@@ -44,7 +41,7 @@ const counter = import.meta.env.PROD && site.goatcounter ? `https://${site.goatc
 ---
 
 <!doctype html>
-<html lang="en" class="no-js" data-intro={intro ? 'play' : 'skip'} data-take={take ? '' : undefined}>
+<html lang="en" class="no-js" data-take={take ? '' : undefined}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
@@ -73,14 +70,12 @@ const counter = import.meta.env.PROD && site.goatcounter ? `https://${site.goatc
     <meta name="twitter:image" content={preview} />
     <meta name="twitter:image:alt" content={previewAlt} />
     <script is:inline>
-      // Runs before first paint: mark JS as available and decide whether the countdown plays.
-      // Pages without the countdown skip it, or their header and dock would stay hidden.
+      // Runs before first paint: mark JS as available and decide whether the one-take page can be filmed.
       (function (root) {
         root.classList.remove('no-js');
         root.classList.add('js');
         try {
           var calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-          if (root.dataset.intro === 'play' && !calm && !sessionStorage.getItem('pj:intro')) root.classList.add('intro');
           if ('take' in root.dataset && !calm && !(navigator.connection && navigator.connection.saveData) && window.WebGL2RenderingContext) root.classList.add('take');
         } catch (e) {}
       })(document.documentElement);

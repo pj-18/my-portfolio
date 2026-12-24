@@ -52,6 +52,11 @@ test('a 10-item feed adds to a 50-item history instead of replacing it', () => {
   assert.deepEqual(ids(merged.lists), range(29, 1));
 });
 
+test('a list missing from the feed is kept, whatever its date', () => {
+  const merged = mergeDiary(diary([], [list(9), list(5), list(1)]), diary([], [list(9), list(1)]));
+  assert.deepEqual(ids(merged.lists), [9, 1, 5]);
+});
+
 test('merging the same feed twice changes nothing', () => {
   const fresh = diary([entry(3), entry(2)], [list(1)]);
   const once = mergeDiary(diary([entry(2), entry(1)]), fresh);

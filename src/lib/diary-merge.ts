@@ -1,10 +1,5 @@
 import type { Diary, DiaryEntry } from './letterboxd-types';
 
-interface FeedItem {
-  id: string;
-  published: string;
-}
-
 /** The number in a guid. Adding a review turns "letterboxd-watch-1" into "letterboxd-review-1". */
 export const entryKey = (item: { id: string }) => item.id.match(/\d+$/)?.[0] ?? item.id;
 
@@ -17,27 +12,30 @@ export const byNewest = (a: DiaryEntry, b: DiaryEntry) =>
   b.published.localeCompare(a.published) ||
   Number(entryKey(b)) - Number(entryKey(a));
 
-/**
- * The feed holds your latest items by publish date. So a saved item that's missing from it is either
- * older than everything in it (keep it), or was deleted from Letterboxd (drop it, unless `keep` says no).
- */
-function mergeItems<T extends FeedItem>(saved: T[], fresh: T[], keep: (item: T) => boolean = () => false): T[] {
-  if (!fresh.length) return saved;
+/** The saved items that aren't in the feed. */
+function notIn<T extends { id: string }>(fresh: T[], saved: T[]): T[] {
   const inFeed = new Set(fresh.map(entryKey));
-  const oldest = fresh.reduce((min, item) => (item.published < min ? item.published : min), fresh[0].published);
-  return [...fresh, ...saved.filter((item) => !inFeed.has(entryKey(item)) && (item.published < oldest || keep(item)))];
+  return saved.filter((item) => !inFeed.has(entryKey(item)));
 }
 
-/** The fresh feed plus everything saved from before it, newest first. Entries from past years are never dropped. */
+/**
+ * The fresh feed plus what was saved before, newest first.
+ *
+ * The feed holds your latest entries by publish date. So a saved entry that's missing from it is
+ * either older than everything in it (keep it), or was deleted from Letterboxd (drop it, but never one
+ * from a past year). Lists don't come in date order, so there's no telling: they're all kept.
+ */
 export function mergeDiary(saved: Diary | null, fresh: Diary): Diary {
   if (!saved || saved.username.toLowerCase() !== fresh.username.toLowerCase()) return fresh;
   const thisYear = newestYear(fresh.entries);
+  const oldest = fresh.entries.reduce((min, e) => (!min || e.published < min ? e.published : min), '');
   const posters = new Map(saved.entries.map((e) => [entryKey(e), e.poster]));
   const latest = fresh.entries.map((e) => ({ ...e, poster: e.poster ?? posters.get(entryKey(e)) ?? null }));
+  const earlier = notIn(latest, saved.entries).filter((e) => !oldest || e.published < oldest || yearOf(e) < thisYear);
   return {
     ...fresh,
-    entries: mergeItems(saved.entries, latest, (e) => yearOf(e) < thisYear).sort(byNewest),
-    lists: mergeItems(saved.lists, fresh.lists),
+    entries: [...latest, ...earlier].sort(byNewest),
+    lists: [...fresh.lists, ...notIn(fresh.lists, saved.lists)],
   };
 }
 

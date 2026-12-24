@@ -51,7 +51,7 @@ export function entryNumber(link: string): string {
 const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"', '#39': "'", nbsp: ' ' };
 
 /** Takes HTML tags out, again and again until there are none: removing one can leave another behind ("<<b>i>"). */
-function withoutTags(html: string): string {
+export function withoutTags(html: string): string {
   let text = html;
   let before: string;
   do {

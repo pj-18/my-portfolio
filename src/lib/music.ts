@@ -1,5 +1,6 @@
 import type { Music, MusicArtist, MusicTrack, PeriodKey, RecentTrack } from './music-types';
 import { site } from '../site.config';
+import { isOn } from './urls';
 
 /* Both files are optional: a fresh clone has neither until `npm run music` (or `music:sample`) runs. */
 const files = import.meta.glob<Music>('../data/music*.json', { eager: true, import: 'default' });
@@ -26,13 +27,13 @@ const isHidden = (...names: string[]) => names.some((name) => hidden.has(name.tr
 /** Apple (mzstatic) and Deezer image URLs carry their size in the path, so ask for exactly what's needed. */
 export function sized(url: string | null | undefined, size: number): string | null {
   if (!url) return null;
-  if (url.includes('mzstatic.com')) return url.replace(/\/\d+x\d+[a-z]*\.(?:jpe?g|png|webp)$/i, `/${size}x${size}bb.jpg`);
-  if (url.includes('dzcdn.net')) return url.replace(/\/\d+x\d+-/, `/${size}x${size}-`);
+  if (isOn(url, 'mzstatic.com')) return url.replace(/\/\d+x\d+[a-z]*\.(?:jpe?g|png|webp)$/i, `/${size}x${size}bb.jpg`);
+  if (isOn(url, 'dzcdn.net')) return url.replace(/\/\d+x\d+-/, `/${size}x${size}-`);
   return url;
 }
 
 export function sizes(url: string | null | undefined, widths: number[]): string | undefined {
-  if (!url || !/mzstatic\.com|dzcdn\.net/.test(url)) return undefined;
+  if (!url || !(isOn(url, 'mzstatic.com') || isOn(url, 'dzcdn.net'))) return undefined;
   return widths.map((width) => `${sized(url, width)} ${width}w`).join(', ');
 }
 

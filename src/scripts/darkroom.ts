@@ -1,4 +1,4 @@
-export {};
+import { webUrl } from '../lib/urls';
 
 type PhotoData = {
   title: string;
@@ -94,7 +94,7 @@ if (section && roll && raw) {
       const probe = new Image();
       probe.sizes = sizes;
       probe.srcset = photo.srcset;
-      probe.src = photo.src;
+      probe.src = webUrl(photo.src);
     };
 
     const show = (i: number) => {
@@ -106,7 +106,7 @@ if (section && roll && raw) {
       img.height = photo.h;
       img.sizes = sizes;
       img.srcset = photo.srcset;
-      img.src = photo.src;
+      img.src = webUrl(photo.src);
       img.alt = photo.alt;
       if (img.complete) img.classList.remove('is-loading');
       dialog.style.setProperty('--vf-tone', photo.tone);

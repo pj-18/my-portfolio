@@ -14,6 +14,7 @@
  */
 import { access, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { site } from '../src/site.config.ts';
+import { withoutTags } from '../src/lib/diary-export.ts';
 import { byNewest, mergeDiary, parseDiary } from '../src/lib/diary-merge.ts';
 import type { Diary, DiaryEntry, FilmList } from '../src/lib/letterboxd-types.ts';
 
@@ -52,7 +53,7 @@ function paragraphs(html: string): string[] {
     .map(([, inner]) => inner)
     .filter((inner) => !/^\s*<img\b/i.test(inner))
     .map((inner) =>
-      decode(inner.replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]+>/g, ''))
+      decode(withoutTags(inner.replace(/<br\s*\/?>/gi, '\n')))
         .replace(/[ \t]*\n[ \t]*/g, '\n')
         .trim(),
     )

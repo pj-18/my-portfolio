@@ -1,6 +1,7 @@
 import raw from '../data/letterboxd.json';
 import { site } from '../site.config';
 import type { Diary, DiaryEntry } from './letterboxd-types';
+import { dayMonthYear } from './util';
 
 export type { DiaryEntry, FilmList } from './letterboxd-types';
 
@@ -8,30 +9,69 @@ export const diary = raw as Diary;
 export const entries: DiaryEntry[] = diary.entries;
 export const latest = entries[0] ?? null;
 
-/** The year the numbers and the graph cover: this year, once it has a film (so January never starts blank). */
-export const year = latest?.watched.slice(0, 4) ?? null;
-export const yearEntries = entries.filter((e) => e.watched.slice(0, 4) === year);
-
 /** The diary strip opens on these. */
 export const recent = entries.slice(0, 10);
 
-const rated = yearEntries.filter((e) => e.rating != null);
+/** One-liners, the pick and the post-credits reel draw on these: the diary goes back years. */
+const lately = entries.slice(0, 50);
 
-export const stats = {
-  logged: yearEntries.length,
-  reviews: yearEntries.filter((e) => e.kind === 'review').length,
-  liked: yearEntries.filter((e) => e.liked).length,
-  rewatches: yearEntries.filter((e) => e.rewatch).length,
-  average: rated.length ? rated.reduce((sum, e) => sum + (e.rating ?? 0), 0) / rated.length : null,
-  since: yearEntries.at(-1)?.watched ?? null,
-};
+const yearOf = (e: DiaryEntry) => e.watched.slice(0, 4);
+export const entriesOf = (year: string | null) => entries.filter((e) => yearOf(e) === year);
 
-/** The year's ratings in ten buckets, ½★ … ★★★★★, like the histogram on a Letterboxd profile. */
-export const histogram = Array.from({ length: 10 }, (_, i) => {
-  const rating = (i + 1) / 2;
-  return { rating, count: rated.filter((e) => e.rating === rating).length };
-});
-export const histogramPeak = Math.max(1, ...histogram.map((h) => h.count));
+/** Every year with a film in it, newest first. */
+export const years = [...new Set(entries.map(yearOf))].sort().reverse();
+/** The year the numbers and the graph open on: this year, once it has a film (so January never starts blank). */
+export const year = years[0] ?? null;
+
+function statsOf(films: DiaryEntry[]) {
+  const rated = films.filter((e) => e.rating != null);
+  return {
+    logged: films.length,
+    reviews: films.filter((e) => e.kind === 'review').length,
+    liked: films.filter((e) => e.liked).length,
+    rewatches: films.filter((e) => e.rewatch).length,
+    average: rated.length ? rated.reduce((sum, e) => sum + (e.rating ?? 0), 0) / rated.length : null,
+    since: films.at(-1)?.watched ?? null,
+  };
+}
+export const stats = statsOf(entriesOf(year));
+
+/** A year in the box office, as it's written on the page. src/scripts/films.ts swaps one year for another. */
+export interface YearView {
+  year: string;
+  logged: number;
+  reviews: number;
+  liked: number;
+  rewatches: number;
+  average: string;
+  verdict: string;
+  note: string;
+  /** Ten bars, ½★ … ★★★★★, like the histogram on a Letterboxd profile. `height` is 0 to 1. */
+  bars: { rating: number; count: number; height: number; label: string }[];
+}
+
+export function yearView(year: string): YearView {
+  const films = entriesOf(year);
+  const { average, since, ...counts } = statsOf(films);
+  const bars = Array.from({ length: 10 }, (_, i) => {
+    const rating = (i + 1) / 2;
+    return { rating, count: films.filter((e) => e.rating === rating).length };
+  });
+  const peak = Math.max(1, ...bars.map((bar) => bar.count));
+  return {
+    year,
+    ...counts,
+    average: average?.toFixed(1) ?? '–',
+    verdict: verdict(average),
+    note: `Counting ${films.length === 1 ? 'the one film' : `the ${films.length} films`} in my ${year} diary${since ? `, from ${dayMonthYear(since)}` : ''}.`,
+    bars: bars.map(({ rating, count }) => ({
+      rating,
+      count,
+      height: Math.max(0.04, count / peak),
+      label: `${count} ${count === 1 ? 'film' : 'films'} rated ${rating} out of 5`,
+    })),
+  };
+}
 
 export function verdict(average: number | null): string {
   if (average == null) return '';
@@ -45,7 +85,7 @@ const words = (e: DiaryEntry) => e.review.join(' ').length;
 
 /** The review that gets the full poster treatment: highest rated of the longer ones. */
 export const pick: DiaryEntry | null = (() => {
-  const reviews = entries.filter((e) => e.kind === 'review' && e.review.length && e.rating != null);
+  const reviews = lately.filter((e) => e.kind === 'review' && e.review.length && e.rating != null);
   const long = reviews.filter((e) => words(e) >= 120);
   const pool = long.length ? long : reviews;
   return (
@@ -59,7 +99,7 @@ export const pick: DiaryEntry | null = (() => {
 const hidden = new Set(site.hideFromQuotes.map((t) => t.toLowerCase()));
 
 /** Short single-paragraph reviews: the ticker of one-liners. */
-export const oneLiners = entries
+export const oneLiners = lately
   .filter(
     (e) =>
       e.kind === 'review' &&
@@ -92,7 +132,7 @@ export const filmUrl = (e: DiaryEntry) => e.url.replace(/letterboxd\.com\/[^/]+\
 /** Films worth recommending for the post-credits "spin the reel". */
 export const recommendations = (() => {
   const seen = new Set<string>();
-  return entries.filter((e) => {
+  return lately.filter((e) => {
     if (!e.poster || !(e.liked || (e.rating ?? 0) >= 3.5) || seen.has(e.title)) return false;
     seen.add(e.title);
     return true;

@@ -2,31 +2,29 @@
 import ReelHead from './ReelHead.astro';
 import Stars from './Stars.astro';
 import Icon from './Icon.astro';
+import FilmCards from './FilmCards.astro';
 import { site } from '../site.config';
 import {
   diary,
   entries,
-  filmUrl,
-  histogram,
-  histogramPeak,
   latest,
   lists,
   oneLiners,
   pick,
   poster,
   recent,
-  stats,
-  verdict,
   year,
-  yearEntries,
+  years,
+  yearView,
 } from '../lib/films';
-import { dayMonthYear, longDate, pad, ratingLabel, shortDate, withBase } from '../lib/util';
+import { longDate, pad, ratingLabel, safeJson, shortDate, withBase } from '../lib/util';
 import { franchises } from '../lib/marathons';
 import { starsInSvg, starsMarkup } from '../lib/stars';
 import { booked, showOffset, whenText } from '../lib/booked';
 
-/* The strip opens on the latest films; tapping a bar of the graph brings up the year's others. */
-const inStrip = entries.filter((e) => recent.includes(e) || yearEntries.includes(e));
+/* The box office opens on this year; src/scripts/films.ts swaps in the others. */
+const views = years.map(yearView);
+const view = views[0];
 
 const handle = diary.username || site.letterboxd;
 const profile = diary.profile;
@@ -145,65 +143,71 @@ const laurels = laurel(false) + laurel(true);
         </div>
 
         {/* ---- box office ---- */}
-        <div class="wrap boxoffice reveal">
+        <div class="wrap boxoffice reveal" data-boxoffice data-films={withBase('films/')}>
+          {/* shown by the script, which is what makes them work */}
+          {years.length > 1 && (
+            <div class="years" role="group" aria-label="Year" data-years hidden>
+              {years.map((y) => (
+                <button type="button" class="years__year" data-year={y} aria-pressed={y === year ? 'true' : 'false'}>
+                  {y}
+                </button>
+              ))}
+            </div>
+          )}
+
           <dl class="tally">
             <div>
-              <dt>Films in {year}</dt>
-              <dd>{stats.logged}</dd>
+              <dt>Films in <span data-view="year">{view.year}</span></dt>
+              <dd data-view="logged">{view.logged}</dd>
             </div>
             <div>
               <dt>Reviews</dt>
-              <dd>{stats.reviews}</dd>
+              <dd data-view="reviews">{view.reviews}</dd>
             </div>
             <div>
               <dt>Hearts</dt>
-              <dd>{stats.liked}</dd>
+              <dd data-view="liked">{view.liked}</dd>
             </div>
             <div>
               <dt>Rewatches</dt>
-              <dd>{stats.rewatches}</dd>
+              <dd data-view="rewatches">{view.rewatches}</dd>
             </div>
           </dl>
 
-          {stats.average != null && (
-            <div class="ratings">
-              <p class="ratings__avg">
-                <span class="ratings__num">{stats.average.toFixed(1)}</span>
-                <span class="ratings__label">
-                  average rating in {year}
-                  <br />
-                  <em>{verdict(stats.average)}</em>
-                </span>
-              </p>
-              <div class="histogram" role="group" aria-label={`Films of ${year} by rating: pick one to see them`}>
-                {histogram.map((bucket) => (
-                  <button
-                    type="button"
-                    class="bar"
-                    data-rating={bucket.rating}
-                    aria-pressed="false"
-                    aria-label={`${bucket.count} ${bucket.count === 1 ? 'film' : 'films'} rated ${bucket.rating} out of 5`}
-                    style={`--h:${Math.max(0.04, bucket.count / histogramPeak)};--tone:${ratingTone(bucket.rating)}`}
-                    disabled={bucket.count === 0}
-                  >
-                    <span class="bar__count">{bucket.count}</span>
-                    <span class="bar__fill" />
-                  </button>
-                ))}
-              </div>
-              <div class="histogram__axis" aria-hidden="true">
-                <span style={`color:${ratingTone(0.5)}`} set:html={starsMarkup(0.5)} />
-                <span class="histogram__hint">tap a bar to see its films</span>
-                <span style={`color:${ratingTone(5)}`} set:html={starsMarkup(5)} />
-              </div>
-            </div>
-          )}
-
-          {stats.since && (
-            <p class="boxoffice__note">
-              Counting {stats.logged === 1 ? 'the one film' : `the ${stats.logged} films`} in my {year} diary, from {dayMonthYear(stats.since)}.
+          <div class="ratings">
+            <p class="ratings__avg">
+              <span class="ratings__num" data-view="average">{view.average}</span>
+              <span class="ratings__label">
+                average rating in <span data-view="year">{view.year}</span>
+                <br />
+                <em data-view="verdict">{view.verdict}</em>
+              </span>
             </p>
-          )}
+            <div class="histogram" role="group" aria-label="The year's films by rating: pick one to see them">
+              {view.bars.map((bar) => (
+                <button
+                  type="button"
+                  class="bar"
+                  data-rating={bar.rating}
+                  aria-pressed="false"
+                  aria-label={bar.label}
+                  style={`--h:${bar.height};--tone:${ratingTone(bar.rating)}`}
+                  disabled={bar.count === 0}
+                >
+                  <span class="bar__count">{bar.count}</span>
+                  <span class="bar__fill" />
+                </button>
+              ))}
+            </div>
+            <div class="histogram__axis" aria-hidden="true">
+              <span style={`color:${ratingTone(0.5)}`} set:html={starsMarkup(0.5)} />
+              <span class="histogram__hint">tap a bar to see its films</span>
+              <span style={`color:${ratingTone(5)}`} set:html={starsMarkup(5)} />
+            </div>
+          </div>
+
+          <p class="boxoffice__note" aria-live="polite" data-view="note">{view.note}</p>
+          <script type="application/json" data-year-views set:html={safeJson(views)} />
         </div>
 
         {/* ---- booked shows ---- */}
@@ -318,68 +322,7 @@ const laurels = laurel(false) + laurel(true);
 
           <div class="diary-scroller">
             <ol class="diary" data-diary>
-              {inStrip.map((entry, i) => {
-                const art = poster(entry.poster);
-                return (
-                  <li
-                    class="stub"
-                    data-rating={entry.rating ?? ''}
-                    data-recent={recent.includes(entry) || undefined}
-                    data-year={yearEntries.includes(entry) || undefined}
-                    hidden={!recent.includes(entry)}
-                  >
-                    <button type="button" class="stub__btn" data-entry={entry.id} aria-haspopup="dialog">
-                      <span class="stub__poster" aria-hidden="true">
-                        {art ? (
-                          <img
-                            src={art.src}
-                            srcset={art.srcset}
-                            sizes="(min-width: 48rem) 190px, 40vw"
-                            width="300"
-                            height="450"
-                            alt=""
-                            loading={i < 4 ? 'eager' : 'lazy'}
-                            decoding="async"
-                          />
-                        ) : (
-                          <span class="stub__blank">{entry.title}</span>
-                        )}
-                        <span class="stub__flags">
-                          {entry.review.length > 0 && <span class="stub__flag stub__flag--review">“</span>}
-                          {entry.liked && (
-                            <span class="stub__flag stub__flag--liked">
-                              <Icon name="heart" stroke={2.2} />
-                            </span>
-                          )}
-                          {entry.rewatch && (
-                            <span class="stub__flag">
-                              <Icon name="rewatch" stroke={2.2} />
-                            </span>
-                          )}
-                        </span>
-                      </span>
-                      <span class="stub__ticket" aria-hidden="true">
-                        <span class="stub__title">{entry.title}</span>
-                        <span class="stub__meta">
-                          <span>{shortDate(entry.watched)}</span>
-                          {entry.rating != null ? (
-                            <span class="stub__stars" set:html={starsMarkup(entry.rating)} />
-                          ) : (
-                            <span class="stub__stars">—</span>
-                          )}
-                        </span>
-                      </span>
-                      <span class="sr-only">
-                        {entry.title}
-                        {entry.year ? ` (${entry.year})` : ''}. {ratingLabel(entry.rating)}. Watched{' '}
-                        {longDate(entry.watched)}.{entry.liked ? ' Liked.' : ''}
-                        {entry.rewatch ? ' Rewatch.' : ''}
-                        {entry.review.length ? ' Has a review.' : ''}
-                      </span>
-                    </button>
-                  </li>
-                );
-              })}
+              <FilmCards entries={recent} />
             </ol>
           </div>
 
@@ -392,64 +335,6 @@ const laurels = laurel(false) + laurel(true);
             </button>
           </div>
         </div>
-
-        {inStrip.map((entry) => {
-          const art = poster(entry.poster);
-          return (
-            <template id={`entry-${entry.id}`}>
-              <article class="entry">
-                {art && (
-                  <img
-                    class="entry__poster"
-                    src={art.src}
-                    srcset={art.srcset}
-                    sizes="(min-width: 48rem) 200px, 36vw"
-                    width="300"
-                    height="450"
-                    alt={`Poster for ${entry.title}`}
-                  />
-                )}
-                <header class="entry__head">
-                  <p class="entry__when">
-                    {entry.kind === 'review' ? 'Review' : 'Diary entry'} · {longDate(entry.watched)}
-                  </p>
-                  <h3 class="entry__title" id="sheet-title">
-                    {entry.title} {entry.year && <span>{entry.year}</span>}
-                  </h3>
-                  <p class="entry__badges">
-                    <Stars rating={entry.rating} class="entry__stars" />
-                    {entry.liked && (
-                      <span class="entry__badge entry__badge--liked">
-                        <Icon name="heart" stroke={2.2} /> Liked
-                      </span>
-                    )}
-                    {entry.rewatch && (
-                      <span class="entry__badge">
-                        <Icon name="rewatch" stroke={2.2} /> Rewatch
-                      </span>
-                    )}
-                  </p>
-                </header>
-                <div class="entry__review">
-                  {entry.spoilers && <p class="entry__spoiler">Contains spoilers.</p>}
-                  {entry.review.length ? (
-                    entry.review.map((paragraph) => <p>{paragraph}</p>)
-                  ) : (
-                    <p class="entry__none">No review, just the stars.</p>
-                  )}
-                </div>
-                <footer class="entry__links">
-                  <a class="pill pill--solid accent-cobalt" href={entry.url} target="_blank" rel="noopener noreferrer">
-                    On Letterboxd <Icon name="arrow" />
-                  </a>
-                  <a class="pill" href={filmUrl(entry)} target="_blank" rel="noopener noreferrer">
-                    Film page <Icon name="arrow" />
-                  </a>
-                </footer>
-              </article>
-            </template>
-          );
-        })}
 
         {/* ---- one-liners ---- */}
         {oneLiners.length > 0 && (
@@ -666,6 +551,55 @@ const laurels = laurel(false) + laurel(true);
       var(--ink-2);
   }
 
+  /* one button per year; on phones the row scrolls sideways, out to the edges of the box */
+  .years {
+    display: flex;
+    gap: 0.4rem;
+    margin-inline: -1.25rem;
+    padding-inline: 1.25rem;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scroll-padding-inline: 1.25rem;
+    scrollbar-width: none;
+  }
+
+  .years::-webkit-scrollbar {
+    display: none;
+  }
+
+  .years[hidden] {
+    display: none;
+  }
+
+  .years__year {
+    flex: none;
+    min-height: 40px;
+    padding: 0 1em;
+    border: 1px solid var(--line-2);
+    border-radius: 999px;
+    font-family: var(--f-mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.1em;
+    color: var(--muted);
+    transition:
+      background 0.2s,
+      color 0.2s;
+  }
+
+  .years__year:hover {
+    color: var(--paper);
+  }
+
+  .years__year[aria-pressed='true'] {
+    border-color: transparent;
+    background: var(--paper);
+    color: var(--ink);
+  }
+
+  .years__year:focus-visible {
+    outline-offset: -3px;
+  }
+
   .tally {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -867,6 +801,7 @@ const laurels = laurel(false) + laurel(true);
     border-radius: 3px 3px 1px 1px;
     background: linear-gradient(var(--tone, var(--violet)), color-mix(in oklch, var(--tone, var(--violet)) 80%, transparent));
     transition:
+      height 0.4s var(--ease-out),
       background 0.25s,
       opacity 0.25s,
       transform 0.25s var(--ease-spring);
@@ -1442,7 +1377,7 @@ const laurels = laurel(false) + laurel(true);
     scroll-snap-type: x mandatory;
     scroll-padding-inline: var(--gutter);
     scrollbar-width: none;
-    /* Fifty-odd stubs, ~700 elements: laid out only once the diary comes near the screen.
+    /* Ten stubs, or dozens for a rating: laid out only once the diary comes near the screen.
        It already clips what's inside, so this hides nothing. The height is a first guess. */
     content-visibility: auto;
     contain-intrinsic-block-size: auto 325px;
@@ -1465,148 +1400,6 @@ const laurels = laurel(false) + laurel(true);
     gap: 0.75rem;
     width: max-content;
     padding: 0.25rem var(--gutter) 1rem;
-  }
-
-  .stub {
-    scroll-snap-align: start;
-  }
-
-  .stub[hidden] {
-    display: none;
-  }
-
-  .stub__btn {
-    display: block;
-    width: 100%;
-    text-align: left;
-    transition: transform 0.35s var(--ease-spring);
-  }
-
-  .stub__btn:hover {
-    transform: translateY(-4px) rotate(-0.6deg);
-  }
-
-  .stub__btn:active {
-    transform: scale(0.98);
-  }
-
-  .stub__poster {
-    position: relative;
-    display: block;
-    aspect-ratio: 2 / 3;
-    overflow: hidden;
-    border-radius: 8px 8px 3px 3px;
-    background: var(--ink-3);
-    box-shadow: 0 16px 30px -18px rgb(0 0 0 / 0.9);
-  }
-
-  .stub__poster img {
-    width: 100%;
-    height: 100%;
-    object-fit: cover;
-  }
-
-  .stub__blank {
-    display: grid;
-    place-items: center;
-    height: 100%;
-    padding: 1rem;
-    font-family: var(--f-display);
-    font-size: 1.5rem;
-    font-stretch: 62%;
-    font-weight: 800;
-    line-height: 1;
-    text-align: center;
-    text-transform: uppercase;
-    color: var(--paper-dim);
-  }
-
-  .stub__flags {
-    position: absolute;
-    top: 0.45rem;
-    right: 0.45rem;
-    display: flex;
-    gap: 0.3rem;
-  }
-
-  .stub__flag {
-    display: grid;
-    place-items: center;
-    width: 1.6rem;
-    height: 1.6rem;
-    border-radius: 50%;
-    background: rgb(13 12 10 / 0.72);
-    color: var(--paper);
-    font-size: 0.8rem;
-    -webkit-backdrop-filter: blur(6px);
-    backdrop-filter: blur(6px);
-  }
-
-  .stub__flag--liked {
-    color: #ff7a8a;
-  }
-
-  .stub__flag--review {
-    font-family: var(--f-serif);
-    font-size: 1.35rem;
-    line-height: 1;
-    padding-top: 0.45rem;
-    color: var(--cobalt);
-  }
-
-  .stub__ticket {
-    position: relative;
-    display: grid;
-    gap: 0.2rem;
-    margin-top: 2px;
-    padding: 0.6rem 0.65rem 0.65rem;
-    border-radius: 3px 3px 8px 8px;
-    background: var(--ticket);
-    color: var(--ticket-ink);
-    -webkit-mask:
-      radial-gradient(circle at 0 0, transparent 0.42rem, #000 calc(0.42rem + 0.5px)) left / 51% 100% no-repeat,
-      radial-gradient(circle at 100% 0, transparent 0.42rem, #000 calc(0.42rem + 0.5px)) right / 51% 100% no-repeat;
-    mask:
-      radial-gradient(circle at 0 0, transparent 0.42rem, #000 calc(0.42rem + 0.5px)) left / 51% 100% no-repeat,
-      radial-gradient(circle at 100% 0, transparent 0.42rem, #000 calc(0.42rem + 0.5px)) right / 51% 100% no-repeat;
-  }
-
-  .stub__ticket::before {
-    content: '';
-    position: absolute;
-    inset: 0 0.6rem auto;
-    border-top: 2px dashed rgb(35 28 19 / 0.25);
-  }
-
-  .stub__title {
-    overflow: hidden;
-    font-size: 0.86rem;
-    font-weight: 650;
-    line-height: 1.25;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .stub__meta {
-    display: flex;
-    justify-content: space-between;
-    gap: 0.4rem;
-    font-family: var(--f-mono);
-    font-size: 0.62rem;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-  }
-
-  /* deep cobalt: reads clearly on the cool ivory ticket */
-  .stub__stars {
-    flex: none;
-    color: #234ea8;
-    font-size: 0.95rem;
-    line-height: 1;
-  }
-
-  .stub__meta {
-    align-items: center;
   }
 
   .diary-block__nav {
@@ -2141,8 +1934,14 @@ const laurels = laurel(false) + laurel(true);
       border-left: 1px dashed var(--line-2);
     }
 
+    .years,
     .boxoffice__note {
       grid-column: 1 / -1;
+    }
+
+    .years {
+      margin-inline: -2rem;
+      padding-inline: 2rem;
     }
 
     .diary-block__head,
@@ -2250,6 +2049,10 @@ const laurels = laurel(false) + laurel(true);
 
     .sheet[open] {
       animation: none;
+    }
+
+    .bar__fill {
+      transition: none;
     }
   }
 </style>

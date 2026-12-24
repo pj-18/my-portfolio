@@ -9,7 +9,8 @@ export default defineConfig({
   site: process.env.SITE_URL || 'https://urstrulypj.in',
   base: process.env.BASE_PATH || '/',
   // /classic/ is the same content in its earlier design: linked from the home page, not indexed.
-  integrations: [sitemap({ filter: (page) => !page.endsWith('/classic/') })],
+  // /films/2025/ and the like are fragments that page loads, not pages of their own.
+  integrations: [sitemap({ filter: (page) => !/\/(classic|films\/\d{4})\/$/.test(page) })],
   // Astro 7 defaults to JSX-style whitespace, which glues inline elements together.
   // Classic HTML whitespace collapsing is what this markup is written for.
   compressHTML: true,

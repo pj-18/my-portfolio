@@ -1,4 +1,5 @@
 import { starsLabel, starsMarkup } from '../lib/stars';
+import { webUrl } from '../lib/urls';
 
 type ReelFilm = {
   title: string;
@@ -24,7 +25,7 @@ if (spinner && spin && raw) {
   const gate = spinner.querySelector<HTMLElement>('.spinner__gate');
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const wait = (ms: number) => new Promise((resolve) => window.setTimeout(resolve, ms));
-  const small = (film: ReelFilm) => film.src?.replace(/-0-\d+-0-\d+-crop/, '-0-300-0-450-crop') ?? '';
+  const small = (film: ReelFilm) => webUrl(film.src?.replace(/-0-\d+-0-\d+-crop/, '-0-300-0-450-crop'));
   const withPoster = films.filter((film) => film.src);
   let last = -1;
   let busy = false;
@@ -109,7 +110,7 @@ if (spinner && spin && raw) {
     if (sharp && film.srcset) {
       img.sizes = '8.5rem';
       img.srcset = film.srcset;
-      img.src = film.src;
+      img.src = webUrl(film.src);
     } else {
       img.removeAttribute('srcset');
       img.src = small(film);
@@ -143,7 +144,7 @@ if (spinner && spin && raw) {
     }
     const link = document.createElement('a');
     link.className = 'spin-link';
-    link.href = film.url;
+    link.href = webUrl(film.url);
     link.target = '_blank';
     link.rel = 'noopener noreferrer';
     link.textContent = 'Open on Letterboxd ↗';

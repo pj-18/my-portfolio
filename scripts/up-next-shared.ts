@@ -133,17 +133,22 @@ export function readTime(text: string): string | null {
   return `${m[1].padStart(2, '0')}:${m[2]}`;
 }
 
+/** Where a boxd.it short link points ('' if nowhere). Any other link is returned as it is. */
+export async function followShortLink(url: string): Promise<string> {
+  if (!/^https?:\/\/boxd\.it\//i.test(url)) return url;
+  const response = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(15_000) });
+  return response.headers.get('location') ?? '';
+}
+
+/** letterboxd.com/film/dune/ and someone's letterboxd.com/pj_18/film/dune/ both name the film: "dune". */
+export const filmPageSlug = (url: string) =>
+  url.match(/letterboxd\.com\/(?:[^/?#]+\/)?film\/([^/?#]+)/i)?.[1].toLowerCase() ?? null;
+
 /** Letterboxd links come in a few shapes; boil them down to the film's own page. */
 async function letterboxdFilm(link: string): Promise<string | null> {
-  let url = /^https?:\/\//i.test(link) ? link : `https://${link}`;
-  // the app's Share button gives a boxd.it short link: follow it once to see where it points
-  if (/^https?:\/\/boxd\.it\//i.test(url)) {
-    const response = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(15_000) });
-    url = response.headers.get('location') ?? '';
-  }
-  // letterboxd.com/film/dune/ and someone's letterboxd.com/pj_18/film/dune/ both name the film
-  const slug = url.match(/letterboxd\.com\/(?:[^/?#]+\/)?film\/([^/?#]+)/i)?.[1];
-  return slug ? `https://letterboxd.com/film/${slug.toLowerCase()}/` : null;
+  // the app's Share button gives a boxd.it short link
+  const slug = filmPageSlug(await followShortLink(/^https?:\/\//i.test(link) ? link : `https://${link}`));
+  return slug ? `https://letterboxd.com/film/${slug}/` : null;
 }
 
 /** The form's answers as a booking, or what's wrong with them. */

@@ -1,19 +1,65 @@
 name: Refresh films
 
-# Once a day: fetch the latest Letterboxd diary and redeploy. Cron runs in UTC: 04:30 IST (UTC+05:30).
+# Once a day: check the Letterboxd diary, keep what's new on the `data` branch, and redeploy. Cron
+# runs in UTC: 04:30 IST (UTC+05:30).
 # Actions tab → "Refresh films" → Run workflow does the same on demand.
 on:
   schedule:
     - cron: '0 23 * * *' # 04:30 IST
   workflow_dispatch:
+    inputs:
+      posters:
+        description: 'Find missing posters (after importing a Letterboxd export; can take 20 minutes)'
+        type: boolean
+        default: false
 
 permissions:
+  contents: write # commit to the data branch
   actions: write # start the deploy
+
+# Two runs at once would push over each other.
+concurrency:
+  group: refresh-films
+  cancel-in-progress: false
 
 jobs:
   refresh:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v5
+
+      # letterboxd.json there is the full diary: the feed only holds the 10 latest entries.
+      - uses: actions/checkout@v5
+        with:
+          ref: data
+          path: stored
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+
+      # These scripts only use Node itself, so there's nothing to install.
+      - name: Check the diary
+        run: |
+          cp stored/letterboxd.json src/data/letterboxd.json
+          node scripts/sync-letterboxd.ts
+
+      - name: Find missing posters
+        if: inputs.posters
+        run: node scripts/fill-posters.ts
+
+      # store-diary.ts prints a message only if an entry was added, edited or deleted.
+      - name: Commit if anything changed
+        run: |
+          message="$(node scripts/store-diary.ts stored/letterboxd.json)"
+          if [ -z "$message" ]; then exit 0; fi
+          echo "$message"
+          cd stored
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit --quiet -F - letterboxd.json <<< "$message"
+          git push --quiet
+
       - run: gh workflow run deploy.yml --repo "$GITHUB_REPOSITORY" --ref main -f films=true -f music=false
         env:
           GH_TOKEN: ${{ github.token }}

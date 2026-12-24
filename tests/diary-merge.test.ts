@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { mergeDiary } from '../src/lib/diary-merge.ts';
+import { changeMessage, diaryChange, mergeDiary, parseDiary } from '../src/lib/diary-merge.ts';
 import type { Diary, DiaryEntry, FilmList } from '../src/lib/letterboxd-types.ts';
 
 /** Entry n was watched and published on day n of 2026. */
@@ -77,6 +77,47 @@ test('a rewatch of the same film is its own entry', () => {
 test('an entry deleted from Letterboxd while still in the feed is dropped', () => {
   const merged = mergeDiary(diary(range(4, 1).map((n) => entry(n))), diary([entry(4), entry(2)]));
   assert.deepEqual(ids(merged.entries), [4, 2, 1]);
+});
+
+test('an entry from a past year is never dropped, even if the feed skips it', () => {
+  const past = entry(2, { watched: '2025-12-31' });
+  const merged = mergeDiary(diary([entry(4), entry(3), past]), diary([entry(4), entry(1)]));
+  assert.deepEqual(ids(merged.entries), [4, 1, 2]); // 3 was deleted this year; 2 is last year's
+});
+
+test('an imported entry and its copy in the feed count once, and the feed wins', () => {
+  const imported = entry(2, { url: 'https://boxd.it/abc', published: '2026-01-02T00:00:00.000Z' });
+  const live = entry(2, { url: 'https://letterboxd.com/pj/film/two/', poster: 'two.jpg', published: '2026-01-02T18:30:00.000Z' });
+  const merged = mergeDiary(diary([imported, entry(1)]), diary([live]));
+  assert.deepEqual(merged.entries.map((e) => e.poster), ['two.jpg', null]);
+});
+
+test('a poster we found is kept when the feed has none', () => {
+  const merged = mergeDiary(diary([entry(1, { poster: 'one.jpg' })]), diary([entry(1)]));
+  assert.equal(merged.entries[0].poster, 'one.jpg');
+});
+
+test('diaryChange: a new fetch, new lists or a new poster version is no change', () => {
+  const before = diary([entry(1, { poster: 'a.jpg?v=1' })]);
+  const after = { ...diary([entry(1, { poster: 'a.jpg?v=2' })], [list(1)]), fetchedAt: day(9) };
+  assert.equal(changeMessage(diaryChange(before, after)), null);
+});
+
+test('diaryChange: finds added, edited and removed entries', () => {
+  const change = diaryChange(diary([entry(3), entry(2), entry(1)]), diary([entry(4), entry(3), entry(2, { rating: 5 })]));
+  assert.deepEqual([ids(change.added), ids(change.edited), ids(change.removed), change.lost.length], [[4], [2], [1], 0]);
+  assert.equal(changeMessage(change), 'Add 1 film (Film 4), update 1 film (Film 2), remove 1 film (Film 1)');
+});
+
+test('diaryChange: reports past-year entries that would be lost', () => {
+  const past = entry(1, { watched: '2025-06-01' });
+  assert.deepEqual(ids(diaryChange(diary([entry(2), past]), diary([entry(2)])).lost), [1]);
+  assert.deepEqual(ids(diaryChange(diary([past]), diary([])).lost), [1]);
+});
+
+test('parseDiary: refuses anything that is not a diary', () => {
+  for (const text of ['', '{', 'null', '{}', '{"username":"pj"}']) assert.throws(() => parseDiary(text));
+  assert.equal(parseDiary(JSON.stringify(diary([entry(1)]))).entries.length, 1);
 });
 
 test('a film logged late is kept, and sorted by the day it was watched', () => {

@@ -2,7 +2,8 @@
  * Pulls a public Letterboxd RSS feed into src/data/letterboxd.json.
  *
  * The feed only holds your latest few entries (it went from 50 to 10 in December 2026), so each
- * fetch is merged into the saved copy: older entries and lists stay.
+ * fetch is merged into the saved copy: older entries and lists stay. The full history is kept on the
+ * `data` branch (see pull-diary.ts and store-diary.ts).
  *
  *   npm run films                         # username from src/site.config.ts
  *   LETTERBOXD_USER=someone npm run films  # or override it
@@ -13,7 +14,7 @@
  */
 import { access, mkdir, readFile, writeFile } from 'node:fs/promises';
 import { site } from '../src/site.config.ts';
-import { mergeDiary } from '../src/lib/diary-merge.ts';
+import { byNewest, mergeDiary, parseDiary } from '../src/lib/diary-merge.ts';
 import type { Diary, DiaryEntry, FilmList } from '../src/lib/letterboxd-types.ts';
 
 const OUT = new URL('../src/data/letterboxd.json', import.meta.url);
@@ -128,7 +129,7 @@ function parseFeed(xml: string): Diary {
     if (entry) entries.push(entry);
   }
 
-  entries.sort((a, b) => b.watched.localeCompare(a.watched) || b.published.localeCompare(a.published));
+  entries.sort(byNewest);
   return {
     username,
     name,
@@ -152,9 +153,7 @@ async function exists(url: URL) {
 async function readSaved(): Promise<Diary | null> {
   if (!(await exists(OUT))) return null;
   try {
-    const saved = JSON.parse(await readFile(OUT, 'utf8')) as Diary;
-    if (typeof saved.username === 'string' && Array.isArray(saved.entries) && Array.isArray(saved.lists)) return saved;
-    throw new Error('unexpected shape');
+    return parseDiary(await readFile(OUT, 'utf8'));
   } catch (error) {
     console.warn(`[films] couldn't read the saved diary (${(error as Error).message}), starting afresh`);
     return null;

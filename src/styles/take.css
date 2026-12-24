@@ -481,16 +481,41 @@ body:has(.reel-one)[data-scene='road'],
   font-style: normal;
 }
 
+.bar__end {
+  display: flex;
+  grid-column: 3;
+  align-items: center;
+  justify-self: end;
+  gap: 1rem;
+}
+
+.bar__guests {
+  color: var(--soft);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.bar__guests .ticket__count {
+  color: var(--paper);
+  font-weight: 600;
+}
+
 .bar__index {
   display: none;
-  grid-column: 3;
-  justify-self: end;
+  place-items: center;
+  width: 44px;
   min-height: 44px;
-  font-weight: 450;
+  /* the lines of the icon, not the edge of its tap target, sit on the page's margin */
+  margin-right: -10px;
 }
 
 .js .bar__index {
-  display: block;
+  display: grid;
+}
+
+.bar__index[aria-expanded='false'] .bar__close,
+.bar__index[aria-expanded='true'] .bar__menu {
+  display: none;
 }
 
 .corner,
@@ -1034,7 +1059,7 @@ body:has(.ch:target:not(#top)) .plate {
     display: none;
   }
 
-  .bar__index {
+  .bar__end {
     grid-column: 2;
   }
 
@@ -1052,7 +1077,7 @@ body:has(.ch:target:not(#top)) .plate {
     display: none;
   }
 
-  .take .bar__index {
+  .take .bar__end {
     grid-column: 3;
   }
 
@@ -1172,10 +1197,20 @@ body:has(.ch:target:not(#top)) .plate {
   }
 }
 
-/* the narrowest phones: the name and the chapters button need the whole bar */
-@media (max-width: 21rem) {
+/* phones: the name, the guests and the chapters button need the whole bar */
+@media (max-width: 30rem) {
   .take .bar__time {
     display: none;
+  }
+}
+
+/* the narrowest phones: stack the word on its number */
+@media (max-width: 21rem) {
+  .bar__guests {
+    display: grid;
+    justify-items: end;
+    font-size: 0.75rem;
+    line-height: 1.2;
   }
 }
 

@@ -52,8 +52,13 @@ const ENTITIES: Record<string, string> = { amp: '&', lt: '<', gt: '>', quot: '"'
 
 /** Takes HTML tags out, again and again until there are none: removing one can leave another behind ("<<b>i>"). */
 function withoutTags(html: string): string {
-  const text = html.replace(/<\/?[a-z][^>]*>/gi, '');
-  return text === html ? text : withoutTags(text);
+  let text = html;
+  let before: string;
+  do {
+    before = text;
+    text = text.replace(/<\/?[a-z][^>]*>/gi, '');
+  } while (text !== before);
+  return text;
 }
 
 /** A review as plain-text paragraphs, like the ones from the feed. */

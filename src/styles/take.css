@@ -502,12 +502,20 @@ body:has(.reel-one)[data-scene='road'],
 
 .bar__index {
   display: none;
+  place-items: center;
+  width: 44px;
   min-height: 44px;
-  font-weight: 450;
+  /* the lines of the icon, not the edge of its tap target, sit on the page's margin */
+  margin-right: -10px;
 }
 
 .js .bar__index {
-  display: block;
+  display: grid;
+}
+
+.bar__index[aria-expanded='false'] .bar__close,
+.bar__index[aria-expanded='true'] .bar__menu {
+  display: none;
 }
 
 .corner,

@@ -90,10 +90,10 @@ const stack = [...tools, ...tools]; // twice, so the ticker can loop
   /* A lighter, softer paragraph so the highlighted words and the serif italics carry the emphasis. */
   .about {
     font-size: clamp(1.5rem, 6.2vw, 3rem);
-    font-weight: 380;
-    font-optical-sizing: auto;
+    font-family: var(--f-serif);
+    font-weight: 400;
     line-height: 1.24;
-    letter-spacing: -0.022em;
+    letter-spacing: -0.005em;
     color: var(--paper-dim);
     text-wrap: pretty;
     hanging-punctuation: first;
@@ -101,15 +101,15 @@ const stack = [...tools, ...tools]; // twice, so the ticker can loop
 
   .about__hl {
     color: var(--accent);
-    font-weight: 700;
-    letter-spacing: -0.03em;
+    font-weight: 400;
+    letter-spacing: 0;
   }
 
   .about__em {
     color: var(--paper);
     font-family: var(--f-serif);
     font-size: 1.18em;
-    font-style: italic;
+    font-style: normal;
     font-weight: 400;
     line-height: 1;
     letter-spacing: -0.005em;

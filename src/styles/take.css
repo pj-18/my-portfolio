@@ -117,6 +117,34 @@ body:has(.reel-one)[data-scene='road'],
   color: var(--green);
 }
 
+/* the day job is set in the serif: the light sans read too plain.
+   :where() keeps these as weak as the classes above, so the small-phone sizes still win. */
+:where(#work) .title,
+:where(#work) .line,
+:where(#work) .about {
+  font-family: var(--f-serif);
+  font-weight: 400;
+}
+
+:where(#work) .title {
+  letter-spacing: -0.01em;
+}
+
+:where(#work) .line {
+  font-size: clamp(1.3rem, 1.9vw, 1.75rem);
+  line-height: 1.25;
+}
+
+:where(#work) .about {
+  font-size: clamp(1.5rem, 2.7vw, 2.6rem);
+  line-height: 1.22;
+}
+
+:where(#work) .about b {
+  font-style: normal;
+  font-weight: 400;
+}
+
 /* ---------- a test run ---------- */
 
 .run {
@@ -1364,55 +1392,6 @@ body:has(.ch:target:not(#top)) .plate {
   margin-left: auto;
 }
 
-/* ---------- photo viewer ---------- */
-
-.box {
-  width: 100%;
-  max-width: none;
-  height: 100%;
-  max-height: none;
-  padding: var(--edge);
-  border: 0;
-  background: rgb(8 4 4 / 0.95);
-  color: var(--paper);
-}
-
-.box[open] {
-  display: grid;
-  grid-template-rows: minmax(0, 1fr) auto;
-  gap: 1rem;
-}
-
-.box img {
-  place-self: center;
-  width: auto;
-  max-width: 100%;
-  height: auto;
-  max-height: 100%;
-}
-
-.box__bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.8rem 2rem;
-}
-
-.box__bar b {
-  margin-right: 0.6rem;
-  font-weight: 500;
-}
-
-.box__bar span {
-  color: var(--soft);
-}
-
-.box__nav {
-  display: flex;
-  gap: 0.5rem;
-}
-
 /* short screens: the bar already says the name, so the hero's own name line goes */
 @media (max-height: 38rem) {
   .take .ch--opening .hero__kicker.hero__kicker {
@@ -1447,8 +1426,8 @@ body:has(.ch:target:not(#top)) .plate {
 @media (min-width: 30rem) and (max-width: 48rem) and (max-height: 38rem) {
   .take .ch--opening .hero__intro.hero__intro {
     max-width: 62ch;
-    font-size: 0.9375rem;
-    line-height: 1.4;
+    font-size: 1.1rem;
+    line-height: 1.25;
   }
 
   .take .ch--opening .hero__title.hero__title {

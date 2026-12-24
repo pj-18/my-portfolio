@@ -22,7 +22,6 @@ The earlier design, with everything the home page leaves out (the ratings histog
 
 | Reel | What's there |
 | --- | --- |
-| Countdown | A 3·2·1 film leader. It plays once per visit; tap, Enter or Esc skips it. |
 | Title card | The headline, plus a hanging "Admit one" ticket you can grab and swing. |
 | 01 · The film diary | Live from Letterboxd: stats and a ratings histogram for every year, which brings up the films behind each bar, ticket-stub posters, full reviews in a bottom sheet, the one-liners ticker, a critic's pick, and your lists as cinema programmes. |
 | 02 · The darkroom | Your photos on a film strip that "develop" as they scroll in, a contact-sheet view, and a viewfinder lightbox with the camera settings read from EXIF. |

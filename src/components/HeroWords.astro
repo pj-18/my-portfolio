@@ -75,11 +75,6 @@ const lines: { word: string; rest: string; accent: string; icons: IconName[] }[]
     animation-delay: calc(0.1s + var(--i) * 0.11s);
   }
 
-  :global(.intro) .hero__line,
-  :global(.intro) .hero__foot {
-    animation-play-state: paused;
-  }
-
   @keyframes rise {
     from {
       opacity: 0;

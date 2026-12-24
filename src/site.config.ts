@@ -128,7 +128,7 @@ export const site = {
   },
 
   about:
-    "I'm Praveen Kumar, [PJ|violet] to most. For seven years I've been building web apps and the automated tests that keep them honest. Most of my work sits where product code meets test code: [React|cyan] up front, [SQL|cobalt] underneath, and [Playwright|red] and [Cypress|green] suites that tell a team within minutes whether a change is *safe to ship*. When the laptop closes, the lights go down.",
+    "I'm [PJ|violet]. Seven years of building web apps and the tests that keep them honest, with [React|cyan], [SQL|cobalt], [Playwright|red] and [Cypress|green]. Laptop shut, *lights down*.",
 
   /** The terminal in "The Day Job" runs these as passing tests. */
   tests: [

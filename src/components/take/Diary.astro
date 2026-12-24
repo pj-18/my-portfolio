@@ -1,7 +1,7 @@
 ---
 import Stars from '../Stars.astro';
 import { booked, showOffset, whenText } from '../../lib/booked';
-import { diary, entries, lists, poster, stats, verdict } from '../../lib/films';
+import { diary, entries, lists, poster, stats, verdict, year } from '../../lib/films';
 import { dayMonthYear, withBase } from '../../lib/util';
 
 /** The newest entry of each film, as posters down the aisle. */
@@ -30,12 +30,12 @@ const next = booked[0];
             {stats.average != null && (
               <div>
                 <dd>{stats.average.toFixed(1)}</dd>
-                <dt>average rating, {verdict(stats.average)}</dt>
+                <dt>average rating in {year}, {verdict(stats.average)}</dt>
               </div>
             )}
             <div>
               <dd>{stats.logged}</dd>
-              <dt>latest entries, {stats.liked} loved</dt>
+              <dt>{stats.logged === 1 ? 'film' : 'films'} in {year}, {stats.liked} loved</dt>
             </div>
           </dl>
         )

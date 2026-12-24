@@ -14,13 +14,19 @@ import {
   oneLiners,
   pick,
   poster,
+  recent,
   stats,
   verdict,
+  year,
+  yearEntries,
 } from '../lib/films';
 import { dayMonthYear, longDate, pad, ratingLabel, shortDate, withBase } from '../lib/util';
 import { franchises } from '../lib/marathons';
 import { starsInSvg, starsMarkup } from '../lib/stars';
 import { booked, showOffset, whenText } from '../lib/booked';
+
+/* The strip opens on the latest films; tapping a bar of the graph brings up the year's others. */
+const inStrip = entries.filter((e) => recent.includes(e) || yearEntries.includes(e));
 
 const handle = diary.username || site.letterboxd;
 const profile = diary.profile;
@@ -142,7 +148,7 @@ const laurels = laurel(false) + laurel(true);
         <div class="wrap boxoffice reveal">
           <dl class="tally">
             <div>
-              <dt>Films logged</dt>
+              <dt>Films in {year}</dt>
               <dd>{stats.logged}</dd>
             </div>
             <div>
@@ -164,12 +170,12 @@ const laurels = laurel(false) + laurel(true);
               <p class="ratings__avg">
                 <span class="ratings__num">{stats.average.toFixed(1)}</span>
                 <span class="ratings__label">
-                  average rating
+                  average rating in {year}
                   <br />
                   <em>{verdict(stats.average)}</em>
                 </span>
               </p>
-              <div class="histogram" role="group" aria-label="Filter the diary by rating">
+              <div class="histogram" role="group" aria-label={`Films of ${year} by rating: pick one to see them`}>
                 {histogram.map((bucket) => (
                   <button
                     type="button"
@@ -187,7 +193,7 @@ const laurels = laurel(false) + laurel(true);
               </div>
               <div class="histogram__axis" aria-hidden="true">
                 <span style={`color:${ratingTone(0.5)}`} set:html={starsMarkup(0.5)} />
-                <span class="histogram__hint">tap a bar to filter</span>
+                <span class="histogram__hint">tap a bar to see its films</span>
                 <span style={`color:${ratingTone(5)}`} set:html={starsMarkup(5)} />
               </div>
             </div>
@@ -195,7 +201,7 @@ const laurels = laurel(false) + laurel(true);
 
           {stats.since && (
             <p class="boxoffice__note">
-              Counting the last {stats.logged} diary entries, back to {dayMonthYear(stats.since)}.
+              Counting {stats.logged === 1 ? 'the one film' : `the ${stats.logged} films`} in my {year} diary, from {dayMonthYear(stats.since)}.
             </p>
           )}
         </div>
@@ -294,11 +300,11 @@ const laurels = laurel(false) + laurel(true);
             <h3 class="sub reveal">Latest screenings</h3>
             <div class="diary-block__tools">
               <p class="diary-block__status" aria-live="polite" data-diary-status>
-                {entries.length} films, newest first
+                {recent.length === 1 ? 'The latest film' : `The latest ${recent.length} films`}, newest first
               </p>
               <div class="diary-block__actions">
                 <button type="button" class="diary-block__clear" data-diary-clear hidden>
-                  Show all
+                  Back to latest
                 </button>
                 <button type="button" class="pill diary-block__auto" data-diary-auto hidden>
                   <span data-auto-icon="pause"><Icon name="pause" size={14} /></span>
@@ -312,10 +318,16 @@ const laurels = laurel(false) + laurel(true);
 
           <div class="diary-scroller">
             <ol class="diary" data-diary>
-              {entries.map((entry, i) => {
+              {inStrip.map((entry, i) => {
                 const art = poster(entry.poster);
                 return (
-                  <li class="stub" data-rating={entry.rating ?? ''}>
+                  <li
+                    class="stub"
+                    data-rating={entry.rating ?? ''}
+                    data-recent={recent.includes(entry) || undefined}
+                    data-year={yearEntries.includes(entry) || undefined}
+                    hidden={!recent.includes(entry)}
+                  >
                     <button type="button" class="stub__btn" data-entry={entry.id} aria-haspopup="dialog">
                       <span class="stub__poster" aria-hidden="true">
                         {art ? (
@@ -381,7 +393,7 @@ const laurels = laurel(false) + laurel(true);
           </div>
         </div>
 
-        {entries.map((entry) => {
+        {inStrip.map((entry) => {
           const art = poster(entry.poster);
           return (
             <template id={`entry-${entry.id}`}>

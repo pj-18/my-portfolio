@@ -8,18 +8,25 @@ export const diary = raw as Diary;
 export const entries: DiaryEntry[] = diary.entries;
 export const latest = entries[0] ?? null;
 
-const rated = entries.filter((e) => e.rating != null);
+/** The year the numbers and the graph cover: this year, once it has a film (so January never starts blank). */
+export const year = latest?.watched.slice(0, 4) ?? null;
+export const yearEntries = entries.filter((e) => e.watched.slice(0, 4) === year);
+
+/** The diary strip opens on these. */
+export const recent = entries.slice(0, 10);
+
+const rated = yearEntries.filter((e) => e.rating != null);
 
 export const stats = {
-  logged: entries.length,
-  reviews: entries.filter((e) => e.kind === 'review').length,
-  liked: entries.filter((e) => e.liked).length,
-  rewatches: entries.filter((e) => e.rewatch).length,
+  logged: yearEntries.length,
+  reviews: yearEntries.filter((e) => e.kind === 'review').length,
+  liked: yearEntries.filter((e) => e.liked).length,
+  rewatches: yearEntries.filter((e) => e.rewatch).length,
   average: rated.length ? rated.reduce((sum, e) => sum + (e.rating ?? 0), 0) / rated.length : null,
-  since: entries.at(-1)?.watched ?? null,
+  since: yearEntries.at(-1)?.watched ?? null,
 };
 
-/** Ten buckets, ½★ … ★★★★★, like the histogram on a Letterboxd profile. */
+/** The year's ratings in ten buckets, ½★ … ★★★★★, like the histogram on a Letterboxd profile. */
 export const histogram = Array.from({ length: 10 }, (_, i) => {
   const rating = (i + 1) / 2;
   return { rating, count: rated.filter((e) => e.rating === rating).length };

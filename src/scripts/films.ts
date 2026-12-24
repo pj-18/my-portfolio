@@ -4,7 +4,8 @@ import { showStatus } from '../lib/up-next';
 const section = document.querySelector<HTMLElement>('#films');
 
 if (section) {
-  /* ---- histogram → filter the diary strip ---- */
+  /* ---- histogram → the diary strip ----
+     The strip holds the latest films; a bar swaps them for the year's films with that rating. */
   const scroller = section.querySelector<HTMLElement>('.diary-scroller');
   const status = section.querySelector<HTMLElement>('[data-diary-status]');
   const clear = section.querySelector<HTMLButtonElement>('[data-diary-clear]');
@@ -18,7 +19,10 @@ if (section) {
     let shown = 0;
     for (const bar of bars) bar.setAttribute('aria-pressed', String(Number(bar.dataset.rating) === rating));
     for (const stub of stubs) {
-      const match = rating == null || Number(stub.dataset.rating) === rating;
+      const match =
+        rating == null
+          ? stub.hasAttribute('data-recent')
+          : stub.hasAttribute('data-year') && Number(stub.dataset.rating) === rating;
       stub.hidden = !match;
       if (match) shown++;
     }

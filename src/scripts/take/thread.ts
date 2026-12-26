@@ -41,6 +41,15 @@ interface Point {
   look: number[];
 }
 
+/** What a thread can have of its own, on a page with several. Left out, it follows the film's `uHead`. */
+export interface Own {
+  uHead: { value: number };
+  /** Brightness: 1 as designed. */
+  uLit: { value: number };
+  /** Thickness, on top of each knot's own, for a line that is seen from near and far. */
+  uFat: { value: number };
+}
+
 /** Drops the points a straight piece can do without. Fewer, longer pieces overlap less, which is what the halo costs. */
 function straighten(path: Point[], flaky: { from: number; to: number }): Point[] {
   const kept = [path[0]];
@@ -66,7 +75,8 @@ function straighten(path: Point[], flaky: { from: number; to: number }): Point[]
   return kept;
 }
 
-export function makeThread(knots: Knot[], flaky: { from: number; to: number }): Group {
+/** `flaky` is the stretch between two knots that shakes until its tests pass. */
+export function makeThread(knots: Knot[], flaky = { from: -9, to: -9 }, own?: Own): Group {
   const curve = new CatmullRomCurve3(
     knots.map((k) => k.at),
     false,
@@ -117,7 +127,7 @@ export function makeThread(knots: Knot[], flaky: { from: number; to: number }): 
     path.push({ place: [p.x, p.y, p.z, k], look: [color.r, color.g, color.b, width] });
   }
 
-  const uniforms = { ...shared, uFrom: { value: flaky.from }, uTo: { value: flaky.to } };
+  const uniforms = { ...shared, uLit: { value: 1 }, uFat: { value: 1 }, ...own, uFrom: { value: flaky.from }, uTo: { value: flaky.to } };
 
   /* The corridor's line is calm and green until the tests are about to run. Then the signal turns flaky:
      ahead of the "passed" wave it shakes and burns red, behind it the line settles and is green again.
@@ -149,19 +159,20 @@ export function makeThread(knots: Knot[], flaky: { from: number; to: number }): 
     new ShaderMaterial({
       uniforms,
       vertexShader: /* glsl */ `
+        uniform float uFat;
         ${vertexPars}
         attribute float aT;
         attribute vec3 aColor;
         varying float vT, vDepth;
         varying vec3 vColor;
         void main() {
-          vec4 view = modelViewMatrix * vec4(signal(position, aT, aColor, vColor), 1.0);
+          vec4 view = modelViewMatrix * vec4(signal(position + normal * 0.026 * (uFat - 1.0), aT, aColor, vColor), 1.0);
           vT = aT;
           vDepth = -view.z;
           gl_Position = projectionMatrix * view;
         }`,
       fragmentShader: /* glsl */ `
-        uniform float uHead;
+        uniform float uHead, uLit;
         varying float vT;
         varying vec3 vColor;
         varying float vDepth;
@@ -170,7 +181,7 @@ export function makeThread(knots: Knot[], flaky: { from: number; to: number }): 
           if (vT > uHead) discard;
           float tip = smoothstep(uHead - 1.2, uHead, vT);
           vec3 color = mix(vColor * 2.4 + 0.5, vec3(3.4), tip * 0.7);
-          color = mix(color, uFog, fogAmount(vDepth) * 0.75);
+          color = mix(color * uLit, uFog, fogAmount(vDepth) * 0.75);
           gl_FragColor = vec4(color, 1.0);
           ${output}
         }`,
@@ -204,7 +215,7 @@ export function makeThread(knots: Knot[], flaky: { from: number; to: number }): 
       blendSrc: OneFactor,
       blendDst: OneFactor,
       vertexShader: /* glsl */ `
-        uniform float uHead;
+        uniform float uHead, uFat;
         ${vertexPars}
         attribute vec4 aFrom, aTo, aFromLook, aToLook;
         varying vec3 vView;
@@ -213,7 +224,7 @@ export function makeThread(knots: Knot[], flaky: { from: number; to: number }): 
         void main() {
           vA = (modelViewMatrix * vec4(signal(aFrom.xyz, aFrom.w, aFromLook.rgb, vColorA), 1.0)).xyz;
           vB = (modelViewMatrix * vec4(signal(aTo.xyz, aTo.w, aToLook.rgb, vColorB), 1.0)).xyz;
-          vReach = vec3(0.6 * aFromLook.w, 0.6 * aToLook.w, clamp((uHead - aFrom.w) / (aTo.w - aFrom.w), 0.0, 1.0));
+          vReach = vec3(0.6 * uFat * aFromLook.w, 0.6 * uFat * aToLook.w, clamp((uHead - aFrom.w) / (aTo.w - aFrom.w), 0.0, 1.0));
           gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
           if (uHead <= aFrom.w || max(-vA.z, -vB.z) < 0.4) return; // not lit yet, or behind the lens
 
@@ -235,6 +246,7 @@ export function makeThread(knots: Knot[], flaky: { from: number; to: number }): 
       fragmentShader: /* glsl */ `
         varying vec3 vView;
         flat varying vec3 vA, vB, vColorA, vColorB, vReach;
+        uniform float uLit;
         ${fogPars}
         void main() {
           // the closest this pixel's line of sight comes to the piece
@@ -248,7 +260,7 @@ export function makeThread(knots: Knot[], flaky: { from: number; to: number }): 
           float glow = pow(1.0 - d, 3.0) * 0.5 + exp(-d * 16.0) * 0.8;
           glow *= smoothstep(0.4, 2.2, depth); // right against the lens it would flood the picture
           glow *= 1.0 - fogAmount(depth) * 0.85;
-          gl_FragColor = vec4(mix(vColorA, vColorB, t) * glow, 1.0);
+          gl_FragColor = vec4(mix(vColorA, vColorB, t) * glow * uLit, 1.0);
           ${output}
         }`,
     }),

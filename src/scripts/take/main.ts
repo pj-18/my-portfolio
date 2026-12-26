@@ -6,8 +6,9 @@
  */
 import '../admits';
 import { showStatus } from '../../lib/up-next';
-import { tripStatus } from '../../lib/tours';
 import { drawLogos } from './logos';
+import { makeReel } from './reel';
+import { steady } from './steady';
 import type { Pin, Quality, Script, World } from './world';
 
 const root = document.documentElement;
@@ -22,18 +23,7 @@ const RUNTIME = 2 * 3600 + 7 * 60;
 
 /* ---------- where are we? ---------- */
 
-let tops: { top: number; height: number }[] = [];
-const measure = () => {
-  tops = sections.map((s) => ({ top: s.offsetTop, height: s.offsetHeight }));
-};
-/** Chapter index plus progress through it. */
-const place = () => {
-  const y = window.scrollY;
-  let i = 0;
-  while (i < tops.length - 1 && y >= tops[i + 1].top - 0.5) i++;
-  const { top, height } = tops[i];
-  return i + clamp((y - top) / height, 0, i === tops.length - 1 ? 1 : 0.99999);
-};
+const { measure, place, seek } = makeReel(sections);
 
 const runtime = one('[data-runtime]');
 const railFill = one('[data-rail-fill]');
@@ -100,8 +90,6 @@ function words(u: number) {
   document.body.classList.toggle('deep-end', foot < 0);
 }
 
-const scrollToMoment = (scene: number, p: number) => window.scrollTo({ top: tops[scene].top + tops[scene].height * p + 1, behavior: 'instant' });
-
 function film() {
   const canvas = one<HTMLCanvasElement>('[data-lens]');
   if (!canvas) return;
@@ -109,11 +97,7 @@ function film() {
   const posters = all('.poster');
   const prints = all('.print');
   const tools = all('[data-tool]');
-  const towns = all('[data-town]').map((el) => ({ el, at: el.dataset.town!.split(',').map(Number) as [number, number] }));
   const films = sections.findIndex((s) => s.id === 'films');
-  const road = sections.findIndex((s) => s.id === 'road');
-  const roadEl = sections[road];
-  const roadData = one('#road-data')?.textContent;
 
   const script: Script = {
     scenes: sections.map((s) => s.dataset.scene ?? 'top'),
@@ -121,7 +105,6 @@ function film() {
     photos: all('[data-photo]').map((el, i) => ({ at: Number(el.dataset.photo), ratio: Number(prints[i].dataset.w) / Number(prints[i].dataset.h) })),
     tools: tools.length,
     song: one('#music')?.dataset.record ?? '',
-    road: roadData && roadEl ? { ...JSON.parse(roadData), from: Number(roadEl.dataset.from), to: Number(roadEl.dataset.to) } : null,
     run: run ? [run.from, run.to] : [0.45, 0.76],
   };
 
@@ -179,31 +162,12 @@ function film() {
       if (opacity > 0) el.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px)`;
     };
     tools.forEach((el, i) => label(el, w.spot(w.tools[i]), scene === run?.scene && u - scene > 0.74, 1.6, 17));
-    if (w.town) for (const { el, at } of towns) label(el, w.spot(w.town(at)), scene === road && u - scene > 0.1, 2, 90);
   };
 
-  /* Step the quality down if this device can't hold a steady picture. Some are held to 30 frames a second
-     whatever they draw (an iPhone saving power): there a lesser picture is no faster, so the best one comes back. */
-  const WINDOW = 45;
-  let slow = 0;
-  let counted = -WINDOW; // the first frames are busy uploading
-  let first = 0; // the average at the best quality, once that was too slow
-  let held: boolean | null = null; // null until one step down has shown which it is
-  const watch = (ms: number) => {
-    if (!whole || forced !== null || document.hidden || ms > 400) return; // still building: slow frames say nothing yet
-    if (++counted <= 0) return;
-    slow += ms;
-    if (counted < WINDOW) return;
-    const average = slow / counted;
-    counted = slow = 0;
-    if (first && held === null) {
-      held = first < 37 && Math.abs(average - first) < 3;
-      if (held) return world?.restore(window.devicePixelRatio);
-    }
-    if (average <= (held ? 40 : 25)) return;
-    first ||= average;
-    world?.soften(window.devicePixelRatio);
-  };
+  const watch = steady(
+    () => world?.soften(window.devicePixelRatio),
+    () => world?.restore(window.devicePixelRatio),
+  );
 
   const loop = (now: number) => {
     requestAnimationFrame(loop);
@@ -222,7 +186,7 @@ function film() {
     chrome(target);
     words(target);
     if (!world) return;
-    watch(ms); // before drawing: a change of resolution clears the canvas
+    if (whole && forced === null) watch(ms); // still building: slow frames say nothing yet
     world.point(pointer.sx, pointer.sy);
     world.frame(u, speed, (now - started) / 1000);
     pins(Math.floor(u));
@@ -253,7 +217,7 @@ function film() {
     if (el.matches('.print:not(:focus-visible)')) return;
     const item = el.closest<HTMLElement>('[data-film], [data-photo]');
     const beat = beats.find((b) => b.el === (item ? item.querySelector('[data-beat]') : el.closest('[data-beat]')));
-    if (beat && !beat.el.classList.contains('on')) scrollToMoment(beat.scene, (beat.from + beat.to) / 2);
+    if (beat && !beat.el.classList.contains('on')) seek(beat.scene, (beat.from + beat.to) / 2);
   });
 
   /* The words come first, over a still of the opening (.plate). three.js is fetched meanwhile, the opening is built and
@@ -323,7 +287,6 @@ function still() {
   if (id && id !== 'top') document.getElementById(id)?.scrollIntoView();
 }
 
-measure();
 if (root.classList.contains('take')) film();
 else {
   const update = () => chrome(place());
@@ -361,7 +324,7 @@ document.addEventListener('click', (event) => {
   blackout.style.opacity = '1';
   window.setTimeout(() => {
     measure();
-    window.scrollTo({ top: tops[scene].top + (scene ? 2 : 0), behavior: 'instant' });
+    seek(scene);
     const heading = sections[scene].querySelector<HTMLElement>('h1, h2');
     heading?.setAttribute('tabindex', '-1');
     heading?.focus({ preventScroll: true });
@@ -381,10 +344,9 @@ for (const link of all<HTMLAnchorElement>('[data-mail]')) {
   if ('mailPrint' in link.dataset) link.textContent = `${mailUser}@${mailDomain}`;
 }
 
-/* ---------- the booked show and the trip keep themselves current ---------- */
+/* ---------- the booked show keeps itself current ---------- */
 
 const show = one('[data-show]');
-const trip = one('[data-trip-status]');
 const refresh = () => {
   if (show) {
     const { day, start, wraps, gone, offset } = show.dataset;
@@ -393,7 +355,6 @@ const refresh = () => {
     show.querySelector('[data-show-num]')!.textContent = status.num;
     show.querySelector('[data-show-unit]')!.textContent = status.unit;
   }
-  if (trip) trip.textContent = tripStatus(trip.dataset.start!, Number(trip.dataset.days), Date.now(), Number(trip.dataset.offset)).label;
 };
 refresh();
 window.setInterval(refresh, 60_000);

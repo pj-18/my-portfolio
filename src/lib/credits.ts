@@ -20,7 +20,7 @@ export const credits: Credit[] = [
   { role: 'Written & directed by', name: site.name },
   { role: 'Also known as', name: site.nickname },
   { role: 'Day job', name: site.role },
-  ...(tours.length ? [{ role: 'On location', name: 'Tours, day by day', href: withBase('tours/'), here: true }] : []),
+  ...(tours.length ? [{ role: 'On location', name: 'Tours, trip by trip', href: withBase('tours/'), here: true }] : []),
   ...(franchises.length ? [{ role: 'Box sets', name: 'Marathons, franchise by franchise', href: withBase('marathons/'), here: true }] : []),
   { role: 'Film critic',name: `@${site.letterboxd} on Letterboxd`, href: link('Letterboxd')?.url },
   ...(music && headliners() ? [{ role: 'Music by', name: `${headliners()}, on repeat`, href: music.profile }] : []),

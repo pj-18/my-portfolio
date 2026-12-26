@@ -10,11 +10,11 @@ import DayPage from '../../components/tours/DayPage.astro';
 import Covered from '../../components/tours/Covered.astro';
 import Icon from '../../components/Icon.astro';
 import { site } from '../../site.config';
-import { tours, tourOffset } from '../../lib/tours-data';
+import { trips, tourOffset } from '../../lib/tours-data';
 import { tripRange, tripStatus, type Trip } from '../../lib/tours';
 
 export function getStaticPaths() {
-  return tours.map((trip) => ({ params: { slug: trip.slug }, props: { trip } }));
+  return trips.map((trip) => ({ params: { slug: trip.slug }, props: { trip } }));
 }
 
 interface Props {

@@ -34,7 +34,6 @@ import {
   type Texture,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
-import { SimplexNoise } from 'three/addons/math/SimplexNoise.js';
 import { fogPars, noise, output, shared } from './glsl';
 import { FILL, type Sheet } from './logos';
 
@@ -652,131 +651,6 @@ export function makeDarkroom(to: number): { group: Group; sway(time: number): vo
     group.add(lamp, halo, light);
   }
   return { group, sway: place };
-}
-
-/* ---------- on the road: the trip's own route, laid over the hills ---------- */
-
-export interface RoadData {
-  box: [[number, number], [number, number]];
-  days: { path: [number, number][]; accent: string }[];
-  coast: [number, number][];
-}
-
-export interface Land {
-  /** A longitude/latitude, on the ground. */
-  place(at: [number, number]): Vector3;
-  /** The hills themselves. Slow to shape, and only the end of the film shows them, so they are made on request. */
-  ground(): Group;
-}
-
-const LAND = { width: 64, height: 56, y: -34, top: LINE.z - 109 };
-
-export function makeLand(road: RoadData, east: number): Land {
-  const [[w, s], [e, n]] = road.box;
-  const squash = Math.cos((((s + n) / 2) * Math.PI) / 180);
-  const scale = Math.min(LAND.width / Math.max(0.01, (e - w) * squash), LAND.height / Math.max(0.01, n - s));
-  const toX = (lng: number) => east - (e - lng) * squash * scale;
-  const toZ = (lat: number) => LAND.top + (n - lat) * scale;
-
-  const field = new SimplexNoise({ random: random(3) });
-  const shore = road.coast.map((p) => ({ x: toX(p[0]), z: toZ(p[1]) })).sort((a, b) => a.z - b.z);
-  const coastAt = (z: number) => {
-    if (!shore.length) return -Infinity;
-    let x = shore[0].x;
-    if (z >= shore[shore.length - 1].z) x = shore[shore.length - 1].x + (z - shore[shore.length - 1].z) * 0.25;
-    else if (z <= shore[0].z) x = shore[0].x - (shore[0].z - z) * 0.3;
-    else
-      for (let i = 1; i < shore.length; i++) {
-        if (z > shore[i].z) continue;
-        const t = (z - shore[i - 1].z) / (shore[i].z - shore[i - 1].z || 1);
-        x = shore[i - 1].x + (shore[i].x - shore[i - 1].x) * t;
-        break;
-      }
-    return x - 0.5 + field.noise(z * 0.35, 9) * 0.5;
-  };
-  /** Height above the sea, and how far inland. The hills stand just behind the coast, like the Ghats. */
-  const heightAt = (x: number, z: number) => {
-    const inland = x - coastAt(z);
-    if (inland < 0) return -0.12;
-    const hills = shore.length ? 0.55 + 2.9 * Math.exp(-(((inland - 7) / 6) ** 2)) : 1.6;
-    const rough = field.noise(x * 0.16, z * 0.16) * 0.6 + field.noise(x * 0.42, z * 0.42) * 0.28 + field.noise(x * 0.9, z * 0.9) * 0.12;
-    return (rough * 0.5 + 0.5) * hills * Math.min(1, inland / 2.5);
-  };
-  const place = (at: [number, number]) => {
-    const x = toX(at[0]);
-    const z = toZ(at[1]);
-    return new Vector3(x, LAND.y + heightAt(x, z) + 0.16, z);
-  };
-
-  const ground = () => {
-    const pad = 34;
-    const x0 = toX(w) - pad;
-    const x1 = east + pad;
-    const z0 = LAND.top - pad;
-    const z1 = toZ(s) + pad;
-    const plane = new PlaneGeometry(x1 - x0, z1 - z0, 190, 170).rotateX(-Math.PI / 2).translate((x0 + x1) / 2, 0, (z0 + z1) / 2);
-    const at = plane.attributes.position;
-    const route = road.days.flatMap((d) => d.path.map((p) => ({ x: toX(p[0]), z: toZ(p[1]) })));
-    const lit = new Float32Array(at.count);
-    const sea = new Float32Array(at.count);
-    for (let i = 0; i < at.count; i++) {
-      const x = at.getX(i);
-      const z = at.getZ(i);
-      at.setY(i, heightAt(x, z));
-      sea[i] = shore.length ? Math.max(-1, Math.min(1, coastAt(z) - x)) : -1;
-      let near = Infinity;
-      for (const r of route) near = Math.min(near, (r.x - x) ** 2 + (r.z - z) ** 2);
-      lit[i] = Math.exp(-near * 0.18);
-    }
-    plane.setAttribute('aLit', new Float32BufferAttribute(lit, 1));
-    plane.setAttribute('aSea', new Float32BufferAttribute(sea, 1));
-    plane.computeVertexNormals();
-
-    const hills = new Mesh(
-      plane,
-      new ShaderMaterial({
-        uniforms: { ...shared },
-        vertexShader: /* glsl */ `
-          attribute float aLit, aSea;
-          varying float vH, vLit, vSea, vDepth; varying vec3 vN, vWorld;
-          void main() {
-            vH = position.y; vLit = aLit; vSea = aSea; vN = normal;
-            vec4 world = modelMatrix * vec4(position, 1.0);
-            vec4 view = viewMatrix * world;
-            vWorld = world.xyz; vDepth = -view.z;
-            gl_Position = projectionMatrix * view;
-          }`,
-        fragmentShader: /* glsl */ `
-          uniform float uTime;
-          varying float vH, vLit, vSea, vDepth; varying vec3 vN, vWorld;
-          ${fogPars}
-          ${noise}
-          float contour(float v, float width) {
-            float f = abs(fract(v - 0.5) - 0.5) / fwidth(v);
-            return 1.0 - smoothstep(width, width + 1.0, f);
-          }
-          void main() {
-            float shade = dot(normalize(vN), normalize(vec3(-0.55, 0.6, 0.35)));
-            vec3 land = mix(vec3(0.006, 0.02, 0.018), vec3(0.05, 0.115, 0.1), smoothstep(0.35, 1.0, shade));
-            float fade = 1.0 - smoothstep(28.0, 60.0, vDepth);
-            land += vec3(0.1, 0.42, 0.34) * contour(vH * 3.4, 0.25) * (0.2 + vH * 0.2) * fade;
-            float ripple = vnoise(vWorld.xz * vec2(0.9, 2.6) + vec2(uTime * 0.25, uTime * 0.1));
-            vec3 water = vec3(0.004, 0.02, 0.034) + vec3(0.05, 0.2, 0.26) * smoothstep(0.72, 1.0, ripple) * 0.6;
-            float surf = exp(-abs(vSea - 0.06 - 0.05 * sin(uTime * 0.7 + vWorld.z * 1.4)) * 14.0);
-            vec3 color = mix(land, water, smoothstep(-0.05, 0.05, vSea)) + vec3(0.35, 0.8, 0.72) * surf * 0.5;
-            color += vec3(0.16, 0.5, 0.4) * vLit * 0.16;
-            color = mix(color, uFog, fogAmount(vDepth));
-            gl_FragColor = vec4(color, 1.0);
-            ${output}
-          }`,
-      }),
-    );
-    hills.position.y = LAND.y;
-    const group = new Group();
-    group.add(hills);
-    return group;
-  };
-  return { place, ground };
 }
 
 /* ---------- dust in the light, everywhere ---------- */

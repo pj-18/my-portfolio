@@ -22,8 +22,6 @@ body:has(.reel-one)[data-scene='music'],
 .reel-one .ch[data-scene='music'] { --tint: var(--cyan); }
 body:has(.reel-one)[data-scene='darkroom'],
 .reel-one .ch[data-scene='darkroom'] { --tint: var(--red); }
-body:has(.reel-one)[data-scene='road'],
-.reel-one .ch[data-scene='road'] { --tint: var(--mint); }
 
 /* ---------- type ---------- */
 
@@ -204,7 +202,7 @@ body:has(.reel-one)[data-scene='road'],
   letter-spacing: -0.025em;
 }
 
-/* ---------- posters, prints, days ---------- */
+/* ---------- posters, prints ---------- */
 
 .label__meta {
   color: var(--soft);
@@ -243,11 +241,6 @@ body:has(.reel-one)[data-scene='road'],
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 4;
   line-clamp: 4;
-}
-
-.label__take--long {
-  max-width: 42ch;
-  display: block;
 }
 
 .label__exif {
@@ -608,11 +601,6 @@ html:not(.take) .print {
 
 html:not(.take) .prints .label__name {
   font-size: 1.5rem;
-}
-
-html:not(.take) .days {
-  display: grid;
-  gap: 2.4rem;
 }
 
 html:not(.take) .tags {
@@ -1194,10 +1182,6 @@ body:has(.ch:target:not(#top)) .plate {
   .take .cue {
     display: none;
   }
-
-  .label__take--long {
-    font-size: 1rem;
-  }
 }
 
 /* the camera's own idea of a tall screen (`tall` in world.ts) */
@@ -1446,8 +1430,7 @@ body:has(.ch:target:not(#top)) .plate {
   }
 
   .take .about,
-  .take .run__tests li,
-  .take .label__take--long {
+  .take .run__tests li {
     font-size: 0.9375rem;
     line-height: 1.35;
   }

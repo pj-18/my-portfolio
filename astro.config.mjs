@@ -16,6 +16,6 @@ export default defineConfig({
   compressHTML: true,
   devToolbar: { enabled: false },
   // MapLibre (the tours map) is one ~1.1 MB chunk. It only loads on trip pages, after the page
-  // is up (three.js, for the home page, loads the same way), so the default 500 kB warning would just be noise on every build.
+  // is up (three.js, for the home page and /tours/, loads the same way), so the default 500 kB warning would just be noise on every build.
   vite: { build: { chunkSizeWarningLimit: 1200 } },
 });

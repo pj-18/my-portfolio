@@ -80,6 +80,35 @@ export interface Trip {
   notCovered: string[];
 }
 
+/**
+ * A trip without a day-by-day story (yet): a name, a time and a place. It gets a line on the map at
+ * /tours/ but no page of its own. To tell the rest, give its file a `startDate` and `days`, like a `Trip`.
+ */
+export interface Brief {
+  slug: string;
+  title: string;
+  kicker: string;
+  accent: Accent;
+  /** When it was: "2026", or "2026-03" once you want to say March. */
+  when: string;
+  /** Where the line sets off from. */
+  from: { name: string; at: LngLat };
+  /** Where it goes, in order. The last one is the place the trip is named after. */
+  to: { name: string; at: LngLat }[];
+}
+
+export type Tour = Trip | Brief;
+
+/** Whether a trip has its days written down, and so a page of its own. */
+export const isTold = (tour: Tour): tour is Trip => 'days' in tour;
+
+/** What trips are sorted by: a bare year counts as its start. */
+export const tourStart = (tour: Tour) => (isTold(tour) ? tour.startDate : tour.when);
+
+/** Every place a trip's line goes through. */
+export const tourPoints = (tour: Tour): LngLat[] =>
+  isTold(tour) ? tour.days.flatMap((day) => dayPath(tour, day)) : [tour.from.at, ...tour.to.map((p) => p.at)];
+
 /* ---------- dates ---------- */
 
 const DAY_MS = 86_400_000;
@@ -105,6 +134,12 @@ export function tripRange(trip: Trip): string {
   if (y1 === y2 && m1 === m2) return `${+first.slice(8)}–${fmt(last, { day: 'numeric', month: 'short', year: 'numeric' })}`;
   if (y1 === y2) return `${fmt(first, { day: 'numeric', month: 'short' })} – ${fmt(last, { day: 'numeric', month: 'short', year: 'numeric' })}`;
   return `${fmt(first, { day: 'numeric', month: 'short', year: 'numeric' })} – ${fmt(last, { day: 'numeric', month: 'short', year: 'numeric' })}`;
+}
+
+/** "10–14 Dec 2026", "Mar 2026" or just "2026", as much as the file knows. */
+export function tourWhen(tour: Tour): string {
+  if (isTold(tour)) return tripRange(tour);
+  return tour.when.length > 4 ? fmt(`${tour.when.slice(0, 7)}-01`, { month: 'short', year: 'numeric' }) : tour.when;
 }
 
 export type TripState = 'upcoming' | 'away' | 'home';

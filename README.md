@@ -11,10 +11,9 @@ The home page is **one take**: a single camera move that follows a line of light
 | The film diary | Down the aisle, past the latest films from Letterboxd, and it burns a hole in the screen for the camera to follow it through. |
 | The darkroom | It bends round to become the drying line. Photos develop as they reach the middle; tap one to open it. |
 | The soundtrack | It drops off the end of the drying line and becomes the groove on a record: top artists and songs from Last.fm (left out until there is data). |
-| On the road | It draws the latest trip's real route over the hills, day by day. |
 | Fin. | Back to the iris, which closes. |
 
-See [The one-take page](#the-one-take-page) for how it works.
+See [The one-take page](#the-one-take-page) for how it works. Trips have a film of their own at `/tours/`, linked from the credits: see [Tours](#tours-every-trip-on-one-map).
 
 ### The classic site: `/classic/`
 
@@ -28,8 +27,6 @@ The earlier design, with everything the home page leaves out (the ratings histog
 | 03 · The soundtrack | Your top 10 artists and songs from Apple Music (via Last.fm) for the last 30 days, 12 months or all time: the artists as a gig-poster line-up with a spotlight, the songs as a two-sided record on a turntable that plays 30-second previews. |
 | 04 · The day job | About, a Playwright-style test run of your career, and the stack. |
 | Fin. | Contact, rolling credits and a post-credits "spin the reel" film picker. |
-
-Off the reel, `/tours/` lists trips, and each trip gets a page per day (`/tours/<slug>/`) with a map that follows along. See [Tours](#tours-trips-day-by-day).
 
 It is built mobile first with [Astro](https://astro.build) and a little vanilla TypeScript, with no UI framework.
 It respects `prefers-reduced-motion` and works without JavaScript (minus the toys).
@@ -61,11 +58,12 @@ npm run dev        # http://localhost:4321
 | `npm run stills` | Photographs the home page's opening for the still shown while it loads (needs Chrome and a running `npm run dev`). |
 | `npm run photos:placeholders` | Repaints the placeholder photos (never overwrites existing files). |
 | `npm run tours:roads` | Looks up the driving route for each trip day that has none yet (`-- --all` redoes every day). |
+| `npm run tours:land` | Redraws the hills and coast under the trips, after adding one somewhere new. |
 
 ## The one-take page
 
 - **It's a normal document first.** Each chapter in `src/components/take/` is ordinary HTML. With reduced motion, data saver, no WebGL 2 or no JavaScript, that's what you get: a plain, stacked page with the same content. If the film fails to start, or the graphics context is lost, the page falls back to it.
-- **Timing is in the markup.** `data-beat="0.18 0.42"` shows a passage between 18% and 42% of its chapter; `--len` is the chapter's length in screens. The number of posters, photos and days sets the rest.
+- **Timing is in the markup.** `data-beat="0.18 0.42"` shows a passage between 18% and 42% of its chapter; `--len` is the chapter's length in screens. The number of posters and photos sets the rest.
 - **The film is in `src/scripts/take/`**: `track.ts` is the camera's path, `thread.ts` the line of light, `sets.ts` the places, `world.ts` puts them together, and `main.ts` connects them to the page. It uses [three.js](https://threejs.org) (about 650 kB), fetched while the words are already on screen.
 - **It starts with a still.** The opening's first frame is a picture (`src/assets/take/`) behind the words, until the live scene fades in over it. Only the opening is built before that; `fill()` in `world.ts` makes the other sets one by one while it plays. After changing how the opening looks, run `npm run stills` with the dev server running.
 - **Posters and photos are real links and buttons**, laid into the scene with CSS transforms, so they can be tabbed to, clicked and read out. Tabbing to one rolls the film to it.
@@ -176,16 +174,27 @@ Options in `site.config.ts` → `music`:
 
 Only artist and song names are sent to Apple's and Deezer's public catalog search to find artwork; the API key never leaves the build machine and is never printed.
 
-### Tours: trips, day by day
+### Tours: every trip, on one map
 
-Each trip is one JSON file in `src/data/tours/` (copy `gokarna-dandeli.json` to start one). The file name doesn't matter; `slug` sets the address. On the trip's page every day is a page of its own: as it scrolls in, the map flies to that day's places and draws its route, and train days run a little train along the line with its clock. The map sits on top on a phone and on the right on a big screen. Without JavaScript or WebGL the days read as a plain list.
+`/tours/` is a WebGL map of the real hills and coast, with every trip as a line of light. It opens high up with all of them; scrolling (or picking a name) flies to each trip in turn, latest first, and draws its line. With reduced motion, data saver, no WebGL 2 or no JavaScript it is a plain list of the same trips.
+
+Each trip is one JSON file in `src/data/tours/`. The file name doesn't matter. There are two kinds:
+
+- **Just the trip** (copy `chennai.json`): a name, `when` (`"2026"`, or `"2026-03"` for March 2026), `from`, and the places it went `to`. The line is an arc from one to the next, not the road taken, and the trip has no page of its own.
+- **Day by day** (copy `gokarna-dandeli.json`): with `startDate` and `days`, the line follows the real route, a color per day, and the trip gets a page at `/tours/<slug>/`. To turn the first kind into this one, replace `when`, `from` and `to`.
+
+The land covers the trips there are, with some margin. If a new one is off its edge the build stops and says so: run `npm run tours:land` and commit `src/assets/tours/`. The elevation comes from the public [Terrain Tiles](https://registry.opendata.aws/terrain-tiles/) and is credited at the end of the page. The film is in `src/scripts/atlas/` and shares the line of light and the camera path with the home page.
+
+#### A trip's own page
+
+On `/tours/<slug>/` every day is a page of its own: as it scrolls in, the map flies to that day's places and draws its route, and train days run a little train along the line with its clock. The map sits on top on a phone and on the right on a big screen. Without JavaScript or WebGL the days read as a plain list.
 
 - `startDate` is Day 0, in India time. The status ("Leaving in 12 days", "On the road · Day 2", "Back home") keeps itself current.
 - `places` are the pins, as `[longitude, latitude]`. `town` is the label on the whole-trip map, where places close together share one (the Gokarna temple shows as "Gokarna"). `label: "left"` puts a label on the pin's left, out to sea for coastal places. `overview` picks which places are labelled on that whole-trip map.
 - A day has either `train` (`"out"` or `"back"`) or `road`. A train is drawn through its `stations`; leave the way back's `stations` empty to use the outbound line reversed, and leave `number` and times as `null` until you know them, because they're printed. A road is drawn through `via`: run `npm run tours:roads` to swap the straight lines for real roads (it asks the public OSRM router once per day and saves the result in the file, so commit it).
 - `legs` splits a day into camera moves, for places too close to see at one zoom: the map frames each leg's places in turn, drawing the route as it goes.
 
-The map is [MapLibre](https://maplibre.org) with [OpenFreeMap](https://openfreemap.org)'s dark style: no API key, no account and no view limits. It loads only on trip pages, after the page is up. To use another style, change `MAP_STYLE` at the top of `src/scripts/trip.ts`.
+The map is [MapLibre](https://maplibre.org) with [OpenFreeMap](https://openfreemap.org)'s dark style: no API key, no account and no view limits. It loads only on the trips' own pages, after the page is up. To use another style, change `MAP_STYLE` at the top of `src/scripts/trip.ts`.
 
 Trip pages are public, like the rest of the site, and say when you'll be away.
 
@@ -215,8 +224,9 @@ src/
   data/up-next.json     Letterboxd posters for booked shows (written by `npm run up-next`)
   data/marathons.json   saved franchise lists (written by `npm run marathons`)
   data/tours/           one JSON file per trip
+  assets/tours/         the land under them (written by `npm run tours:land`)
   pages/films/          each year's films, loaded by the rating graph
-  pages/tours/          the tours list and the day-by-day trip pages
+  pages/tours/          the map of every trip and the day-by-day trip pages
   components/           one component per reel, plus the ticket, dock, icons… (tours/ for the trip pages)
   scripts/              the small client-side scripts (ticket physics, viewfinder, turntable, trip map…)
   lib/                  build-time data: films, music, photos (EXIF), tours, helpers
@@ -230,6 +240,7 @@ scripts/
   sync-up-next.ts       booked films → Letterboxd posters
   sync-marathons.ts     franchise lists → watched status and posters
   fetch-tour-roads.ts   trip days → driving routes (OSRM)
+  make-tour-land.ts     elevation tiles → the land at /tours/
   make-placeholder-photos.ts
 ```
 

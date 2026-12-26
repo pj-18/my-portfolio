@@ -1,0 +1,9 @@
+{
+  "slug": "araku-valley",
+  "title": "Araku Valley",
+  "kicker": "Up into the Eastern Ghats",
+  "accent": "amber",
+  "when": "2026",
+  "from": { "name": "Hyderabad", "at": [78.4676, 17.3924] },
+  "to": [{ "name": "Araku", "at": [82.8717, 18.3273] }]
+}

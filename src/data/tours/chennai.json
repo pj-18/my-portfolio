@@ -1,0 +1,9 @@
+{
+  "slug": "chennai",
+  "title": "Chennai",
+  "kicker": "Down to the Coromandel coast",
+  "accent": "coral",
+  "when": "2026",
+  "from": { "name": "Hyderabad", "at": [78.4676, 17.3924] },
+  "to": [{ "name": "Chennai", "at": [80.2785, 13.0827] }]
+}

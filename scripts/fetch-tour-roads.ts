@@ -10,7 +10,7 @@
  */
 import { readdir, readFile, writeFile } from 'node:fs/promises';
 import type { LngLat } from '../src/lib/geo.ts';
-import type { Trip } from '../src/lib/tours.ts';
+import { isTold, type Tour } from '../src/lib/tours.ts';
 
 const DIR = new URL('../src/data/tours/', import.meta.url);
 const ROUTER = 'https://router.project-osrm.org/route/v1/driving';
@@ -68,7 +68,8 @@ async function main() {
   const files = (await readdir(DIR)).filter((name) => name.endsWith('.json'));
   for (const name of files) {
     const file = new URL(name, DIR);
-    const trip = JSON.parse(await readFile(file, 'utf8')) as Trip;
+    const trip = JSON.parse(await readFile(file, 'utf8')) as Tour;
+    if (!isTold(trip)) continue;
     let changed = false;
     for (const day of trip.days) {
       if (!day.road || (day.road.path?.length && !all)) continue;

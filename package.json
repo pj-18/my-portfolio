@@ -27,7 +27,8 @@
     "stills": "node scripts/make-stills.ts",
     "icons": "node scripts/make-icons.ts",
     "photos:placeholders": "node scripts/make-placeholder-photos.ts",
-    "tours:roads": "node scripts/fetch-tour-roads.ts"
+    "tours:roads": "node scripts/fetch-tour-roads.ts",
+    "tours:land": "node scripts/make-tour-land.ts"
   },
   "dependencies": {
     "@astrojs/sitemap": "^3.7.7",

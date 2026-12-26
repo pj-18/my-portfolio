@@ -31,6 +31,7 @@ import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
+import { color } from './colors';
 import { shared } from './glsl';
 import type { Sheet } from './logos';
 import {
@@ -44,11 +45,9 @@ import {
   makeDarkroom,
   makeDust,
   makeIris,
-  makeLand,
   makeRecord,
   makeSigns,
   random,
-  type RoadData,
 } from './sets';
 import { makeThread, type Knot } from './thread';
 import { Track, type Key, type Pose } from './track';
@@ -61,7 +60,6 @@ export interface Script {
   photos: { at: number; ratio: number }[];
   tools: number;
   song: string;
-  road: (RoadData & { from: number; to: number }) | null;
   /** The test beat: the corridor passes over this stretch of the chapter. */
   run: [number, number];
 }
@@ -80,20 +78,6 @@ interface Part {
   object: Object3D;
 }
 
-const COLORS: Record<string, string> = {
-  magenta: '#ff2f7a',
-  red: '#ff2d16',
-  green: '#2fe07a',
-  amber: '#ff9a1f',
-  cyan: '#25bfe6',
-  mint: '#3df0c0',
-  cobalt: '#3f86ff',
-  violet: '#8f6bff',
-  coral: '#ff6a42',
-  orchid: '#d95cff',
-};
-const color = (name: string) => new Color(COLORS[name] ?? COLORS.magenta);
-
 /**
  * Air colour, dust colour, fog density and where the subject sits (−1…1 of half the frame) per chapter.
  * On tall screens the words are underneath, so it only moves up: by `lift`.
@@ -104,7 +88,6 @@ const MOODS: Record<string, { air: string; dust: string; fog: number; shift: [nu
   films: { air: '#0a0407', dust: '#ffd9a8', fog: 0.012, shift: [0.24, 0.02] },
   music: { air: '#02090d', dust: '#8fe6ff', fog: 0.014, shift: [0.22, 0.02] },
   darkroom: { air: '#1b0302', dust: '#ff6a4a', fog: 0.026, shift: [0.16, 0.06] },
-  road: { air: '#04100f', dust: '#a8ffe6', fog: 0.012, shift: [0.2, 0.06] },
   credits: { air: '#070308', dust: '#ff9ac0', fog: 0.012, shift: [0.26, 0.1] },
 };
 
@@ -151,8 +134,6 @@ export class World {
   posters: Pin[] = [];
   prints: Pin[] = [];
   tools: Vector3[] = [];
-  /** Turns a longitude and latitude into a place in the scene (only when there's a trip). */
-  town: ((at: [number, number]) => Vector3) | null = null;
   /** Framed for a tall screen: the words are under the picture, not beside it. */
   tall = false;
 
@@ -202,7 +183,7 @@ export class World {
     const knots: Knot[] = [];
     const knot = (at: Vector3, c: Color, width = 1) => knots.push({ at, color: c, width }) - 1;
     const keys: Key[] = [];
-    const key = (u: number, pos: Vector3, look: Vector3, head: number, cut = false) => keys.push({ u, pos, look, head, cut });
+    const key = (u: number, pos: Vector3, look: Vector3, head: number) => keys.push({ u, pos, look, head });
     const next = random(21);
 
     /* ---- opening: through the iris ---- */
@@ -333,43 +314,14 @@ export class World {
       });
     }
 
-    /* ---- the road ---- */
-    const road = this.index('road');
-    const east = lineEnd + 10;
-    const dayHeads: [number, number][] = [];
-    if (road >= 0 && script.road) {
-      const land = makeLand(script.road, east);
-      this.town = land.place;
-      this.plan(road - 0.45, road + 1.6, [road + 0.3], land.ground);
-      if (music < 0) {
-        // straight on from the darkroom: it drops, and the camera passes over it and follows it down
-        knot(V(lastPrint + 5.8, -2.5, LINE.z - 1), red.clone().lerp(color('amber'), 0.5), 0.9);
-        knot(V(lastPrint + 9.5, -8.5, LINE.z - 9), color('amber'));
-        knot(V(lastPrint + 14.5, -12.5, LINE.z - 23), color('mint'));
-        knot(V(lastPrint + 20, -16, LINE.z - 40), color('mint'));
-      }
-      knot(V(east + 2, -20, LINE.z - 60), color('mint'));
-      script.road.days.forEach((day, d) => {
-        const c = color(day.accent);
-        const start = knots.length;
-        const back = d === script.road!.days.length - 1 && d > 0;
-        day.path.forEach((p, i) => {
-          // the last leg retraces the way out, so it flies a little above it
-          const lift = back ? Math.sin((i / Math.max(1, day.path.length - 1)) * Math.PI) * 2.6 : 0;
-          const at = land.place(p);
-          at.y += lift;
-          knot(at, c, 1.25);
-        });
-        dayHeads.push([start, knots.length - 1]);
-      });
-    }
-
     /* ---- fin: up to the iris again, and it closes ---- */
     const fin = this.index('credits');
-    const last = V(east - 4, -6, LINE.z - (road >= 0 ? 156 : music >= 0 ? 86 : 26));
+    const last = V(lineEnd + 6, -4, LINE.z - (music >= 0 ? 92 : 60));
     const rise = knots.length;
-    knot(V(last.x + 5, last.y - 12, last.z + 24), magenta, 1.2);
-    knot(V(last.x + 1.8, last.y - 3, last.z + 9), magenta, 1.4);
+    // off the end of the record, or of the drying line, and out through the dark at eye level
+    if (music < 0) knot(V(lastPrint + 8, 0.5, LINE.z - 5), red.clone().lerp(magenta, 0.4), 0.9);
+    knot(V(last.x + 4, last.y - 2.4, last.z + 40), magenta, 1.2);
+    knot(V(last.x + 1.8, last.y - 1.8, last.z + 12), magenta, 1.4);
     const through = knot(last.clone(), magenta, 1.4);
     knot(V(last.x - 1, last.y + 1, last.z - 16), magenta, 1.4);
     this.plan(fin - 0.4, fin + 2, [fin + 0.5], () => {
@@ -417,34 +369,8 @@ export class World {
       key(music + 0.86, onDeck(6, 6.5, 6), onDeck(-2.5, 1, -8), groove + 42);
     }
 
-    if (road >= 0 && script.road && this.town) {
-      if (music < 0) key(dark + 0.98, V(lastPrint + 6, 3.2, LINE.z + 7.5), V(lastPrint + 8.5, -4.5, LINE.z - 6), drop + 2.2);
-      const { days, from, to } = script.road;
-      const middle = this.town([(script.road.box[0][0] + script.road.box[1][0]) / 2, (script.road.box[0][1] + script.road.box[1][1]) / 2]);
-      key(road, V(lineEnd + 6, -4, LINE.z - (music < 0 ? 24 : 31)), V(middle.x + 12, middle.y, middle.z), dayHeads[0][0] - 1);
-      const step = (to - from) / days.length;
-      days.forEach((day, d) => {
-        const points = day.path.map((p) => this.town!(p));
-        const [h0, h1] = dayHeads[d];
-        const spanX = Math.max(...points.map((p) => p.x)) - Math.min(...points.map((p) => p.x));
-        const spanZ = Math.max(...points.map((p) => p.z)) - Math.min(...points.map((p) => p.z));
-        const reach = clamp(Math.hypot(spanX, spanZ), 7, 60) * (tall ? 1.15 : 1);
-        const wide = d === days.length - 1;
-        for (const f of [0.08, 0.36, 0.64, 0.92]) {
-          // look at where the light has been and is going, not just its tip
-          const head = clamp(f * 1.12);
-          const at = V(0, 0, 0);
-          const around = [head - 0.22, head - 0.1, head, head + 0.08].map((g) => points[Math.round(clamp(g) * (points.length - 1))]);
-          around.forEach((p) => at.addScaledVector(p, 1 / around.length));
-          if (wide) at.lerp(middle, 0.9).add(V(tall ? 0 : 5, 0, 0));
-          const rise = (wide ? 44 : 5.5 + reach * 0.26) * (tall ? 1.2 : 1);
-          const pos = at.clone().add(V((f - 0.5) * reach * 0.2 + 2, rise, rise * 1.05 + 2));
-          key(road + from + (d + f) * step, pos, at, h0 + (h1 - h0) * head);
-        }
-      });
-    }
-
-    key(fin, V(last.x + 4, last.y - 3.5, last.z + 26), V(last.x, last.y, last.z), rise + 1, road < 0);
+    if (music < 0) key(dark + 0.985, V(lastPrint + 5, 3, LINE.z + 8.5), V(lastPrint + 9, -1, LINE.z - 9), rise + 0.6);
+    key(fin, V(last.x + 4, last.y + 1.5, last.z + 34), last, through);
     key(fin + 0.3, V(last.x + 2.2, last.y + 0.7, last.z + 14 * deep), last, through + 1);
     key(fin + 0.6, V(last.x + 1.4, last.y + 0.4, last.z + 11.5 * deep), last, through + 1);
     key(fin + 1.6, V(last.x + 0.6, last.y + 0.2, last.z + 10 * deep), last, through + 1);

@@ -421,9 +421,15 @@ export function makeRally(at: Vector3, look: Driver, quality: 0 | 1 | 2): Rally 
   polo.group.scale.setScalar(SCALE);
   group.add(polo.group);
   const lamps = polo.lamps.map((place) => {
-    const lamp = glow(0xffe3b4, 2.6, 0.5);
+    const lamp = glow(0xdfe9ff, 2.6, 0.26);
     lamp.position.copy(place).setX(place.x + 0.06);
-    lamp.scale.setScalar(2.2 / SCALE);
+    lamp.scale.setScalar(1.7 / SCALE);
+    // tested nearer than it is: the bodywork round the lamp would cut the glow off in a straight line
+    lamp.material.onBeforeCompile = (shader) => {
+      shader.vertexShader = shader.vertexShader.replace('gl_Position = projectionMatrix * mvPosition;', `gl_Position = projectionMatrix * mvPosition;
+        vec4 nearer = projectionMatrix * vec4(mvPosition.xy, min(mvPosition.z + 1.3, -0.2), 1.0);
+        gl_Position.z = nearer.z / nearer.w * gl_Position.w;`);
+    };
     polo.group.add(lamp);
     return lamp;
   });

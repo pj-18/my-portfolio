@@ -45,6 +45,8 @@ export interface Driver {
   /** The frames' colour, or null for no glasses. */
   glasses: string | null;
   beard: boolean;
+  /** What the number plates say. */
+  plate: string;
 }
 
 export interface Polo {
@@ -56,8 +58,8 @@ export interface Polo {
   lamps: Vector3[];
 }
 
-/** Flash Red. Volkswagen publishes no screen colour for it, so this one is matched by eye. */
-const FLASH_RED = '#d00a12';
+/** Flash Red. Volkswagen publishes no screen colour for it, so this one is set until the film's red measures the same as a photo of the real paint. */
+const FLASH_RED = '#e21217';
 
 const AXLE = { front: 1.168, rear: -1.301, y: 0.302, track: 0.712, arch: 0.342 };
 
@@ -370,9 +372,33 @@ function paintwork(size: number) {
     ctx.fill();
     ctx.restore();
   };
+  /** Honeycomb, wider than it is tall, over an area of the nose: `from` and `to` are its corners. */
+  const comb = (area: Spot[], at: (z: number, y: number) => Spot, from: [number, number], to: [number, number], wide: number) => {
+    const tall = wide * 0.56;
+    // cells on the middle line run on into the other half
+    const half = (z: number, y: number): Spot => {
+      const [u, v] = at(Math.abs(z), y);
+      return [z < 0 ? -u : u, v];
+    };
+    fill(area, '#020203', PLASTIC);
+    for (const { ctx } of [colour, finish]) {
+      ctx.save();
+      trace(ctx, area, true);
+      ctx.clip();
+    }
+    for (let row = 0, y = from[1]; y < to[1] + tall; y += tall / 2, row++) {
+      for (let z = from[0] + (row % 2 ? wide * 0.75 : 0); z < to[0] + wide; z += wide * 1.5) {
+        const cell = (dy: number) => [[-0.5, 0], [-0.25, 0.5], [0.25, 0.5], [0.5, 0], [0.25, -0.5], [-0.25, -0.5], [-0.5, 0]].map(([a, b]) => half(z + a * wide, y + b * tall + dy));
+        line(cell(0), '#1d1e21', GLOSS, 0.0052);
+        line(cell(0.0012).slice(0, 4), '#4b4e54', GLOSS, 0.0014); // light along the upper edges
+      }
+    }
+    for (const { ctx } of [colour, finish]) ctx.restore();
+    line([...area, area[0]], '#0a0a0b', GLOSS, 0.007);
+  };
   /** A round thing on the nose or the tail, which the sheet stretches: traced, not drawn as an arc. */
-  const disc = (at: (z: number, y: number) => Spot, z: number, y: number, r: number): Spot[] =>
-    Array.from({ length: 28 }, (_, i) => at(z + Math.cos((i / 14) * Math.PI) * r, y + Math.sin((i / 14) * Math.PI) * r));
+  const disc = (at: (z: number, y: number) => Spot, z: number, y: number, r: number, across = r): Spot[] =>
+    Array.from({ length: 28 }, (_, i) => at(z + Math.cos((i / 14) * Math.PI) * across, y + Math.sin((i / 14) * Math.PI) * r));
 
   for (const ctx of [colour.ctx, finish.ctx, glow.ctx]) {
     ctx.fillStyle = ctx === colour.ctx ? FLASH_RED : ctx === finish.ctx ? tone(PAINT) : '#000';
@@ -421,28 +447,49 @@ function paintwork(size: number) {
   fill(low(0.205, 0.82, -0.95), '#0b0a0a', PLASTIC);
 
   /* the nose */
-  fill([front(0, 0.714), front(0.3, 0.712), front(0.49, 0.704), front(0.49, 0.655), front(0.34, 0.633), front(0, 0.628)], '#060607', GLOSS);
-  for (const y of [0.656, 0.69]) line([front(0, y), front(0.25, y + 0.001), front(0.478, y + 0.004)], '#e8ecef', CHROME, 0.0085);
-  // the lower intake, its slats, and the chrome that runs out to the fog lamps
+  comb([front(0, 0.714), front(0.3, 0.712), front(0.49, 0.704), front(0.49, 0.655), front(0.34, 0.633), front(0, 0.628)], front, [0, 0.628], [0.49, 0.714], 0.042);
+  // the lower intake, honeycomb too, and the chrome that runs out to the fog lamps
   fill([front(0, 0.468), front(0.4, 0.466), front(0.6, 0.452), front(0.755, 0.462), side(1.55, 0.44), side(1.62, 0.33), front(0.5, 0.272), front(0, 0.268)], '#080808', PLASTIC);
-  for (let y = 0.3; y < 0.45; y += 0.036) line([front(0, y), front(0.54, y + 0.004)], '#26282b', GLOSS, 0.011);
+  comb([front(0, 0.462), front(0.4, 0.46), front(0.575, 0.448), front(0.56, 0.36), front(0.45, 0.338), front(0, 0.334)], front, [0, 0.334], [0.575, 0.462], 0.05);
   line([front(0, 0.322), front(0.45, 0.326), front(0.62, 0.352), front(0.76, 0.362)], '#eef1f4', CHROME, 0.013);
   const fog: Spot[] = [front(0.625, 0.43), front(0.715, 0.434), front(0.725, 0.392), front(0.63, 0.386)];
   fill(fog, '#aab0b5', CHROME);
   light(fog, 'rgb(74,60,40)', 0.01);
 
-  // the headlamps: dark inside, two reflectors, and a bright strip underneath
-  const lamp: Spot[] = [front(0.492, 0.704), front(0.6, 0.72), front(0.7, 0.735), side(1.62, 0.757), side(1.44, 0.788), side(1.47, 0.745), side(1.6, 0.67), front(0.73, 0.628), front(0.6, 0.618), front(0.51, 0.645)];
-  fill(lamp, '#121417', GLOSS, 0.004);
-  fill([front(0.53, 0.65), front(0.62, 0.632), front(0.74, 0.64), side(1.6, 0.69), side(1.5, 0.755), side(1.6, 0.715), front(0.735, 0.662), front(0.62, 0.652)], '#c9d2d8', CHROME);
-  for (const [z, y, r] of [[0.665, 0.696, 0.036], [0.565, 0.69, 0.028]] as const) {
-    fill(disc(front, z, y, r * 1.18), '#d9dee2', CHROME);
-    fill(disc(front, z, y, r), '#7d858c', [1, 0.08, 1]);
-    fill(disc(front, z, y, r * 0.5), '#eef4f8', [1, 0.05, 0]);
+  // the headlamps, "Golf style": smoked black inside, two projectors, and round each a bright tick with a red line in it.
+  // `lamp` finds a place in one: 0 at the grille to 1 round the corner, and how high it is
+  const lamp = (s: number, y: number): Spot => (s <= 0.6 ? front(0.49 + (s / 0.6) * 0.21, y) : side(1.6 - ((s - 0.6) / 0.4) * 0.135, y));
+  const path = (points: [number, number][]) => points.map(([s, y]) => lamp(s, y));
+  /** A band as wide as `wide` along a path, for things that also glow. */
+  const band = (points: [number, number][], wide: number, color: string, how: Finish, shine?: string, blur = 0) => {
+    line(path(points), color, how, wide);
+    if (!shine) return;
+    const { ctx } = glow;
+    ctx.save();
+    ctx.shadowColor = shine;
+    ctx.shadowBlur = blur * metre;
+    trace(ctx, path(points), false);
+    ctx.strokeStyle = shine;
+    ctx.lineWidth = wide * metre;
+    ctx.stroke();
+    ctx.restore();
+  };
+  fill(path([[0, 0.704], [0.25, 0.716], [0.5, 0.732], [0.75, 0.752], [0.92, 0.768], [0.99, 0.768], [1, 0.752], [0.93, 0.7], [0.85, 0.648], [0.7, 0.632], [0.45, 0.619], [0.25, 0.619], [0.1, 0.636], [0, 0.655]]), '#08090b', GLOSS, 0.004);
+  // a dotted pattern in the black, under and between the lights
+  for (let s = 0.14; s < 0.84; s += 0.022) fill(disc(lamp, s, 0.63 + Math.max(0, s - 0.45) * 0.028, 0.0015, 0.0042), '#5d656d', CHROME);
+  for (const [s, y, wide] of [[0.27, 0.69, 0.06], [0.7, 0.716, 0.074]] as const) {
+    // the chrome hood over each, the projector, and the lens in it
+    band([[s - wide * 1.6, y + 0.012], [s - wide * 0.9, y + 0.022 + wide * 0.08], [s + wide * 1.5, y + 0.026 + wide * 0.08]], 0.007, '#aeb6bd', CHROME);
+    fill(disc(lamp, s, y, 0.021 + wide * 0.06, wide), '#30353a', CHROME);
+    fill(disc(lamp, s, y, 0.016 + wide * 0.06, wide * 0.78), '#0b0e12', [1, 0.04, 0.6]);
+    fill(disc(lamp, s - wide * 0.2, y + 0.006, 0.006, wide * 0.26), '#c5d3de', [1, 0.05, 0]);
   }
-  light(disc(front, 0.665, 0.696, 0.03), 'rgb(255,236,205)', 0.02);
-  light(disc(front, 0.565, 0.69, 0.016), 'rgb(150,140,120)', 0.01);
-  light([front(0.54, 0.649), front(0.62, 0.638), front(0.73, 0.645), side(1.62, 0.69), front(0.735, 0.656), front(0.62, 0.65)], 'rgb(190,205,220)');
+  light(disc(lamp, 0.7, 0.716, 0.013, 0.04), 'rgb(214,228,255)', 0.012);
+  const ticks: [number, number][][] = [[[0.03, 0.648], [0.2, 0.642], [0.36, 0.643], [0.41, 0.656], [0.5, 0.718]], [[0.45, 0.644], [0.62, 0.65], [0.81, 0.662], [0.86, 0.676], [0.955, 0.75]]];
+  for (const tick of ticks) {
+    band(tick.map(([s, y], i) => [s - (i > 2 ? 0.032 : 0.004), y + (i > 2 ? 0.002 : 0.0105)]), 0.0055, '#d3101a', GLOSS, 'rgb(120,4,8)');
+    band(tick, 0.0105, '#f4f8fc', CHROME, 'rgb(226,236,255)', 0.012);
+  }
 
   /* shut lines */
   gap([side(0.8, 0.95), side(0.79, 0.8), side(0.76, 0.55), side(0.7, 0.3), side(0.66, 0.21)]);
@@ -507,8 +554,8 @@ function paintwork(size: number) {
 /** A small flat badge or plate. */
 function badge(width: number, height: number, draw: (ctx: CanvasRenderingContext2D, w: number, h: number) => void) {
   const el = document.createElement('canvas');
-  el.width = 256;
-  el.height = Math.round((256 * height) / width);
+  el.width = 512;
+  el.height = Math.round((512 * height) / width);
   draw(el.getContext('2d')!, el.width, el.height);
   const map = new CanvasTexture(el);
   map.colorSpace = SRGBColorSpace;
@@ -829,11 +876,11 @@ export function makePolo(look: Driver, env: Texture, size: number): Polo {
   /* badges and plates */
   const roundel = (ctx: CanvasRenderingContext2D, w: number) => {
     ctx.translate(w / 2, w / 2);
-    ctx.fillStyle = '#11151a';
+    ctx.fillStyle = '#060607'; // matte black: the letters only stand out by catching a little more light
     ctx.beginPath();
     ctx.arc(0, 0, w * 0.48, 0, 7);
     ctx.fill();
-    ctx.strokeStyle = '#f4f7f9';
+    ctx.strokeStyle = '#4c4f55';
     ctx.lineWidth = w * 0.062;
     ctx.lineJoin = 'miter';
     ctx.beginPath();
@@ -857,23 +904,23 @@ export function makePolo(look: Driver, env: Texture, size: number): Polo {
     ctx.fillStyle = '#eceae2';
     ctx.fillRect(0, 0, w, h);
     ctx.strokeStyle = '#111';
-    ctx.lineWidth = 5;
-    ctx.strokeRect(5, 5, w - 10, h - 10);
+    ctx.lineWidth = 6;
+    ctx.strokeRect(8, 8, w - 16, h - 16);
     ctx.fillStyle = '#111';
-    ctx.font = `800 ${h * 0.74}px "Archivo Variable", Arial, sans-serif`;
+    ctx.font = `800 ${h * 0.62}px "Archivo Variable", Arial, sans-serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.fillText('PJ', w / 2, h * 0.55);
+    ctx.fillText(look.plate, w / 2, h * 0.5, w * 0.88);
   };
-  const stick = (made: ReturnType<typeof badge>, x: number, y: number, z: number, turnBy: number, tilt: number, metal: number) => {
-    const material = new MeshStandardMaterial({ map: made.map, transparent: true, alphaTest: 0.3, roughness: metal ? 0.22 : 0.55, metalness: metal, envMap: env, envMapIntensity: metal ? 1.4 : 1 });
+  const stick = (made: ReturnType<typeof badge>, x: number, y: number, z: number, turnBy: number, tilt: number, metal: number, matte = false) => {
+    const material = new MeshStandardMaterial({ map: made.map, transparent: true, alphaTest: 0.3, roughness: matte ? 0.85 : metal ? 0.22 : 0.55, metalness: metal, envMap: env, envMapIntensity: metal ? 1.4 : 1 });
     add(made.geometry.rotateX(-tilt).rotateY(turnBy).translate(x, y, z), material);
   };
   const ahead = Math.PI / 2;
-  stick(badge(0.115, 0.115, roundel), read(TUB.nose, 0.675) + 0.012, 0.675, 0, ahead, 0.5, 0.9);
+  stick(badge(0.126, 0.126, roundel), read(TUB.nose, 0.675) + 0.016, 0.675, 0, ahead, 0.5, 0, true);
   stick(badge(0.085, 0.036, word('GT')), read(TUB.nose, 0.672) - 0.002, 0.673, -0.25, ahead + 0.09, 0.5, 0.9);
   stick(badge(0.5, 0.112, plate), read(TUB.nose, 0.55) + 0.014, 0.55, 0, ahead, 0.12, 0);
-  stick(badge(0.115, 0.115, roundel), read(TUB.tail, 0.95) - 0.012, 0.95, 0, -ahead, 0.36, 0.9);
+  stick(badge(0.115, 0.115, roundel), read(TUB.tail, 0.95) - 0.012, 0.95, 0, -ahead, 0.36, 0, true);
   stick(badge(0.1, 0.042, word('GT')), read(TUB.tail, 0.8) - 0.004, 0.8, -0.38, -ahead + 0.05, 0.2, 0.9);
   stick(badge(0.12, 0.042, word('TDI')), read(TUB.tail, 0.8) - 0.004, 0.8, 0.38, -ahead - 0.05, 0.2, 0.9);
   stick(badge(0.5, 0.112, plate), read(TUB.tail, 0.575) - 0.014, 0.575, 0, -ahead, 0, 0);
@@ -950,6 +997,6 @@ export function makePolo(look: Driver, env: Texture, size: number): Polo {
       driver.hold(hands);
     },
     rear: [V(AXLE.rear, 0.05, -AXLE.track), V(AXLE.rear, 0.05, AXLE.track)],
-    lamps: [V(1.86, 0.696, -0.665), V(1.86, 0.696, 0.665)],
+    lamps: [V(1.62, 0.712, -0.715), V(1.62, 0.712, 0.715)],
   };
 }

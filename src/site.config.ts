@@ -140,6 +140,8 @@ export const site = {
     shirt: '#17181b',
     glasses: '#0c0c0e' as string | null,
     beard: true,
+    /** On the car's number plates. Keep it short: a real registration number would be public. */
+    plate: 'urstruly.pj',
   },
 
   /** The terminal in "The Day Job" runs these as passing tests. */

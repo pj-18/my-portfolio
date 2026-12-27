@@ -1,8 +1,9 @@
 /**
  * PJ's car, a 2016 Volkswagen Polo GT TDI in Flash Red, with PJ at the wheel. All of it is made here, no model
- * file: the body is a skin stretched over a few measured curves, and its lamps, grille and shut lines are painted on.
+ * file: the body is a skin stretched over a few measured curves, with its shut lines and tail lamps painted on. The
+ * grille, the headlamps and the bumper's openings are holes in it with something behind them.
  *
- * Everything is in metres. x runs from the tail (−1.985) to the nose (+1.985), y is up from the road, and z is
+ * Everything is in metres. x runs from the tail (−1.985) to the nose (+2.01), y is up from the road, and z is
  * the car's right, which is the driver's side in India.
  */
 import {
@@ -22,12 +23,14 @@ import {
   LatheGeometry,
   Matrix4,
   Mesh,
+  MeshBasicMaterial,
   MeshLambertMaterial,
   MeshPhysicalMaterial,
   MeshStandardMaterial,
   NoColorSpace,
   PlaneGeometry,
   Quaternion,
+  Raycaster,
   RepeatWrapping,
   Shape,
   ShapeGeometry,
@@ -93,6 +96,13 @@ function read(curve: Curve, at: number): number {
   }
   return curve[curve.length - 1][1];
 }
+/** The same without the easing, for curves with uneven points. */
+function straight(curve: Curve, at: number): number {
+  const i = curve.findIndex(([x]) => x >= at);
+  if (i < 1) return curve[i < 0 ? curve.length - 1 : 0][1];
+  const [[x0, y0], [x1, y1]] = [curve[i - 1], curve[i]];
+  return y0 + ((y1 - y0) * (at - x0)) / (x1 - x0 || 1);
+}
 const clamp = (v: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
 const ease = (a: number, b: number, v: number) => {
   const t = clamp((v - a) / (b - a));
@@ -101,9 +111,21 @@ const ease = (a: number, b: number, v: number) => {
 
 /* ---------- the shape ---------- */
 
+/** Where a curve that only rises or only falls reaches a value. */
+function solve(curve: Curve, value: number): number {
+  let [from, to] = [curve[0][0], curve[curve.length - 1][0]];
+  const rises = curve[curve.length - 1][1] > curve[0][1];
+  for (let i = 0; i < 24; i++) {
+    const middle = (from + to) / 2;
+    if (read(curve, middle) < value === rises) from = middle;
+    else to = middle;
+  }
+  return (from + to) / 2;
+}
+
 /**
- * One half of the body as seen from above, at some height: a line along the door, and a rounded corner
- * (a superellipse) at each end. `nose`, `tail` and `half` say how far it reaches at that height.
+ * One half of the body as seen from above, at some height: a line along the door, and a corner at each end,
+ * either rounded (a superellipse) or drawn. `nose`, `tail` and `half` say how far it reaches at that height.
  */
 interface Hull {
   nose: Curve;
@@ -112,15 +134,23 @@ interface Hull {
   /** Where the corners start, and how square each one is. */
   from: { nose: number; tail: number };
   square: { nose: number; tail: number };
+  /** The front corner drawn point by point, as shares of the way forward and out. In place of `square.nose`. */
+  corner?: { ahead: Curve; out: Curve };
 }
 
 /** From the bumpers and sills up to the bonnet and the windows' lower edge. */
 const TUB: Hull = {
-  nose: [[0.15, 1.88], [0.24, 1.955], [0.36, 1.985], [0.5, 1.978], [0.585, 1.97], [0.63, 1.935], [0.7, 1.905], [0.78, 1.84]],
+  // the splitter, the lip under the mouth, the upper bumper standing out over both, the ledge under the lamps, the grille
+  nose: [[0.15, 1.95], [0.163, 2.0], [0.192, 2.008], [0.206, 1.988], [0.222, 1.996], [0.4, 1.98], [0.412, 1.982], [0.424, 2.004], [0.5, 2.01], [0.56, 2.006], [0.577, 1.998], [0.612, 1.968], [0.632, 1.96], [0.7, 1.942], [0.735, 1.912], [0.79, 1.855], [0.86, 1.76]],
   tail: [[0.15, -1.87], [0.26, -1.955], [0.42, -1.985], [0.62, -1.965], [0.7, -1.93], [0.86, -1.9], [1.0, -1.85], [1.1, -1.79]],
   half: [[0.15, 0.775], [0.24, 0.812], [0.45, 0.832], [0.6, 0.841], [0.78, 0.834], [0.92, 0.81], [1.08, 0.765]],
   from: { nose: 0.5, tail: -0.6 },
   square: { nose: 3.3, tail: 4 },
+  // flat across the grille, a corner beside it, straight back past the lamp, and another corner ahead of the wheel
+  corner: {
+    ahead: [[0, 1], [0.1, 0.999], [0.165, 0.994], [0.193, 0.982], [0.228, 0.96], [0.299, 0.9], [0.387, 0.811], [0.46, 0.727], [0.49, 0.69], [0.535, 0.632], [0.686, 0.428], [1, 0]],
+    out: [[0, 0], [0.1, 0.247], [0.165, 0.408], [0.193, 0.472], [0.228, 0.553], [0.299, 0.689], [0.387, 0.829], [0.46, 0.94], [0.49, 0.966], [0.535, 0.982], [0.686, 0.995], [1, 1]],
+  },
 };
 /** The windows and pillars, up to the roof. */
 const CABIN: Hull = {
@@ -130,10 +160,14 @@ const CABIN: Hull = {
   from: { nose: -0.2, tail: -0.5 },
   square: { nose: 4.6, tail: 4.6 },
 };
-const BONNET: Curve = [[0.6, 0.97], [0.9, 0.998], [1.02, 0.992], [1.15, 0.968], [1.4, 0.912], [1.6, 0.858], [1.75, 0.803], [1.86, 0.742]];
+const BONNET: Curve = [[0.6, 0.97], [0.9, 0.985], [1.02, 0.988], [1.15, 0.985], [1.28, 0.963], [1.41, 0.933], [1.55, 0.898], [1.68, 0.856], [1.78, 0.814], [1.85, 0.776], [1.9, 0.738]];
+/** How far out the bonnet's crease is: the two of them run in from the windscreen's corners to the ends of the grille. */
+const FOLD: Curve = [[0.6, 0.72], [0.97, 0.65], [1.87, 0.436], [2, 0.42]];
+/** And its shut line, outside that: straight ahead from the windscreen to the top of the lamp. */
+const SHUT: Curve = [[0.9, 0.66], [1.0, 0.68], [1.3, 0.684], [1.55, 0.682], [1.66, 0.655]];
 const ROOF: Curve = [[-1.6, 1.4], [-1.3, 1.437], [-0.9, 1.462], [-0.5, 1.469], [-0.15, 1.455], [0.1, 1.42], [0.3, 1.372]];
 /** The body's upper edge: the bonnet's side, then the foot of the windows. */
-const EDGE: Curve = [[-1.8, 1.088], [-1.1, 1.066], [-0.3, 1.006], [0.5, 0.968], [0.85, 0.955], [1.2, 0.913], [1.5, 0.845], [1.7, 0.788], [1.86, 0.742]];
+const EDGE: Curve = [[-1.8, 1.088], [-1.1, 1.066], [-0.3, 1.006], [0.5, 0.968], [0.85, 0.947], [1.2, 0.888], [1.4, 0.838], [1.5, 0.814], [1.6, 0.794], [1.73, 0.774], [1.83, 0.755], [1.9, 0.736], [1.96, 0.735]];
 /** The line pressed into the flanks, from the headlamps to the tail lamps. */
 const CREASE: Curve = [[-1.7, 0.945], [-1, 0.94], [0, 0.915], [0.8, 0.88], [1.2, 0.83], [1.5, 0.765], [1.86, 0.65]];
 
@@ -141,6 +175,7 @@ const CREASE: Curve = [[-1.7, 0.945], [-1, 0.94], [0, 0.915], [0.8, 0.88], [1.2,
 function outline(hull: Hull, t: number, y: number, inset = 0): [number, number] {
   const half = read(hull.half, y) - inset;
   const { nose, tail } = hull.from;
+  if (t < 1 && hull.corner) return [nose + (read(hull.nose, y) - inset - nose) * read(hull.corner.ahead, t), half * Math.min(1, read(hull.corner.out, t))];
   if (t < 1) {
     const a = t * (Math.PI / 2);
     const e = 2 / hull.square.nose;
@@ -159,7 +194,8 @@ function columns(hull: Hull, y: number, count: number): number[] {
   let [px, pz] = outline(hull, 0, y);
   for (let i = 1; i <= fine; i++) {
     const [x, z] = outline(hull, (i / fine) * 3, y);
-    length.push(length[i - 1] + Math.hypot(x - px, z - pz));
+    const dense = hull.corner && (i / fine) * 3 < 0.55 ? 1.8 : 1; // the front has the most going on
+    length.push(length[i - 1] + Math.hypot(x - px, z - pz) * dense);
     [px, pz] = [x, z];
   }
   const out: number[] = [];
@@ -173,11 +209,14 @@ function columns(hull: Hull, y: number, count: number): number[] {
   return out;
 }
 
+/** `t` for a place on the nose, so far out from the middle. */
+const ahead = (z: number, y: number) => solve(TUB.corner!.out, clamp(Math.abs(z) / read(TUB.half, y)));
+
 /** The sheet the body is painted on: the hull's side unrolled, the tub above and the cabin below. Both halves share it. */
 const SHEET = { tub: { at: 0, y0: 0.13, y1: 1.2, middle: 0.5 }, cabin: { at: 0.5, y0: 0.84, y1: 1.54, middle: 1.1 } };
-const COUNT = 168;
+const COUNT = 200;
 /** Rows from the body's upper edge to the middle of the bonnet or the roof. */
-const LID = 14;
+const LID = 16;
 const COLUMNS = { tub: columns(TUB, SHEET.tub.middle, COUNT), cabin: columns(CABIN, SHEET.cabin.middle, COUNT) };
 
 const across = (part: 'tub' | 'cabin', t: number) => {
@@ -198,14 +237,18 @@ const spotter = (part: 'tub' | 'cabin') => {
   const turn = (share: number, square: number) => Math.asin(clamp(share) ** (square / 2)) / (Math.PI / 2);
   const lie = (share: number, square: number) => Math.acos(clamp(share) ** (square / 2)) / (Math.PI / 2);
   const { nose, tail } = hull.from;
+  const { corner } = hull;
   return {
     side(x: number, y: number): Spot {
       let t = 1 + (x - nose) / (tail - nose);
-      if (x > nose) t = lie((x - nose) / (read(hull.nose, y) - nose), hull.square.nose);
+      if (x > nose) {
+        const share = (x - nose) / (read(hull.nose, y) - nose);
+        t = corner ? solve(corner.ahead, clamp(share)) : lie(share, hull.square.nose);
+      }
       if (x < tail) t = 3 - lie((x - tail) / (read(hull.tail, y) - tail), hull.square.tail);
       return [across(part, t), down(part, y)];
     },
-    front: (z: number, y: number): Spot => [across(part, turn(z / read(hull.half, y), hull.square.nose)), down(part, y)],
+    front: (z: number, y: number): Spot => [across(part, corner ? ahead(z, y) : turn(z / read(hull.half, y), hull.square.nose)), down(part, y)],
     back: (z: number, y: number): Spot => [across(part, 3 - turn(z / read(hull.half, y), hull.square.tail)), down(part, y)],
   };
 };
@@ -220,14 +263,16 @@ function skin(part: 'tub' | 'cabin', keep: (x: number, y: number, z: number, t: 
   const position: number[] = [];
   const uv: number[] = [];
   const turn: number[] = [];
+  const edges: [number, number, number][] = [];
   let rows = 0;
   list.forEach((t, c) => {
     const [ax] = outline(hull, t, tub ? 0.7 : 1.4);
     // where this column starts and ends, with a row on each side of the crease so that it stays sharp
     const top = tub ? read(EDGE, ax) : read(ROOF, ax) - 0.05 * ease(0, 0.4, outline(hull, t, 1.4)[1]);
-    const round = tub ? 0.045 - 0.022 * ease(1.5, 1.8, ax) : 0.05;
+    const round = tub ? 0.045 - 0.033 * ease(1.45, 1.75, ax) : 0.05;
+    // a row at each fold of the bumper
     const stops: [number, number][] = tub
-      ? [[0.15, 0], [0.5, 9], [read(CREASE, ax) - 0.008, 9], [read(CREASE, ax) + 0.008, 1], [top - round, 3], [top, 7]]
+      ? [[0.15, 0], [0.163, 1], [0.192, 2], [0.206, 1], [0.222, 1], [0.4, 5], [0.412, 1], [0.424, 1], [0.5, 2], [0.56, 2], [0.577, 1], [0.612, 2], [0.632, 1], [read(CREASE, ax) - 0.008, 5], [read(CREASE, ax) + 0.008, 1], [top - round, 4], [top, 5]]
       : [[0.86, 0], [top - round, 14], [top, 7]];
     const heights = [stops[0][0]];
     for (let s = 1; s < stops.length; s++) {
@@ -255,19 +300,55 @@ function skin(part: 'tub' | 'cabin', keep: (x: number, y: number, z: number, t: 
       turn.push(t);
       edge = [x, y, z];
     }
-    // the lid: from the edge in to the middle, following the bonnet's or the roof's own curve
-    const spine = tub ? (t < 1.5 ? 1.5 - 0.75 * ease(0.2, 1, t) : -1.2) : clamp(edge[0], -1.15, -0.15);
-    const line = tub ? BONNET : ROOF;
-    const lift = read(line, edge[0]) - edge[1];
-    for (let k = 1; k <= LID; k++) {
-      const f = k / LID;
-      const x = edge[0] + (spine - edge[0]) * f;
-      const y = tub && t > 1.5 ? edge[1] : read(line, x) - lift * (1 - f) ** 2.4;
-      position.push(x, y, edge[2] * (1 - f));
-      uv.push(c / COUNT, 1 - down(part, edge[1] + 0.055 * f));
+    edges.push(edge);
+    rows = heights.length + LID;
+    // room for the lid, which needs every column's edge first
+    for (let k = 0; k < LID; k++) {
+      position.push(0, 0, 0);
+      uv.push(0, 0);
       turn.push(t);
     }
-    rows = heights.length + LID;
+  });
+
+  // the lid: from the edge in to the middle, following the bonnet's or the roof's own curve
+  const wing = edges.filter(([x, , z]) => tub && x > 0.5 && z > 0.45).sort((a, b) => a[0] - b[0]);
+  const [reach, rim]: Curve[] = [wing.map(([x, , z]) => [x, z]), wing.map(([x, y]) => [x, y])];
+  /** The bonnet: almost flat between its creases, falling away to the wings outside them. */
+  const bonnet = (x: number, z: number) => {
+    const fold = read(FOLD, x);
+    const bow = 0.036 * ease(1.25, 1.85, x) * Math.min(1.35, z / 0.43) ** 2; // its front edge curves back towards the lamps
+    const crown = read(BONNET, x + bow) - 0.014 * ease(1.9, 1.5, x) * Math.min(1, z / fold) ** 2;
+    if (z <= fold) return crown;
+    const s = clamp((z - fold) / Math.max(0.14, straight(reach, x) - fold));
+    return crown + (straight(rim, x) - crown) * (0.5 * s + 0.5 * s * s);
+  };
+  list.forEach((t, c) => {
+    const [ex, ey, ez] = edges[c];
+    const front = tub && t < 1.5;
+    const spine = tub ? (front ? 1.72 - 0.97 * ease(0.1, 1, t) : -1.2) : clamp(ex, -1.15, -0.15);
+    const along = (f: number) => [ex + (spine - ex) * f, ez * (1 - f)];
+    // where this column crosses the crease, which gets a row on each side
+    let cross = 0.12;
+    if (front && ez > read(FOLD, ex)) {
+      let far = 1;
+      cross = 0;
+      for (let i = 0; i < 20; i++) {
+        const middle = (cross + far) / 2;
+        const [x, z] = along(middle);
+        if (z > read(FOLD, x)) cross = middle;
+        else far = middle;
+      }
+      cross = Math.max(0.12, cross);
+    }
+    const lift = front ? bonnet(ex, ez) - ey : read(tub ? BONNET : ROOF, ex) - ey;
+    for (let k = 1; k <= LID; k++) {
+      const f = !front ? k / LID : k <= 6 ? (cross - 0.012) * (k / 6) : cross + 0.012 + (1 - cross - 0.012) * ((k - 7) / (LID - 7));
+      const [x, z] = along(f);
+      const y = front ? bonnet(x, z) - lift * (1 - f) ** 4 : tub ? ey : read(ROOF, x) - lift * (1 - f) ** 2.4;
+      const at = c * rows + rows - LID + k - 1;
+      [position[at * 3], position[at * 3 + 1], position[at * 3 + 2]] = [x, y, z];
+      [uv[at * 2], uv[at * 2 + 1]] = [c / COUNT, 1 - down(part, (front ? Math.max(ey, 0.8) : ey) + 0.055 * f)];
+    }
   });
 
   const index: number[] = [];
@@ -320,12 +401,12 @@ const GLOSS: Finish = [1, 0.3, 0];
 const PLASTIC: Finish = [0, 0.75, 0];
 const CHROME: Finish = [0.4, 0.14, 1];
 
-/** Paints three sheets at once: colour (with holes for the windows and arches), finish, and what glows. */
-function paintwork(size: number) {
+/** Paints three sheets at once: colour (which can have holes), finish, and what glows. `metre` is how many pixels one is. */
+function easel(W: number, H: number, metre: number) {
   const make = () => {
     const el = document.createElement('canvas');
-    el.width = size;
-    el.height = size / 2;
+    el.width = W;
+    el.height = H;
     const ctx = el.getContext('2d')!;
     ctx.lineJoin = ctx.lineCap = 'round';
     return { el, ctx };
@@ -333,9 +414,6 @@ function paintwork(size: number) {
   const colour = make();
   const finish = make();
   const glow = make();
-  const W = size;
-  const H = size / 2;
-  const metre = (H * 0.5) / (SHEET.tub.y1 - SHEET.tub.y0); // pixels in a metre of the tub's height
 
   const trace = (ctx: CanvasRenderingContext2D, spots: Spot[], closed: boolean) => {
     ctx.beginPath();
@@ -411,10 +489,118 @@ function paintwork(size: number) {
   const disc = (at: (z: number, y: number) => Spot, z: number, y: number, r: number, across = r): Spot[] =>
     Array.from({ length: 28 }, (_, i) => at(z + Math.cos((i / 14) * Math.PI) * across, y + Math.sin((i / 14) * Math.PI) * r));
 
-  for (const ctx of [colour.ctx, finish.ctx, glow.ctx]) {
-    ctx.fillStyle = ctx === colour.ctx ? FLASH_RED : ctx === finish.ctx ? tone(PAINT) : '#000';
-    ctx.fillRect(0, 0, W, H);
+  const wash = (color: string, how: Finish) => {
+    for (const ctx of [colour.ctx, finish.ctx, glow.ctx]) {
+      ctx.fillStyle = ctx === colour.ctx ? color : ctx === finish.ctx ? tone(how) : '#000';
+      ctx.fillRect(0, 0, W, H);
+    }
+  };
+  const done = () => {
+    const texture = ({ el }: { el: HTMLCanvasElement }, space: typeof SRGBColorSpace | typeof NoColorSpace) => {
+      const t = new CanvasTexture(el);
+      t.colorSpace = space;
+      t.anisotropy = 8;
+      return t;
+    };
+    return { map: texture(colour, SRGBColorSpace), finish: texture(finish, NoColorSpace), glow: texture(glow, SRGBColorSpace) };
+  };
+  return { colour, finish, glow, trace, fill, line, cut, light, comb, disc, wash, done };
+}
+
+/** A corner-by-corner outline with its corners rounded off, for the openings in the nose. */
+function rounded(points: Spot[], r: number): Spot[] {
+  return points.flatMap((p, i): Spot[] => {
+    const toward = (other: Spot): Spot => {
+      const far = Math.hypot(other[0] - p[0], other[1] - p[1]);
+      const f = Math.min(r, far * 0.45) / far;
+      return [p[0] + (other[0] - p[0]) * f, p[1] + (other[1] - p[1]) * f];
+    };
+    if (p[0] === 0) return [p]; // the middle of the car, where the other half carries on
+    const [a, b] = [toward(points[(i + points.length - 1) % points.length]), toward(points[(i + 1) % points.length])];
+    return [0, 0.25, 0.5, 0.75, 1].map((f): Spot => [0, 1].map((k) => a[k] * (1 - f) ** 2 + 2 * p[k] * f * (1 - f) + b[k] * f * f) as Spot);
+  });
+}
+/**
+ * The openings in the nose, as seen from the front: (z, y), the right half. Measured from drawings of the car and
+ * from photos of the 2014 Polo GTI's front, which is the "Type 3" one PJ's has.
+ */
+const OPENINGS = {
+  grille: { depth: 0.014, edge: rounded([[0, 0.729], [0.2, 0.7285], [0.43, 0.725], [0.392, 0.645], [0.384, 0.633], [0, 0.631]], 0.006) },
+  lamp: { depth: 0.02, edge: rounded([[0.446, 0.725], [0.54, 0.744], [0.63, 0.762], [0.7, 0.774], [0.765, 0.781], [0.791, 0.768], [0.789, 0.735], [0.77, 0.65], [0.745, 0.626], [0.635, 0.611], [0.49, 0.598], [0.405, 0.643]], 0.012) },
+  mouth: { depth: 0.035, edge: rounded([[0, 0.396], [0.362, 0.394], [0.385, 0.384], [0.53, 0.264], [0.505, 0.25], [0.38, 0.244], [0, 0.241]], 0.012) },
+  vent: { depth: 0.03, edge: rounded([[0.375, 0.41], [0.47, 0.422], [0.62, 0.436], [0.715, 0.442], [0.745, 0.43], [0.76, 0.395], [0.757, 0.33], [0.738, 0.275], [0.71, 0.254], [0.592, 0.252], [0.465, 0.378], [0.43, 0.4]], 0.01) },
+} satisfies Record<string, { depth: number; edge: Spot[] }>;
+
+/** What is in those openings, on a flat sheet of its own: 0.82 m across from the car's middle, and from 0.15 to 0.8 m up. */
+const FACE = { wide: 0.82, y0: 0.15, y1: 0.8 };
+const faceAt = (z: number, y: number): Spot => [z / FACE.wide, 1 - (y - FACE.y0) / (FACE.y1 - FACE.y0)];
+function facework(size: number) {
+  const W = size / 2;
+  const { trace, fill, line, light, comb, disc, glow, wash, done } = easel(W, Math.round((W * (FACE.y1 - FACE.y0)) / FACE.wide), W / FACE.wide);
+  const metre = W / FACE.wide;
+  const at = faceAt;
+  const spots = (points: Spot[]) => points.map(([z, y]) => at(z, y));
+  wash('#050506', PLASTIC);
+  /* the grille's honeycomb, and under it a red line, a chrome one, and black */
+  comb(spots([[0, 0.75], [0.46, 0.75], [0.46, 0.62], [0, 0.62]]), at, [0, 0.636], [0.44, 0.734], 0.052);
+  line(spots([[0, 0.6365], [0.3, 0.638], [0.42, 0.642]]), '#060607', GLOSS, 0.014);
+  line(spots([[0, 0.6525], [0.3, 0.6535], [0.42, 0.6575]]), '#c3101a', GLOSS, 0.0055);
+  line(spots([[0, 0.6465], [0.3, 0.6475], [0.42, 0.6515]]), '#f1f3f5', CHROME, 0.0055);
+
+  /* the bumper: honeycomb across the mouth and low in each vent, with the fog lamp over it */
+  comb(spots([[0, 0.42], [0.6, 0.42], [0.6, 0.22], [0, 0.22]]), at, [0, 0.236], [0.56, 0.4], 0.058);
+  comb(spots([[0.5, 0.345], [0.8, 0.345], [0.8, 0.23], [0.5, 0.23]]), at, [0.52, 0.25], [0.77, 0.345], 0.04);
+  line(spots([[0.5, 0.345], [0.78, 0.345]]), '#0c0c0d', GLOSS, 0.006);
+  const fog: Spot[] = spots(rounded([[0.512, 0.4], [0.535, 0.42], [0.625, 0.43], [0.715, 0.434], [0.732, 0.415], [0.727, 0.372], [0.715, 0.36], [0.56, 0.36]], 0.008));
+  fill(fog, '#737a80', CHROME);
+  for (let z = 0.53; z < 0.73; z += 0.012) line(spots([[z, 0.362], [z + 0.004, 0.43]]), '#4a5056', CHROME, 0.002);
+  fill(disc(at, 0.64, 0.397, 0.025), '#b9c0c5', [1, 0.08, 1]);
+  fill(disc(at, 0.64, 0.397, 0.017), '#e4e9ec', [1, 0.05, 1]);
+  light(disc(at, 0.64, 0.397, 0.018), 'rgb(92,84,70)', 0.01);
+  line([...fog, fog[0]], '#0a0a0b', GLOSS, 0.005);
+
+  /* the headlamps, "Golf style": smoked black, two projectors, and round each a bright tick with a red line in it */
+  // `lamp` finds a place in one: 0 at the grille to 1 at the outer corner, and how high it is
+  const lamp = (s: number, y: number): Spot => at(0.408 + s * 0.38, 0.6 + (y - 0.619) * 1.16);
+  const path = (points: Spot[]) => points.map(([s, y]) => lamp(s, y));
+  /** A band as wide as `wide` along a path, for things that also glow. */
+  const band = (points: Spot[], wide: number, color: string, how: Finish, shine?: string, blur = 0) => {
+    line(path(points), color, how, wide);
+    if (!shine) return;
+    const { ctx } = glow;
+    ctx.save();
+    ctx.shadowColor = shine;
+    ctx.shadowBlur = blur * metre;
+    trace(ctx, path(points), false);
+    ctx.strokeStyle = shine;
+    ctx.lineWidth = wide * metre;
+    ctx.stroke();
+    ctx.restore();
+  };
+  fill(spots([[0.39, 0.8], [FACE.wide, 0.8], [FACE.wide, 0.58], [0.39, 0.58]]), '#08090b', GLOSS);
+  // a dotted pattern in the black, under and between the lights
+  for (let s = 0.14; s < 0.9; s += 0.019) fill(disc(lamp, s, 0.63 + Math.max(0, s - 0.45) * 0.028, 0.0015, 0.0042), '#5d656d', CHROME);
+  for (const [s, y, wide] of [[0.27, 0.69, 0.06], [0.7, 0.71, 0.074]] as const) {
+    // the chrome hood over each, the projector, and the lens in it
+    band([[s - wide * 1.6, y + 0.012], [s - wide * 0.9, y + 0.022 + wide * 0.08], [s + wide * 1.5, y + 0.026 + wide * 0.08]], 0.007, '#aeb6bd', CHROME);
+    fill(disc(lamp, s, y, 0.021 + wide * 0.06, wide), '#30353a', CHROME);
+    fill(disc(lamp, s, y, 0.016 + wide * 0.06, wide * 0.78), '#0b0e12', [1, 0.04, 0.6]);
+    fill(disc(lamp, s - wide * 0.2, y + 0.006, 0.006, wide * 0.26), '#c5d3de', [1, 0.05, 0]);
   }
+  light(disc(lamp, 0.7, 0.71, 0.013, 0.04), 'rgb(214,228,255)', 0.012);
+  const ticks: Spot[][] = [[[0.03, 0.648], [0.2, 0.642], [0.36, 0.643], [0.41, 0.656], [0.5, 0.718]], [[0.45, 0.644], [0.62, 0.65], [0.81, 0.658], [0.87, 0.67], [0.945, 0.742]]];
+  for (const tick of ticks) {
+    band(tick.map(([s, y], i) => [s - (i > 2 ? 0.032 : 0.004), y + (i > 2 ? 0.002 : 0.0105)]), 0.0055, '#d3101a', GLOSS, 'rgb(120,4,8)');
+    band(tick, 0.0105, '#f4f8fc', CHROME, 'rgb(226,236,255)', 0.012);
+  }
+  return done();
+}
+
+function paintwork(size: number) {
+  const [W, H] = [size, size / 2];
+  const metre = (H * 0.5) / (SHEET.tub.y1 - SHEET.tub.y0); // pixels in a metre of the tub's height
+  const { colour, finish, fill, line, cut, light, wash, done } = easel(W, H, metre);
+  wash(FLASH_RED, PAINT);
 
   const { side, front, back } = TUB_AT;
   const GAP = '#1c0204';
@@ -457,61 +643,19 @@ function paintwork(size: number) {
   const low = (y: number, x0: number, x1: number): Spot[] => [side(x0, y), side(x1, y), side(x1, 0.14), side(x0, 0.14)];
   fill(low(0.168, 0.82, -0.95), '#0b0a0a', PLASTIC);
 
-  /* the nose */
-  const grille = [front(0, 0.714), front(0.3, 0.712), front(0.49, 0.704), front(0.495, 0.652), front(0.3, 0.634), front(0, 0.63)];
-  comb(grille, front, [0, 0.636], [0.49, 0.714], 0.05);
-  // under the honeycomb: a red line, a chrome one, and black
-  line([front(0, 0.6365), front(0.3, 0.6405), front(0.486, 0.657)], '#060607', GLOSS, 0.012);
-  line([front(0, 0.649), front(0.3, 0.653), front(0.484, 0.6695)], '#c3101a', GLOSS, 0.0055);
-  line([front(0, 0.643), front(0.3, 0.647), front(0.484, 0.6635)], '#f1f3f5', CHROME, 0.0055);
-  // the GTI bumper: a wide honeycomb mouth, and a vent at each corner with the fog lamp in it. The red between is a strut
-  line([front(0, 0.41), front(0.5, 0.41), front(0.56, 0.417)], '#050505', PLASTIC, 0.008);
-  comb([front(0, 0.39), front(0.43, 0.39), front(0.475, 0.38), front(0.63, 0.278), front(0.54, 0.25), front(0, 0.242)], front, [0, 0.242], [0.63, 0.39], 0.056);
-  fill([front(0.53, 0.41), front(0.6, 0.431), front(0.67, 0.453), front(0.715, 0.465), front(0.735, 0.457), front(0.744, 0.43), front(0.744, 0.345), front(0.734, 0.314), front(0.7, 0.298), front(0.665, 0.315)], '#070708', GLOSS, 0.003);
-  comb([front(0.625, 0.352), front(0.665, 0.37), front(0.736, 0.387), front(0.738, 0.345), front(0.729, 0.32), front(0.7, 0.307)], front, [0.62, 0.307], [0.74, 0.387], 0.038);
-  const fog: Spot[] = [front(0.628, 0.427), front(0.69, 0.447), front(0.726, 0.45), front(0.73, 0.405), front(0.7, 0.385), front(0.655, 0.387)];
-  fill(fog, '#8e959b', CHROME);
-  fill(disc(front, 0.685, 0.418, 0.02), '#c9ced2', [1, 0.08, 1]);
-  light(disc(front, 0.685, 0.418, 0.017), 'rgb(92,84,70)', 0.01);
-  // the black splitter, which shows at the corners
-  fill([front(0, 0.164), front(0.5, 0.172), front(0.68, 0.226), side(1.55, 0.25), side(1.48, 0.25), side(1.46, 0.13), front(0, 0.13)], '#0b0b0c', PLASTIC);
+  /* the nose: its openings are holes, with a black edge to each */
+  // the splitter, all the way across, and the line under the upper bumper
+  fill([front(0, 0.2035), front(0.6, 0.2035), side(1.53, 0.2035), side(1.46, 0.2), side(1.46, 0.13), front(0, 0.13)], '#0b0b0c', PLASTIC);
+  line([front(0, 0.414), front(0.3, 0.414), front(0.4, 0.416)], '#050505', PLASTIC, 0.011);
+  for (const { edge } of Object.values(OPENINGS)) {
+    const spots = edge.map(([z, y]) => front(z, y));
+    line(edge[0][0] === 0 ? spots : [...spots, spots[0]], '#060607', GLOSS, 0.007);
+    cut(edge[0][0] === 0 ? [[-0.01, spots[0][1]], ...spots, [-0.01, spots[spots.length - 1][1]]] : spots);
+  }
+  // the gap between the bonnet and the grille
+  line([front(0, 0.7335), front(0.25, 0.733), front(0.445, 0.7305)], '#060607', PLASTIC, 0.006);
   // where the plate sits
-  line([front(0, 0.612), front(0.315, 0.61), front(0.325, 0.6), front(0.325, 0.485), front(0, 0.485)], '#7d060c', PAINT, 0.0045);
-
-  // the headlamps, "Golf style": smoked black inside, two projectors, and round each a bright tick with a red line in it.
-  // `lamp` finds a place in one: 0 at the grille to 1 round the corner, and how high it is
-  const lamp = (s: number, y: number): Spot => (s <= 0.6 ? front(0.49 + (s / 0.6) * 0.21, y) : side(1.6 - ((s - 0.6) / 0.4) * 0.135, y));
-  const path = (points: [number, number][]) => points.map(([s, y]) => lamp(s, y));
-  /** A band as wide as `wide` along a path, for things that also glow. */
-  const band = (points: [number, number][], wide: number, color: string, how: Finish, shine?: string, blur = 0) => {
-    line(path(points), color, how, wide);
-    if (!shine) return;
-    const { ctx } = glow;
-    ctx.save();
-    ctx.shadowColor = shine;
-    ctx.shadowBlur = blur * metre;
-    trace(ctx, path(points), false);
-    ctx.strokeStyle = shine;
-    ctx.lineWidth = wide * metre;
-    ctx.stroke();
-    ctx.restore();
-  };
-  fill(path([[0, 0.704], [0.25, 0.716], [0.5, 0.732], [0.75, 0.752], [0.92, 0.768], [0.99, 0.768], [1, 0.752], [0.93, 0.7], [0.85, 0.648], [0.7, 0.632], [0.45, 0.619], [0.25, 0.619], [0.1, 0.636], [0, 0.655]]), '#08090b', GLOSS, 0.004);
-  // a dotted pattern in the black, under and between the lights
-  for (let s = 0.14; s < 0.84; s += 0.022) fill(disc(lamp, s, 0.63 + Math.max(0, s - 0.45) * 0.028, 0.0015, 0.0042), '#5d656d', CHROME);
-  for (const [s, y, wide] of [[0.27, 0.69, 0.06], [0.7, 0.716, 0.074]] as const) {
-    // the chrome hood over each, the projector, and the lens in it
-    band([[s - wide * 1.6, y + 0.012], [s - wide * 0.9, y + 0.022 + wide * 0.08], [s + wide * 1.5, y + 0.026 + wide * 0.08]], 0.007, '#aeb6bd', CHROME);
-    fill(disc(lamp, s, y, 0.021 + wide * 0.06, wide), '#30353a', CHROME);
-    fill(disc(lamp, s, y, 0.016 + wide * 0.06, wide * 0.78), '#0b0e12', [1, 0.04, 0.6]);
-    fill(disc(lamp, s - wide * 0.2, y + 0.006, 0.006, wide * 0.26), '#c5d3de', [1, 0.05, 0]);
-  }
-  light(disc(lamp, 0.7, 0.716, 0.013, 0.04), 'rgb(214,228,255)', 0.012);
-  const ticks: [number, number][][] = [[[0.03, 0.648], [0.2, 0.642], [0.36, 0.643], [0.41, 0.656], [0.5, 0.718]], [[0.45, 0.644], [0.62, 0.65], [0.81, 0.662], [0.86, 0.676], [0.955, 0.75]]];
-  for (const tick of ticks) {
-    band(tick.map(([s, y], i) => [s - (i > 2 ? 0.032 : 0.004), y + (i > 2 ? 0.002 : 0.0105)]), 0.0055, '#d3101a', GLOSS, 'rgb(120,4,8)');
-    band(tick, 0.0105, '#f4f8fc', CHROME, 'rgb(226,236,255)', 0.012);
-  }
+  line([front(0, 0.56), front(0.27, 0.558), front(0.281, 0.548), front(0.281, 0.44), front(0.272, 0.43), front(0, 0.43)], '#7d060c', PAINT, 0.004);
 
   /* shut lines */
   gap([side(0.8, 0.95), side(0.79, 0.8), side(0.76, 0.55), side(0.7, 0.3), side(0.66, 0.21)]);
@@ -519,7 +663,7 @@ function paintwork(size: number) {
   gap([side(-1.17, 1.06), side(-1.13, 0.9), side(-1.02, 0.7), side(-0.93, 0.52), side(-0.9, 0.3), side(-0.86, 0.21)]);
   gap([side(0.72, 0.235), side(-0.88, 0.235)]);
   // where the bumpers join the wings, and the bonnet's edge
-  gap([side(1.53, 0.665), side(1.45, 0.65), side(1.36, 0.6)]);
+  gap([front(0.752, 0.634), side(1.52, 0.622), side(1.44, 0.614), side(1.36, 0.596)]);
   gap([side(-1.62, 0.62), side(-1.7, 0.72), back(0.7, 0.735), back(0, 0.735)]);
   gap([back(0.512, 0.79), back(0.52, 0.735)]);
 
@@ -568,13 +712,7 @@ function paintwork(size: number) {
   cut([[0, 1.33], [0.2, 1.321], [0.39, 1.294], [0.462, 1.275], [0.522, 1.19], [0.58, 1.075], [0.618, 0.975], [0, 0.972]].map(([z, y]) => CABIN_AT.front(z, y)));
   cut([CABIN_AT.back(0, 1.345), CABIN_AT.back(0.4, 1.34), CABIN_AT.back(0.46, 1.32), CABIN_AT.back(0.555, 1.14), CABIN_AT.back(0, 1.115)]);
 
-  const texture = ({ el }: { el: HTMLCanvasElement }, space: typeof SRGBColorSpace | typeof NoColorSpace) => {
-    const t = new CanvasTexture(el);
-    t.colorSpace = space;
-    t.anisotropy = 8;
-    return t;
-  };
-  return { map: texture(colour, SRGBColorSpace), finish: texture(finish, NoColorSpace), glow: texture(glow, SRGBColorSpace) };
+  return done();
 }
 
 /** A small flat badge or plate. */
@@ -916,6 +1054,64 @@ export function makePolo(look: Driver, env: Texture, size: number): Polo {
   add(shell, paint);
   add(shell, inside);
 
+  /* the nose's openings: each has walls going in, and a floor with its grille or lamp on it */
+  const front = facework(size);
+  const nook = new MeshPhysicalMaterial({ map: front.map, roughnessMap: front.finish, metalnessMap: front.finish, clearcoatMap: front.finish, roughness: 1, metalness: 1, clearcoat: 1, clearcoatRoughness: 0.1, emissiveMap: front.glow, emissive: 0xffffff, emissiveIntensity: 1.5, envMap: env, envMapIntensity: 0.75 });
+  /** A place on the nose, so far in from the surface. */
+  const into = (z: number, y: number, deep: number): [number, number, number] => {
+    const [x, out] = outline(TUB, ahead(z, y), y, deep);
+    return [x, y, out];
+  };
+  const patch = ({ edge }: { edge: Spot[] }, deep: number, uvOf: (z: number, y: number) => Spot) => {
+    const zs = edge.map(([z]) => z);
+    const [z0, z1] = [Math.min(...zs), Math.max(...zs)];
+    /** How low and how high the opening is there: the patch must not stand out past it, or it would come through the bonnet. */
+    const span = (z: number): [number, number] => {
+      const met: number[] = [];
+      edge.forEach(([za, ya], i) => {
+        const [zb, yb] = edge[(i + 1) % edge.length];
+        if (za !== zb && Math.min(za, zb) <= z && z <= Math.max(za, zb)) met.push(ya + ((yb - ya) * (z - za)) / (zb - za));
+      });
+      return [Math.min(...met) - 0.003, Math.max(...met) + 0.003];
+    };
+    const sheet = new PlaneGeometry(1, 1, 48, 8);
+    const [p, uv] = [sheet.attributes.position, sheet.attributes.uv];
+    for (let i = 0; i < p.count; i++) {
+      const z = z1 + (z0 - z1) * (p.getX(i) + 0.5);
+      const [y0, y1] = span(clamp(z, z0 + 0.001, z1 - 0.001));
+      const y = y0 + (y1 - y0) * (p.getY(i) + 0.5);
+      p.setXYZ(i, ...into(z, y, deep));
+      const [u, v] = uvOf(z, y);
+      uv.setXY(i, u, 1 - v);
+    }
+    sheet.computeVertexNormals();
+    return sheet;
+  };
+  const walls: number[] = [];
+  for (const { edge, depth } of Object.values(OPENINGS)) {
+    const open = edge[0][0] === 0; // carries on into the other half
+    edge.forEach(([z0, y0], i) => {
+      if (open && i === edge.length - 1) return;
+      const [z1, y1] = edge[(i + 1) % edge.length];
+      const long = Math.hypot(z1 - z0, y1 - y0);
+      const steps = Math.max(1, Math.ceil(long / 0.02));
+      // a hair outside the hole and under the skin, so that no light gets through where they meet
+      const [dz, dy] = long ? [(-0.003 * (y1 - y0)) / long, (0.003 * (z1 - z0)) / long] : [0, 0];
+      for (let k = 0; k < steps; k++) {
+        const [a, b] = [k / steps, (k + 1) / steps].map((f): Spot => [Math.max(0, z0 + (z1 - z0) * f + dz), y0 + (y1 - y0) * f + dy]);
+        const [p, q, s, w] = [into(...a, 0.0015), into(...b, 0.0015), into(...a, depth + 0.004), into(...b, depth + 0.004)];
+        walls.push(...p, ...s, ...q, ...q, ...s, ...w);
+      }
+    });
+  }
+  const wall = new BufferGeometry();
+  wall.setAttribute('position', new Float32BufferAttribute(walls, 3));
+  wall.computeVertexNormals();
+  const lining = lit(0x070708, 0.75, 0, 0.25);
+  lining.side = DoubleSide;
+  add(mergeGeometries([wall, wall.clone().scale(1, 1, -1)]), lining);
+  add(mergeGeometries(Object.values(OPENINGS).map((hole) => both(patch(hole, hole.depth, faceAt)))), nook);
+
   /* the glass fills the holes. The driver's window is down */
   const pane = skin('cabin', (_, y) => y < 1.4);
   const open = skin('cabin', (x, y, _z, t) => y < 1.4 && !(t > 0.52 && x > -0.3));
@@ -925,7 +1121,7 @@ export function makePolo(look: Driver, env: Texture, size: number): Polo {
       // what it reflects is as bright as on solid glass, however clear the glass is
       .replace('#include <opaque_fragment>', 'diffuseColor.a = clamp(mix(diffuseColor.a, 1.0, max(max(totalSpecular.r, totalSpecular.g), totalSpecular.b) * 1.3), 0.0, 1.0);\noutgoingLight = totalDiffuse + totalSpecular / max(diffuseColor.a, 0.3) * 0.8;\n#include <opaque_fragment>');
   };
-  add(mergeGeometries([open, mirror(pane)]), glass).renderOrder = 1;
+  add(mergeGeometries([open, mirror(pane), both(patch(OPENINGS.lamp, 0.001, TUB_AT.front))]), glass).renderOrder = 1;
 
   /** A place on the windscreen, `off` metres in front of it. */
   const onScreen = (z: number, y: number, off = 0) => {
@@ -957,8 +1153,8 @@ export function makePolo(look: Driver, env: Texture, size: number): Polo {
     ...seat(-0.36),
     ...seat(0.36),
     // the mirror, the back seat and the dashboard
-    new SphereGeometry(1, 20, 12).scale(0.02, 0.034, 0.12).translate(0.2, 1.262, 0),
-    limb(V(0.2, 1.27, 0), V(0.24, 1.34, 0), 0.008),
+    new CapsuleGeometry(0.029, 0.17, 6, 14).rotateX(Math.PI / 2).scale(0.55, 1, 1).translate(0.2, 1.292, 0),
+    limb(V(0.2, 1.3, 0), V(0.24, 1.35, 0), 0.008),
     new CapsuleGeometry(0.13, 0.96, 5, 12).rotateX(Math.PI / 2).scale(0.7, 2, 1).translate(-1.12, 0.76, 0),
     box(0.4, 0.3, 1.3, 0.62, 0.79, 0),
     box(0.14, 0.05, 0.32, 0.5, 0.955, 0.36),
@@ -968,7 +1164,7 @@ export function makePolo(look: Driver, env: Texture, size: number): Polo {
     const f = i / 46;
     const a = i * 2.4;
     const r = 0.021 * Math.sin(Math.PI * Math.min(1, 0.25 + f)) ** 0.7;
-    hanging.push(new BoxGeometry(0.011, 0.016, 0.002).rotateY(a).rotateX(a * 1.7).translate(0.23 + Math.cos(a) * r, 1.225 - f * 0.11, Math.sin(a) * r));
+    hanging.push(new BoxGeometry(0.011, 0.016, 0.002).rotateY(a).rotateX(a * 1.7).translate(0.23 + Math.cos(a) * r, 1.255 - f * 0.11, Math.sin(a) * r));
   }
   add(mergeGeometries(hanging), lit('#d9a227', 0.25, 0.85, 3));
   // what is behind the wheels
@@ -1136,14 +1332,16 @@ export function makePolo(look: Driver, env: Texture, size: number): Polo {
   // the holes in the bumper they come through, and the dark inside them
   add(mergeGeometries(places.flatMap((z) => [new CylinderGeometry(0.062, 0.062, 0.1, 40).rotateZ(Math.PI / 2).translate(skirt(z) + 0.046, 0.2, z), new CircleGeometry(0.04, 28).rotateY(-Math.PI / 2).translate(-1.89, 0.2, z)])), new MeshLambertMaterial({ color: 0x020202 }));
 
-  // the bonnet's shut line, laid in a groove's place: the third row in from the edge
-  const rows = tub.attributes.position.count / (COUNT + 1);
+  // the bonnet's shut lines, one down each side: laid on the skin, wherever it is there
+  const above = new Raycaster();
+  const skinned = new Mesh(tub, new MeshBasicMaterial({ side: DoubleSide }));
   const seam: Vector3[] = [];
-  for (let c = 0; c <= COUNT; c++) {
-    const p = new Vector3().fromBufferAttribute(tub.attributes.position, (c + 1) * rows - LID);
-    if (p.x > 0.98) seam.push(p);
+  for (let x = 0.93; x < 1.67; x += 0.03) {
+    above.set(V(x, 2, read(SHUT, x)), V(0, -1, 0));
+    const [hit] = above.intersectObject(skinned);
+    if (hit) seam.push(hit.point);
   }
-  const cord = new TubeGeometry(new CatmullRomCurve3(seam), 80, 0.0036, 5).toNonIndexed();
+  const cord = new TubeGeometry(new CatmullRomCurve3(seam), 60, 0.0034, 5).toNonIndexed();
   add(mergeGeometries([cord, turned(cord)]), black);
 
   /* badges and plates */
@@ -1189,8 +1387,8 @@ export function makePolo(look: Driver, env: Texture, size: number): Polo {
     const material = new MeshStandardMaterial({ map: made.map, transparent: true, alphaTest: 0.3, roughness: matte ? 0.85 : metal ? 0.22 : 0.55, metalness: metal, envMap: env, envMapIntensity: metal ? 1.4 : 1 });
     add(made.geometry.rotateX(-tilt).rotateY(turnBy).translate(x, y, z), material);
   };
-  const ahead = Math.PI / 2;
-  stick(badge(0.14, 0.14, roundel), read(TUB.nose, 0.673) + 0.018, 0.675, 0, ahead, 0.5, 0, true);
+  const forward = Math.PI / 2;
+  stick(badge(0.138, 0.138, roundel), read(TUB.nose, 0.683) + 0.016, 0.683, 0, forward, 0.32, 0, true);
   /** "GTI" in the slab letters of the real one. */
   const gti = (ctx: CanvasRenderingContext2D, w: number, h: number) => {
     const [top, foot] = [h * 0.1, h * 0.9];
@@ -1218,16 +1416,16 @@ export function makePolo(look: Driver, env: Texture, size: number): Polo {
     const out = Math.atan2(z1 - z0, x0 - x1); // 90 degrees is straight ahead
     return { x: x + Math.sin(out) * off, z: z + Math.cos(out) * off, turn: out };
   };
-  const g = onNose(0.15, 0.683, 0.014);
-  stick(badge(0.116, 0.034, gti), g.x, 0.683, g.z, g.turn, 0.5, 0.9);
+  const g = onNose(ahead(0.325, 0.692), 0.692, 0.002);
+  stick(badge(0.104, 0.03, gti), g.x, 0.692, g.z, g.turn, 0.3, 0.9);
   // the cover over the towing eye
-  const eye = onNose(0.29, 0.505, 0.0005);
-  add(new TorusGeometry(0.027, 0.0014, 6, 32).rotateY(eye.turn).translate(eye.x, 0.505, eye.z), black);
-  stick(badge(0.5, 0.112, plate), read(TUB.nose, 0.55) + 0.014, 0.55, 0, ahead, 0.12, 0);
-  stick(badge(0.115, 0.115, roundel), read(TUB.tail, 0.95) - 0.012, 0.95, 0, -ahead, 0.36, 0, true);
-  stick(badge(0.1, 0.042, word('GT')), read(TUB.tail, 0.8) - 0.004, 0.8, -0.38, -ahead + 0.05, 0.2, 0.9);
-  stick(badge(0.12, 0.042, word('TDI')), read(TUB.tail, 0.8) - 0.004, 0.8, 0.38, -ahead - 0.05, 0.2, 0.9);
-  stick(badge(0.5, 0.112, plate), read(TUB.tail, 0.575) - 0.014, 0.575, 0, -ahead, 0, 0);
+  const eye = onNose(ahead(0.45, 0.475), 0.475, 0.0005);
+  add(new TorusGeometry(0.027, 0.0014, 6, 32).rotateY(eye.turn).translate(eye.x, 0.475, eye.z), black);
+  stick(badge(0.5, 0.112, plate), 2.018, 0.494, 0, forward, 0, 0);
+  stick(badge(0.115, 0.115, roundel), read(TUB.tail, 0.95) - 0.012, 0.95, 0, -forward, 0.36, 0, true);
+  stick(badge(0.1, 0.042, word('GT')), read(TUB.tail, 0.8) - 0.004, 0.8, -0.38, -forward + 0.05, 0.2, 0.9);
+  stick(badge(0.12, 0.042, word('TDI')), read(TUB.tail, 0.8) - 0.004, 0.8, 0.38, -forward - 0.05, 0.2, 0.9);
+  stick(badge(0.5, 0.112, plate), read(TUB.tail, 0.575) - 0.014, 0.575, 0, -forward, 0, 0);
 
   // the fuel flap, on the right: D for diesel. Laid on the wing, so it follows its curve
   const cover = badge(0.172, 0.172, (ctx, w) => {
@@ -1346,7 +1544,7 @@ export function makePolo(look: Driver, env: Texture, size: number): Polo {
       driver.hold(hands);
     },
     rear: [V(AXLE.rear, 0.05, -AXLE.track), V(AXLE.rear, 0.05, AXLE.track)],
-    lamps: [V(1.62, 0.712, -0.715), V(1.62, 0.712, 0.715)],
+    lamps: [V(1.73, 0.705, -0.66), V(1.73, 0.705, 0.66)],
     tails: [V(-1.93, 0.92, -0.66), V(-1.93, 0.92, 0.66)],
     mirror(next, strength) {
       shiny.forEach((shine, material) => {

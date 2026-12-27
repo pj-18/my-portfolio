@@ -63,12 +63,24 @@ interface Beat {
   scene: number;
   from: number;
   to: number;
+  /** Which poster these words are the label of, or -1. */
+  poster: number;
 }
 
+const reel = all('[data-film]');
 const beats: Beat[] = all('[data-beat]').map((el) => {
   const [from, to] = (el.dataset.beat ?? '0 1').split(' ').map(Number);
-  return { el, scene: sections.indexOf(el.closest<HTMLElement>('.ch')!), from, to };
+  const poster = reel.indexOf(el.closest<HTMLElement>('[data-film]')!);
+  return { el, scene: sections.indexOf(el.closest<HTMLElement>('.ch')!), from, to, poster };
 });
+/* The stretch of the diary the posters' labels share: from the first one to whatever is said after them. */
+const first = beats.find((b) => b.poster === 0);
+const labelled = {
+  from: first?.from ?? 0,
+  to: Math.min(1, ...beats.filter((b) => first && b.scene === first.scene && b.poster < 0 && b.from > first.from).map((b) => b.from)),
+};
+/** The nearest poster still in the picture (-1 for none), or null while there is no picture to go by. */
+let front: number | null = null;
 const stages = sections.map((s) => s.querySelector<HTMLElement>('.ch__stage'));
 const run = beats.find((b) => b.el.hasAttribute('data-run'));
 const tests = all('[data-test]');
@@ -93,7 +105,9 @@ function words(u: number) {
   let now: HTMLElement | null = null;
   for (const beat of beats) {
     const early = scene === 0 && played < SPEAK && !root.classList.contains('waived');
-    if (beat.el.classList.toggle('on', beat.scene === scene && p >= beat.from && p <= beat.to && !early)) now = beat.el;
+    // a poster's label stays until its poster has gone, however far the camera trails the scroll
+    const due = beat.poster < 0 || front === null ? p >= beat.from && p <= beat.to : beat.poster === front && p >= labelled.from && p < labelled.to;
+    if (beat.el.classList.toggle('on', beat.scene === scene && due && !early)) now = beat.el;
   }
   if (now !== speaking) {
     speaking = now;
@@ -170,6 +184,7 @@ function film() {
       el.style.transform = laid.transform;
       el.style.zIndex = String(Math.round(1000 - d * 10));
     }
+    return opacity;
   };
 
   const pins = (scene: number) => {
@@ -177,7 +192,7 @@ function film() {
     const w = world;
     // on a tall screen the posters come straight at the camera, so one has to be gone before the next is up
     const [near, far]: [number, number][] = w.tall ? [[3.6, 4.8], [7.5, 12]] : [[3, 4.4], [9.5, 15]];
-    posters.forEach((el, i) => pin(el, w.posters[i], scene === films, near, far));
+    front = posters.map((el, i) => pin(el, w.posters[i], scene === films, near, far)).findIndex((opacity) => opacity > 0);
     const dark = sections.findIndex((s) => s.id === 'darkroom');
     prints.forEach((el, i) => {
       pin(el, w.prints[i], scene === dark, [1, 2], [14, 24]);
@@ -241,12 +256,13 @@ function film() {
     pointer.sy += (pointer.y - pointer.sy) * (1 - Math.exp(-dt * 3));
     const page = place();
     chrome(page);
-    words(page);
-    if (!world) return;
-    watch(ms); // before drawing: a change of resolution clears the canvas
-    world.point(pointer.sx, pointer.sy);
-    world.frame(u, speed, (now - started) / 1000, played);
-    pins(Math.floor(u));
+    if (world) {
+      watch(ms); // before drawing: a change of resolution clears the canvas
+      world.point(pointer.sx, pointer.sy);
+      world.frame(u, speed, (now - started) / 1000, played);
+      pins(Math.floor(u));
+    }
+    words(page); // after the posters are placed: their labels go by what is in the picture
   };
 
   fit();

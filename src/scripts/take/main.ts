@@ -341,7 +341,7 @@ function film() {
       if (!opening || root.classList.contains('waived')) played = PLAY;
       made.frame(u, 0, (performance.now() - started) / 1000, played);
       loaded(1);
-      await new Promise((resolve) => window.setTimeout(resolve, 260)); // the needle gets there
+      await new Promise((resolve) => window.setTimeout(resolve, 260)); // the bars get there
       if (lost) return;
       before = performance.now();
       world = made;

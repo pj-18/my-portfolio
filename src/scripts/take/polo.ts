@@ -105,7 +105,7 @@ interface Hull {
 
 /** From the bumpers and sills up to the bonnet and the windows' lower edge. */
 const TUB: Hull = {
-  nose: [[0.15, 1.88], [0.24, 1.955], [0.36, 1.985], [0.5, 1.98], [0.6, 1.955], [0.7, 1.905], [0.78, 1.84]],
+  nose: [[0.15, 1.88], [0.24, 1.955], [0.36, 1.985], [0.5, 1.978], [0.585, 1.97], [0.63, 1.935], [0.7, 1.905], [0.78, 1.84]],
   tail: [[0.15, -1.87], [0.26, -1.955], [0.42, -1.985], [0.62, -1.965], [0.7, -1.93], [0.86, -1.9], [1.0, -1.85], [1.1, -1.79]],
   half: [[0.15, 0.775], [0.24, 0.812], [0.45, 0.832], [0.6, 0.841], [0.78, 0.834], [0.92, 0.81], [1.08, 0.765]],
   from: { nose: 0.5, tail: -0.6 },
@@ -119,7 +119,7 @@ const CABIN: Hull = {
   from: { nose: -0.2, tail: -0.5 },
   square: { nose: 4.6, tail: 4.6 },
 };
-const BONNET: Curve = [[0.6, 1.06], [0.9, 1.02], [1.15, 0.972], [1.4, 0.912], [1.6, 0.858], [1.75, 0.803], [1.86, 0.742]];
+const BONNET: Curve = [[0.6, 0.97], [0.9, 0.998], [1.02, 0.992], [1.15, 0.968], [1.4, 0.912], [1.6, 0.858], [1.75, 0.803], [1.86, 0.742]];
 const ROOF: Curve = [[-1.6, 1.4], [-1.3, 1.437], [-0.9, 1.462], [-0.5, 1.469], [-0.15, 1.455], [0.1, 1.42], [0.3, 1.372]];
 /** The body's upper edge: the bonnet's side, then the foot of the windows. */
 const EDGE: Curve = [[-1.8, 1.088], [-1.1, 1.066], [-0.3, 1.006], [0.5, 0.968], [0.85, 0.955], [1.2, 0.913], [1.5, 0.845], [1.7, 0.788], [1.86, 0.742]];
@@ -394,7 +394,7 @@ function paintwork(size: number) {
       }
     }
     for (const { ctx } of [colour, finish]) ctx.restore();
-    line([...area, area[0]], '#0a0a0b', GLOSS, 0.007);
+    line(at(0, 1)[0] === area[0][0] ? area : [...area, area[0]], '#0a0a0b', GLOSS, 0.007); // left open at the car's middle line
   };
   /** A round thing on the nose or the tail, which the sheet stretches: traced, not drawn as an arc. */
   const disc = (at: (z: number, y: number) => Spot, z: number, y: number, r: number, across = r): Spot[] =>
@@ -430,8 +430,8 @@ function paintwork(size: number) {
     const fade = ctx.createLinearGradient(0, from, 0, to);
     const c = ctx === dirt ? '84,58,36' : '0,215,0';
     fade.addColorStop(0, `rgba(${c},0)`);
-    fade.addColorStop(0.55, `rgba(${c},.28)`);
-    fade.addColorStop(1, `rgba(${c},.92)`);
+    fade.addColorStop(0.55, `rgba(${c},.2)`);
+    fade.addColorStop(1, `rgba(${c},.75)`);
     ctx.fillStyle = fade;
     ctx.fillRect(0, from, W, to - from);
   }
@@ -447,14 +447,26 @@ function paintwork(size: number) {
   fill(low(0.205, 0.82, -0.95), '#0b0a0a', PLASTIC);
 
   /* the nose */
-  comb([front(0, 0.714), front(0.3, 0.712), front(0.49, 0.704), front(0.49, 0.655), front(0.34, 0.633), front(0, 0.628)], front, [0, 0.628], [0.49, 0.714], 0.042);
-  // the lower intake, honeycomb too, and the chrome that runs out to the fog lamps
-  fill([front(0, 0.468), front(0.4, 0.466), front(0.6, 0.452), front(0.755, 0.462), side(1.55, 0.44), side(1.62, 0.33), front(0.5, 0.272), front(0, 0.268)], '#080808', PLASTIC);
-  comb([front(0, 0.462), front(0.4, 0.46), front(0.575, 0.448), front(0.56, 0.36), front(0.45, 0.338), front(0, 0.334)], front, [0, 0.334], [0.575, 0.462], 0.05);
-  line([front(0, 0.322), front(0.45, 0.326), front(0.62, 0.352), front(0.76, 0.362)], '#eef1f4', CHROME, 0.013);
-  const fog: Spot[] = [front(0.625, 0.43), front(0.715, 0.434), front(0.725, 0.392), front(0.63, 0.386)];
-  fill(fog, '#aab0b5', CHROME);
-  light(fog, 'rgb(74,60,40)', 0.01);
+  const grille = [front(0, 0.714), front(0.3, 0.712), front(0.49, 0.704), front(0.495, 0.652), front(0.3, 0.634), front(0, 0.63)];
+  comb(grille, front, [0, 0.636], [0.49, 0.714], 0.05);
+  // under the honeycomb: a red line, a chrome one, and black
+  line([front(0, 0.6365), front(0.3, 0.6405), front(0.486, 0.657)], '#060607', GLOSS, 0.012);
+  line([front(0, 0.649), front(0.3, 0.653), front(0.484, 0.6695)], '#c3101a', GLOSS, 0.0055);
+  line([front(0, 0.643), front(0.3, 0.647), front(0.484, 0.6635)], '#f1f3f5', CHROME, 0.0055);
+  // the GTI bumper: a wide honeycomb mouth, and a vent at each corner with the fog lamp in it. The red between is a strut
+  line([front(0, 0.41), front(0.5, 0.41), front(0.56, 0.417)], '#050505', PLASTIC, 0.008);
+  comb([front(0, 0.39), front(0.43, 0.39), front(0.475, 0.38), front(0.63, 0.278), front(0.54, 0.25), front(0, 0.242)], front, [0, 0.242], [0.63, 0.39], 0.056);
+  fill([front(0.53, 0.41), front(0.6, 0.431), front(0.67, 0.453), front(0.715, 0.465), front(0.735, 0.457), front(0.744, 0.43), front(0.744, 0.345), front(0.734, 0.314), front(0.7, 0.298), front(0.665, 0.315)], '#070708', GLOSS, 0.003);
+  comb([front(0.625, 0.352), front(0.665, 0.37), front(0.736, 0.387), front(0.738, 0.345), front(0.729, 0.32), front(0.7, 0.307)], front, [0.62, 0.307], [0.74, 0.387], 0.038);
+  const fog: Spot[] = [front(0.628, 0.427), front(0.69, 0.447), front(0.726, 0.45), front(0.73, 0.405), front(0.7, 0.385), front(0.655, 0.387)];
+  fill(fog, '#8e959b', CHROME);
+  fill(disc(front, 0.685, 0.418, 0.02), '#c9ced2', [1, 0.08, 1]);
+  light(disc(front, 0.685, 0.418, 0.017), 'rgb(92,84,70)', 0.01);
+  // the black splitter, which shows at the corners
+  fill([front(0, 0.164), front(0.5, 0.172), front(0.68, 0.226), side(1.55, 0.25), side(1.48, 0.25), side(1.46, 0.13), front(0, 0.13)], '#0b0b0c', PLASTIC);
+  // where the plate sits, and the headlamp washers' openings
+  line([front(0, 0.612), front(0.315, 0.61), front(0.325, 0.6), front(0.325, 0.485), front(0, 0.485)], '#7d060c', PAINT, 0.0045);
+  fill([front(0.7, 0.605), front(0.735, 0.612), front(0.741, 0.565), front(0.709, 0.555)], '#040405', PLASTIC, 0.003);
 
   // the headlamps, "Golf style": smoked black inside, two projectors, and round each a bright tick with a red line in it.
   // `lamp` finds a place in one: 0 at the grille to 1 round the corner, and how high it is
@@ -497,7 +509,7 @@ function paintwork(size: number) {
   gap([side(-1.17, 1.06), side(-1.13, 0.9), side(-1.02, 0.7), side(-0.93, 0.52), side(-0.9, 0.3), side(-0.86, 0.21)]);
   gap([side(0.72, 0.235), side(-0.88, 0.235)]);
   // where the bumpers join the wings, and the bonnet's edge
-  gap([side(1.47, 0.752), side(1.5, 0.62)]);
+  gap([side(1.53, 0.665), side(1.45, 0.65), side(1.36, 0.6)]);
   gap([side(-1.62, 0.62), side(-1.74, 0.72), back(0.7, 0.735), back(0, 0.735)]);
   gap([back(0.5, 1.05), back(0.52, 0.735)]);
   const flap = Array.from({ length: 25 }, (_, i): Spot => side(-1.47 + Math.cos((i / 12) * Math.PI) * 0.075, 0.9 + Math.sin((i / 12) * Math.PI) * 0.072));
@@ -526,20 +538,20 @@ function paintwork(size: number) {
   /* the cabin: black round the glass, then holes where the glass goes */
   const glassSide = CABIN_AT.side;
   const windows: Spot[] = [
-    [0.86, 0.968], [0.72, 1.075], [0.5, 1.21], [0.3, 1.302], [0.05, 1.36], [-0.3, 1.39], [-0.7, 1.392], [-1.03, 1.37],
+    [0.79, 0.972], [0.64, 1.075], [0.45, 1.2], [0.28, 1.29], [0.05, 1.352], [-0.3, 1.39], [-0.7, 1.392], [-1.03, 1.37],
     [-1.14, 1.29], [-1.3, 1.175], [-1.24, 1.115], [-1.16, 1.074], [-0.7, 1.036], [-0.3, 1.012], [0.4, 0.978],
   ].map(([x, y]) => glassSide(x, y));
   fill(windows, '#070708', GLOSS, 0.012);
-  const screen: Spot[] = [CABIN_AT.front(0, 1.39), CABIN_AT.front(0.4, 1.385), CABIN_AT.front(0.5, 1.365), CABIN_AT.front(0.57, 1.25), CABIN_AT.front(0.65, 1.08), CABIN_AT.front(0.7, 0.95), CABIN_AT.front(0.7, 0.87), CABIN_AT.front(0, 0.87)];
+  const screen: Spot[] = [[0, 1.354], [0.2, 1.345], [0.4, 1.318], [0.49, 1.3], [0.55, 1.21], [0.61, 1.08], [0.65, 0.95], [0.655, 0.87], [0, 0.87]].map(([z, y]) => CABIN_AT.front(z, y));
   fill(screen, '#070708', GLOSS, 0.008);
   const rear: Spot[] = [CABIN_AT.back(0, 1.375), CABIN_AT.back(0.42, 1.37), CABIN_AT.back(0.5, 1.34), CABIN_AT.back(0.6, 1.13), CABIN_AT.back(0.58, 1.095), CABIN_AT.back(0, 1.085)];
   fill(rear, '#070708', GLOSS, 0.008);
   const at = (list: [number, number][]) => list.map(([x, y]) => glassSide(x, y));
   // front door, rear door, and the small fixed pane behind it
-  cut(at([[0.74, 1.0], [0.62, 1.115], [0.42, 1.235], [0.22, 1.312], [0, 1.352], [-0.24, 1.37], [-0.235, 1.025], [0.35, 0.998]]));
+  cut(at([[0.69, 0.998], [0.6, 1.068], [0.41, 1.19], [0.23, 1.278], [0, 1.338], [-0.24, 1.37], [-0.235, 1.025], [0.35, 0.998]]));
   cut(at([[-0.345, 1.372], [-0.7, 1.372], [-0.985, 1.352], [-1.08, 1.27], [-1.125, 1.105], [-0.75, 1.06], [-0.345, 1.032]]));
   cut(at([[-1.125, 1.265], [-1.262, 1.172], [-1.215, 1.125], [-1.16, 1.112]]));
-  cut([CABIN_AT.front(0, 1.365), CABIN_AT.front(0.4, 1.358), CABIN_AT.front(0.47, 1.34), CABIN_AT.front(0.54, 1.24), CABIN_AT.front(0.61, 1.08), CABIN_AT.front(0.655, 0.97), CABIN_AT.front(0, 0.965)]);
+  cut([[0, 1.33], [0.2, 1.321], [0.39, 1.294], [0.462, 1.275], [0.522, 1.19], [0.58, 1.075], [0.618, 0.975], [0, 0.972]].map(([z, y]) => CABIN_AT.front(z, y)));
   cut([CABIN_AT.back(0, 1.345), CABIN_AT.back(0.4, 1.34), CABIN_AT.back(0.46, 1.32), CABIN_AT.back(0.555, 1.14), CABIN_AT.back(0, 1.115)]);
 
   const texture = ({ el }: { el: HTMLCanvasElement }, space: typeof SRGBColorSpace | typeof NoColorSpace) => {
@@ -782,12 +794,32 @@ export function makePolo(look: Driver, env: Texture, size: number): Polo {
 
   /* the glass fills the holes. The driver's window is down */
   const pane = skin('cabin', (_, y) => y < 1.4);
-  const open = skin('cabin', (x, y, z, t) => y < 1.4 && !(t > 0.35 && t < 2 && x > -0.3 && z > 0.5 && t < 1.4 && x < 0.82));
-  const glass = new MeshPhysicalMaterial({ map: sheets.map, color: 0x0a0d0e, roughness: 0.12, metalness: 0, transparent: true, depthWrite: false, envMap: env, envMapIntensity: 1.3 });
+  const open = skin('cabin', (x, y, _z, t) => y < 1.4 && !(t > 0.52 && x > -0.3));
+  const glass = new MeshPhysicalMaterial({ map: sheets.map, color: 0x0a0d0e, roughness: 0.06, metalness: 0, transparent: true, depthWrite: false, envMap: env, envMapIntensity: 2.3 });
   glass.onBeforeCompile = (shader) => {
-    shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', 'if (texture2D(map, vMapUv).a > 0.5) discard;\ndiffuseColor.a = 0.32;');
+    shader.fragmentShader = shader.fragmentShader.replace('#include <map_fragment>', 'if (texture2D(map, vMapUv).a > 0.5) discard;\ndiffuseColor.a = 0.3;')
+      // what it reflects is as bright as on solid glass, however clear the glass is
+      .replace('#include <opaque_fragment>', 'diffuseColor.a = clamp(mix(diffuseColor.a, 1.0, max(max(totalSpecular.r, totalSpecular.g), totalSpecular.b) * 1.3), 0.0, 1.0);\noutgoingLight = totalDiffuse + totalSpecular / max(diffuseColor.a, 0.3) * 0.8;\n#include <opaque_fragment>');
   };
   add(mergeGeometries([open, mirror(pane)]), glass).renderOrder = 1;
+
+  /** A place on the windscreen, `off` metres in front of it. */
+  const onScreen = (z: number, y: number, off = 0) => {
+    const { nose } = CABIN.from;
+    const e = CABIN.square.nose;
+    return V(nose + (read(CABIN.nose, y) - nose) * (1 - (Math.abs(z) / read(CABIN.half, y)) ** e) ** (1 / e) + off, y + off * 0.6, z);
+  };
+  // black under the glass, from its foot back over the dashboard: the bonnet's skin runs on in there
+  const cowl = new PlaneGeometry(1, 1, 28, 3);
+  const shelf = cowl.attributes.position;
+  for (let i = 0; i < shelf.count; i++) {
+    const z = shelf.getX(i) * 1.36;
+    const back = 0.5 - shelf.getY(i); // 0 at the glass
+    const p = onScreen(z, 1.03 - 0.05 * Math.abs(z / 0.68) ** 3);
+    shelf.setXYZ(i, p.x + 0.004 - back * 0.36, p.y - 0.05 * back ** 2, z);
+  }
+  cowl.computeVertexNormals();
+  add(cowl, new MeshLambertMaterial({ color: 0x0b0b0d, side: DoubleSide }));
 
   /* under and inside */
   const seat = (z: number, x = -0.34) => [
@@ -800,11 +832,21 @@ export function makePolo(look: Driver, env: Texture, size: number): Polo {
     box(2.0, 0.05, 1.45, -0.2, 0.22, 0),
     ...seat(-0.36),
     ...seat(0.36),
-    // the back seat and the dashboard
+    // the mirror, the back seat and the dashboard
+    new SphereGeometry(1, 20, 12).scale(0.02, 0.034, 0.12).translate(0.2, 1.262, 0),
+    limb(V(0.2, 1.27, 0), V(0.24, 1.34, 0), 0.008),
     new CapsuleGeometry(0.13, 0.96, 5, 12).rotateX(Math.PI / 2).scale(0.7, 2, 1).translate(-1.12, 0.76, 0),
     box(0.4, 0.3, 1.3, 0.62, 0.79, 0),
     box(0.14, 0.05, 0.32, 0.5, 0.955, 0.36),
   ];
+  const hanging: BufferGeometry[] = [];
+  for (let i = 0; i < 46; i++) {
+    const f = i / 46;
+    const a = i * 2.4;
+    const r = 0.021 * Math.sin(Math.PI * Math.min(1, 0.25 + f)) ** 0.7;
+    hanging.push(new BoxGeometry(0.011, 0.016, 0.002).rotateY(a).rotateX(a * 1.7).translate(0.23 + Math.cos(a) * r, 1.225 - f * 0.11, Math.sin(a) * r));
+  }
+  add(mergeGeometries(hanging), lit('#d9a227', 0.25, 0.85, 3));
   // what is behind the wheels
   for (const axle of [AXLE.front, AXLE.rear]) {
     for (const s of [-1, 1]) fittings.push(box(0.9, 0.52, 0.32, axle, 0.43, s * 0.4));
@@ -812,7 +854,7 @@ export function makePolo(look: Driver, env: Texture, size: number): Polo {
   add(mergeGeometries(fittings.map((g) => g.toNonIndexed())), trim);
   const wells: BufferGeometry[] = [];
   for (const axle of [AXLE.front, AXLE.rear]) {
-    for (const s of [-1, 1]) wells.push(new CylinderGeometry(AXLE.arch + 0.002, AXLE.arch + 0.002, 0.17, 40, 1, true, Math.PI / 2 - 0.1, Math.PI + 0.2).rotateX(Math.PI / 2).rotateZ(Math.PI / 2).translate(axle, AXLE.y, s * 0.72));
+    for (const s of [-1, 1]) wells.push(new CylinderGeometry(AXLE.arch + 0.002, AXLE.arch + 0.002, 0.17, 40, 1, true, -0.1, Math.PI + 0.2).rotateX(Math.PI / 2).rotateZ(Math.PI / 2).translate(axle, AXLE.y, s * 0.72));
   }
   add(mergeGeometries(wells), new MeshStandardMaterial({ color: 0x050505, roughness: 1, side: DoubleSide, envMap: env, envMapIntensity: 0.2 }));
 
@@ -861,7 +903,7 @@ export function makePolo(look: Driver, env: Texture, size: number): Polo {
   wing.computeVertexNormals();
   add(mergeGeometries([half, turned(half), wing.translate(-1.6, 1.392, 0).toNonIndexed()]), plain);
   const rest = aside(dark);
-  add(mergeGeometries([rest, turned(rest), limb(V(-1.33, 1.43, 0), V(-1.47, 1.61, 0), 0.0035).toNonIndexed(), limb(V(1.0, 1.0, 0.1), V(0.93, 1.03, 0.6), 0.006).toNonIndexed(), limb(V(1.02, 1.0, -0.5), V(0.98, 1.01, 0.02), 0.006).toNonIndexed()]), trim);
+  add(mergeGeometries([rest, turned(rest), limb(V(-1.33, 1.43, 0), V(-1.39, 1.57, 0), 0.004).toNonIndexed(), ...[[0.06, 0.56], [-0.56, -0.02]].map(([a, b]) => limb(onScreen(a, 1.035, 0.016), onScreen(b, 1.05, 0.012), 0.006).toNonIndexed())]), trim);
 
   // the bonnet's shut line, laid in a groove's place: the third row in from the edge
   const rows = tub.attributes.position.count / (COUNT + 1);
@@ -880,7 +922,7 @@ export function makePolo(look: Driver, env: Texture, size: number): Polo {
     ctx.beginPath();
     ctx.arc(0, 0, w * 0.48, 0, 7);
     ctx.fill();
-    ctx.strokeStyle = '#4c4f55';
+    ctx.strokeStyle = '#3d3f44';
     ctx.lineWidth = w * 0.062;
     ctx.lineJoin = 'miter';
     ctx.beginPath();
@@ -917,8 +959,39 @@ export function makePolo(look: Driver, env: Texture, size: number): Polo {
     add(made.geometry.rotateX(-tilt).rotateY(turnBy).translate(x, y, z), material);
   };
   const ahead = Math.PI / 2;
-  stick(badge(0.126, 0.126, roundel), read(TUB.nose, 0.675) + 0.016, 0.675, 0, ahead, 0.5, 0, true);
-  stick(badge(0.085, 0.036, word('GT')), read(TUB.nose, 0.672) - 0.002, 0.673, -0.25, ahead + 0.09, 0.5, 0.9);
+  stick(badge(0.14, 0.14, roundel), read(TUB.nose, 0.673) + 0.018, 0.675, 0, ahead, 0.5, 0, true);
+  /** "GTI" in the slab letters of the real one. */
+  const gti = (ctx: CanvasRenderingContext2D, w: number, h: number) => {
+    const [top, foot] = [h * 0.1, h * 0.9];
+    const thick = h * 0.2;
+    ctx.fillStyle = ctx.strokeStyle = '#f3f5f7';
+    ctx.lineWidth = thick * 1.25;
+    ctx.beginPath();
+    ctx.ellipse(w * 0.2, h / 2, w * 0.145, h * 0.29, 0, -0.75, -Math.PI * 2 + 0.55, true);
+    ctx.stroke();
+    ctx.fillRect(w * 0.2, h * 0.47, w * 0.19, thick * 0.85);
+    ctx.fillRect(w * 0.29, h * 0.47, w * 0.075, foot - h * 0.5);
+    ctx.fillRect(w * 0.42, top, w * 0.3, thick);
+    ctx.fillRect(w * 0.42, top, w * 0.04, thick * 1.9);
+    ctx.fillRect(w * 0.68, top, w * 0.04, thick * 1.9);
+    ctx.fillRect(w * 0.53, top, w * 0.08, foot - top);
+    ctx.fillRect(w * 0.48, foot - thick, w * 0.18, thick);
+    ctx.fillRect(w * 0.84, top, w * 0.08, foot - top);
+    ctx.fillRect(w * 0.78, top, w * 0.2, thick);
+    ctx.fillRect(w * 0.78, foot - thick, w * 0.2, thick);
+  };
+  // on the driver's side of the grille, turned to follow the nose
+  /** A place on the nose, a little off the surface, and which way it faces. */
+  const onNose = (t: number, y: number, off: number) => {
+    const [[x0, z0], [x, z], [x1, z1]] = [t - 0.03, t, t + 0.03].map((at) => outline(TUB, at, y));
+    const out = Math.atan2(z1 - z0, x0 - x1); // 90 degrees is straight ahead
+    return { x: x + Math.sin(out) * off, z: z + Math.cos(out) * off, turn: out };
+  };
+  const g = onNose(0.15, 0.683, 0.014);
+  stick(badge(0.116, 0.034, gti), g.x, 0.683, g.z, g.turn, 0.5, 0.9);
+  // the cover over the towing eye
+  const eye = onNose(0.29, 0.505, 0.0005);
+  add(new TorusGeometry(0.027, 0.0014, 6, 32).rotateY(eye.turn).translate(eye.x, 0.505, eye.z), black);
   stick(badge(0.5, 0.112, plate), read(TUB.nose, 0.55) + 0.014, 0.55, 0, ahead, 0.12, 0);
   stick(badge(0.115, 0.115, roundel), read(TUB.tail, 0.95) - 0.012, 0.95, 0, -ahead, 0.36, 0, true);
   stick(badge(0.1, 0.042, word('GT')), read(TUB.tail, 0.8) - 0.004, 0.8, -0.38, -ahead + 0.05, 0.2, 0.9);

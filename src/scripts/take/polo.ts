@@ -284,6 +284,31 @@ function pillar(foot: [number, number], head: [number, number], steps = 24): Spo
   });
 }
 
+/** Rounds a corner of an outline on the cabin's sheet, from `before` metres ahead of it to `after` metres past it. */
+function soften(spots: Spot[], corner: number, before: number, after: number): Spot[] {
+  const long = ([u0, v0]: Spot, [u1, v1]: Spot) => Math.hypot((u1 - u0) * 3.66, (v1 - v0) * 1.4); // the sheet's size in metres
+  /** The place so far along the outline from the corner, and the next point beyond it. */
+  const walk = (step: 1 | -1, reach: number): [Spot, number] => {
+    let i = corner;
+    for (let left = reach; spots[i + step]; i += step) {
+      const [a, b] = [spots[i], spots[i + step]];
+      const far = long(a, b);
+      if (far > left) return [[a[0] + ((b[0] - a[0]) * left) / far, a[1] + ((b[1] - a[1]) * left) / far], i + step];
+      left -= far;
+    }
+    return [spots[i], i + step];
+  };
+  const [from, last] = walk(-1, before);
+  const [to, next] = walk(1, after);
+  const at = spots[corner];
+  const arc = Array.from({ length: 17 }, (_, i): Spot => {
+    const f = i / 16;
+    const mix = (k: 0 | 1) => (1 - f) ** 2 * from[k] + 2 * f * (1 - f) * at[k] + f * f * to[k];
+    return [mix(0), mix(1)];
+  });
+  return [...spots.slice(0, last + 1), ...arc, ...spots.slice(next)];
+}
+
 /** The right half of a hull and the lid on top of it, as one skin. `keep` can leave pieces out. */
 function skin(part: 'tub' | 'cabin', keep: (x: number, y: number, z: number, t: number, lid: boolean) => boolean = () => true): BufferGeometry {
   const hull = part === 'tub' ? TUB : CABIN;
@@ -725,24 +750,28 @@ function paintwork(size: number) {
 
   /* the cabin: black round the glass, then holes where the glass goes */
   const glassSide = CABIN_AT.side;
-  const windows: Spot[] = [
-    [0.16, 1.328], [0.05, 1.352], [-0.3, 1.39], [-0.7, 1.392], [-1.03, 1.37],
+  /** The edges under the roof, as curves: few points would show as corners. */
+  const under = (curve: Curve, from: number, to: number): [number, number][] =>
+    Array.from({ length: 21 }, (_, i) => from + ((to - from) * i) / 20).map((v) => [v, read(curve, v)]);
+  const rail: Spot[] = [
+    ...under([[-1.03, 1.37], [-0.7, 1.392], [-0.3, 1.39], [0.05, 1.352]], 0.05, -1.03),
     [-1.14, 1.29], [-1.3, 1.175], [-1.24, 1.115], [-1.16, 1.074], [-0.7, 1.036], [-0.3, 1.012], [0.4, 0.978],
   ].map(([x, y]) => glassSide(x, y));
-  windows.unshift(...pillar([0.79, 0.972], [0.285, 1.295]));
+  // `pillar` ends at the corner under the roof, its 25th point
+  const windows = soften([...pillar([0.79, 0.972], [0.255, 1.314]), ...rail], 24, 0.1, 0.26);
   fill(windows, '#070708', GLOSS, 0.012);
   // both edges of the red pillar are straight, and as far apart at the roof as at the bonnet
   const facing = (list: [number, number][]) => list.map(([z, y]) => CABIN_AT.front(z, y));
-  const screen: Spot[] = [...facing([[0, 1.354], [0.2, 1.347], [0.4, 1.327], [0.52, 1.306]]), ...pillar([0.995, 0.87], [0.372, 1.288]).reverse(), ...facing([[0, 0.87]])];
+  const screen = soften([...facing(under([[-0.2, 1.347], [0, 1.354], [0.2, 1.347], [0.4, 1.327]], 0, 0.4)), ...pillar([0.995, 0.87], [0.35, 1.303]).reverse(), ...facing([[0, 0.87]])], 21, 0.13, 0.055);
   fill(screen, '#070708', GLOSS, 0.008);
   const rear: Spot[] = [CABIN_AT.back(0, 1.375), CABIN_AT.back(0.42, 1.37), CABIN_AT.back(0.5, 1.34), CABIN_AT.back(0.6, 1.13), CABIN_AT.back(0.58, 1.095), CABIN_AT.back(0, 1.085)];
   fill(rear, '#070708', GLOSS, 0.008);
   const at = (list: [number, number][]) => list.map(([x, y]) => glassSide(x, y));
   // front door, rear door, and the small fixed pane behind it
-  cut([...pillar([0.69, 0.998], [0.235, 1.28]), ...at([[0.13, 1.307], [0, 1.338], [-0.24, 1.37], [-0.235, 1.025], [0.35, 0.998]])]);
+  cut(soften([...pillar([0.69, 0.998], [0.21, 1.295]), ...at([...under([[-0.24, 1.37], [0, 1.338], [0.21, 1.295]], 0, -0.24), [-0.235, 1.025], [0.35, 0.998]])], 24, 0.09, 0.2));
   cut(at([[-0.345, 1.372], [-0.7, 1.372], [-0.985, 1.352], [-1.08, 1.27], [-1.125, 1.105], [-0.75, 1.06], [-0.345, 1.032]]));
   cut(at([[-1.125, 1.265], [-1.262, 1.172], [-1.215, 1.125], [-1.16, 1.112]]));
-  cut([...facing([[0, 1.33], [0.2, 1.323], [0.39, 1.303], [0.5, 1.283]]), ...pillar([0.872, 0.975], [0.432, 1.265]).reverse(), ...facing([[0, 0.972]])]);
+  cut(soften([...facing(under([[-0.2, 1.323], [0, 1.33], [0.2, 1.323], [0.39, 1.303]], 0, 0.39)), ...pillar([0.872, 0.975], [0.405, 1.283]).reverse(), ...facing([[0, 0.972]])], 21, 0.11, 0.045));
   cut([CABIN_AT.back(0, 1.345), CABIN_AT.back(0.4, 1.34), CABIN_AT.back(0.46, 1.32), CABIN_AT.back(0.555, 1.14), CABIN_AT.back(0, 1.115)]);
 
   return done();

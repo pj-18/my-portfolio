@@ -676,7 +676,8 @@ function paintwork(size: number) {
   line([...tail, tail[0]], '#200204', PLASTIC, 0.005);
   fill([back(0.54, 0.83), back(0.71, 0.835), back(0.71, 0.795), back(0.545, 0.795)], '#b9a9a6', GLOSS);
   light([back(0.54, 0.945), back(0.61, 0.975), back(0.71, 0.975), back(0.71, 0.935), back(0.62, 0.935), back(0.61, 0.87), back(0.555, 0.865)], 'rgb(255,16,8)', 0.02);
-  fill([back(0, 0.655), back(0.3, 0.655), back(0.33, 0.5), back(0, 0.5)], '#1a0305', PLASTIC);
+  // where the plate sits: pressed into the red, as at the front
+  line([back(0, 0.641), back(0.27, 0.639), back(0.281, 0.629), back(0.281, 0.521), back(0.272, 0.511), back(0, 0.511)], '#7d060c', PAINT, 0.004);
   // a thin dark insert low on each corner
   fill([back(0.5, 0.268), back(0.7, 0.285), side(-1.67, 0.305), side(-1.67, 0.29), back(0.7, 0.262), back(0.5, 0.25)], '#24060a', GLOSS);
   // the bumper's folds
@@ -1378,7 +1379,7 @@ export function makePolo(look: Driver, env: Texture, size: number): Polo {
     ctx.lineWidth = 6;
     ctx.strokeRect(8, 8, w - 16, h - 16);
     ctx.fillStyle = '#111';
-    ctx.font = `800 ${h * 0.62}px "Archivo Variable", Arial, sans-serif`;
+    ctx.font = `italic 600 ${h * 0.8}px "Cormorant Garamond", serif`;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(look.plate, w / 2, h * 0.5, w * 0.88);

@@ -314,9 +314,9 @@ function film() {
   const roll = async () => {
     let lost = false;
     try {
-      // two frames, so the words are on screen before the heavy work starts. The scene writes in Archivo
+      // two frames, so the words are on screen before the heavy work starts. The scene writes in Archivo, the number plates in Cormorant Garamond
       const painted = drawn().then(drawn);
-      const [{ World }] = await Promise.all([arriving, painted, document.fonts?.load('600 25px "Archivo Variable"').catch(() => null)]);
+      const [{ World }] = await Promise.all([arriving, painted, document.fonts?.load('600 25px "Archivo Variable"').catch(() => null), document.fonts?.load('italic 600 80px "Cormorant Garamond"').catch(() => null)]);
       const handheld = window.matchMedia('(pointer: coarse)').matches;
       const modest = handheld || (navigator.hardwareConcurrency ?? 8) <= 4;
       const quality = (forced !== null ? clamp(Number(forced) || 0, 0, 2) : modest ? 1 : 2) as Quality;

@@ -255,6 +255,35 @@ const spotter = (part: 'tub' | 'cabin') => {
 const TUB_AT = spotter('tub');
 const CABIN_AT = spotter('cabin');
 
+/**
+ * An edge of the windscreen's pillar, from one place seen from the side (x, y) up to another. The body is round there,
+ * so a line drawn on the sheet would come out bent. This is where a flat cut through both ends meets the skin, made
+ * the way you look at a car from its front corner.
+ */
+function pillar(foot: [number, number], head: [number, number], steps = 24): Spot[] {
+  const skinAt = (t: number, y: number) => {
+    const [x, z] = outline(CABIN, t, y);
+    return new Vector3(x, y, z);
+  };
+  /** Halves its way to where `past` turns true, between the middle of the windscreen and the doors. */
+  const seek = (past: (t: number) => boolean) => {
+    let [from, to] = [0, 1];
+    for (let i = 0; i < 30; i++) {
+      const middle = (from + to) / 2;
+      if (past(middle)) to = middle;
+      else from = middle;
+    }
+    return (from + to) / 2;
+  };
+  const [a, b] = [foot, head].map(([x, y]) => skinAt(seek((t) => outline(CABIN, t, y)[0] < x), y));
+  const normal = new Vector3().crossVectors(b.clone().sub(a), new Vector3(0.8, 0, 0.6));
+  const side = Math.sign(normal.dot(skinAt(1, a.y).sub(a)));
+  return Array.from({ length: steps + 1 }, (_, i): Spot => {
+    const y = a.y + ((b.y - a.y) * i) / steps;
+    return [across('cabin', seek((t) => normal.dot(skinAt(t, y).sub(a)) * side > 0)), down('cabin', y)];
+  });
+}
+
 /** The right half of a hull and the lid on top of it, as one skin. `keep` can leave pieces out. */
 function skin(part: 'tub' | 'cabin', keep: (x: number, y: number, z: number, t: number, lid: boolean) => boolean = () => true): BufferGeometry {
   const hull = part === 'tub' ? TUB : CABIN;
@@ -697,21 +726,23 @@ function paintwork(size: number) {
   /* the cabin: black round the glass, then holes where the glass goes */
   const glassSide = CABIN_AT.side;
   const windows: Spot[] = [
-    [0.79, 0.972], [0.64, 1.075], [0.45, 1.2], [0.28, 1.29], [0.05, 1.352], [-0.3, 1.39], [-0.7, 1.392], [-1.03, 1.37],
+    [0.16, 1.328], [0.05, 1.352], [-0.3, 1.39], [-0.7, 1.392], [-1.03, 1.37],
     [-1.14, 1.29], [-1.3, 1.175], [-1.24, 1.115], [-1.16, 1.074], [-0.7, 1.036], [-0.3, 1.012], [0.4, 0.978],
   ].map(([x, y]) => glassSide(x, y));
+  windows.unshift(...pillar([0.79, 0.972], [0.285, 1.295]));
   fill(windows, '#070708', GLOSS, 0.012);
-  // its side edge follows the front door's window, so that the red pillar between them is as wide at the roof as at the bonnet
-  const screen: Spot[] = [[0, 1.354], [0.2, 1.347], [0.4, 1.327], [0.52, 1.306], [0.567, 1.29], [0.588, 1.21], [0.622, 1.08], [0.65, 0.95], [0.655, 0.87], [0, 0.87]].map(([z, y]) => CABIN_AT.front(z, y));
+  // both edges of the red pillar are straight, and as far apart at the roof as at the bonnet
+  const facing = (list: [number, number][]) => list.map(([z, y]) => CABIN_AT.front(z, y));
+  const screen: Spot[] = [...facing([[0, 1.354], [0.2, 1.347], [0.4, 1.327], [0.52, 1.306]]), ...pillar([0.995, 0.87], [0.372, 1.288]).reverse(), ...facing([[0, 0.87]])];
   fill(screen, '#070708', GLOSS, 0.008);
   const rear: Spot[] = [CABIN_AT.back(0, 1.375), CABIN_AT.back(0.42, 1.37), CABIN_AT.back(0.5, 1.34), CABIN_AT.back(0.6, 1.13), CABIN_AT.back(0.58, 1.095), CABIN_AT.back(0, 1.085)];
   fill(rear, '#070708', GLOSS, 0.008);
   const at = (list: [number, number][]) => list.map(([x, y]) => glassSide(x, y));
   // front door, rear door, and the small fixed pane behind it
-  cut(at([[0.69, 0.998], [0.6, 1.068], [0.41, 1.19], [0.23, 1.278], [0, 1.338], [-0.24, 1.37], [-0.235, 1.025], [0.35, 0.998]]));
+  cut([...pillar([0.69, 0.998], [0.235, 1.28]), ...at([[0.13, 1.307], [0, 1.338], [-0.24, 1.37], [-0.235, 1.025], [0.35, 0.998]])]);
   cut(at([[-0.345, 1.372], [-0.7, 1.372], [-0.985, 1.352], [-1.08, 1.27], [-1.125, 1.105], [-0.75, 1.06], [-0.345, 1.032]]));
   cut(at([[-1.125, 1.265], [-1.262, 1.172], [-1.215, 1.125], [-1.16, 1.112]]));
-  cut([[0, 1.33], [0.2, 1.323], [0.39, 1.303], [0.5, 1.283], [0.538, 1.266], [0.559, 1.19], [0.592, 1.075], [0.618, 0.975], [0, 0.972]].map(([z, y]) => CABIN_AT.front(z, y)));
+  cut([...facing([[0, 1.33], [0.2, 1.323], [0.39, 1.303], [0.5, 1.283]]), ...pillar([0.872, 0.975], [0.432, 1.265]).reverse(), ...facing([[0, 0.972]])]);
   cut([CABIN_AT.back(0, 1.345), CABIN_AT.back(0.4, 1.34), CABIN_AT.back(0.46, 1.32), CABIN_AT.back(0.555, 1.14), CABIN_AT.back(0, 1.115)]);
 
   return done();

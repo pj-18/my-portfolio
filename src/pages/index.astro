@@ -1,14 +1,15 @@
 ---
 import Base from '../layouts/Base.astro';
 import JsonLd from '../components/JsonLd.astro';
+import Loader from '../components/take/Loader.astro';
 import Chrome from '../components/take/Chrome.astro';
 import Opening from '../components/take/Opening.astro';
 import DayJob from '../components/take/DayJob.astro';
 import Diary from '../components/take/Diary.astro';
 import Darkroom from '../components/take/Darkroom.astro';
 import Soundtrack from '../components/take/Soundtrack.astro';
-import Road from '../components/take/Road.astro';
 import Fin from '../components/take/Fin.astro';
+import '@fontsource/cormorant-garamond/latin-600-italic.css';
 import '../styles/take.css';
 import { site } from '../site.config';
 import { withBase } from '../lib/util';
@@ -45,7 +46,7 @@ const profile = {
 
 <Base skip="#work" take>
   <JsonLd data={profile} />
-  <div class="plate" aria-hidden="true"></div>
+  <Loader />
   <canvas class="lens" data-lens aria-hidden="true"></canvas>
   <Chrome />
   <main class="reel-one">
@@ -54,7 +55,6 @@ const profile = {
     <Diary />
     <Darkroom />
     <Soundtrack />
-    <Road />
     <Fin />
   </main>
   <div class="blackout" data-blackout aria-hidden="true"></div>

@@ -24,7 +24,6 @@
     "check": "astro check",
     "test": "node --test tests/*.test.ts",
     "og:image": "node scripts/make-og-image.ts",
-    "stills": "node scripts/make-stills.ts",
     "icons": "node scripts/make-icons.ts",
     "photos:placeholders": "node scripts/make-placeholder-photos.ts",
     "tours:roads": "node scripts/fetch-tour-roads.ts"
@@ -33,6 +32,7 @@
     "@astrojs/sitemap": "^3.7.7",
     "@fontsource-variable/archivo": "^5.3.0",
     "@fontsource-variable/jetbrains-mono": "^5.3.0",
+    "@fontsource/cormorant-garamond": "^5.3.1",
     "@fontsource/instrument-serif": "^5.3.0",
     "astro": "^7.4.13",
     "exifr": "^7.1.3",

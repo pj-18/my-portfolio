@@ -1,0 +1,77 @@
+---
+import { site } from '../../site.config';
+
+/**
+ * A rev counter over the page while the film gets ready. Its two bars follow the real steps (main.ts sets `--loaded`),
+ * and CSS moves them, so they keep going while the browser is busy building the car. It is only there in the take:
+ * without the film there is nothing to wait for. It is drawn after the cluster in BMW's curved display: a long hexagon,
+ * lit at both ends, how much is loaded on the left and the revs on the right. The styles are in take.css.
+ */
+const W = 320;
+const H = 180;
+const LAST = 6; // thousand a minute, as on a diesel
+const RED = 5;
+/* both scales run from FOOT up to TOP, out to the corner at MIDDLE and back in */
+const [TOP, MIDDLE, FOOT] = [24, 88, 152];
+const LEAN = 0.56; // how far the sides lean, sideways for each unit up
+const y = (share: number) => FOOT + (TOP - FOOT) * share;
+/** The left side, this far in from the outline. The right one is its mirror image. */
+const side = (at: number, inset = 0) => 46 + inset + Math.abs(MIDDLE - at) * LEAN;
+const flip = (x: number, right: boolean) => +(right ? W - x : x).toFixed(2);
+
+const outline = (right: boolean) =>
+  [[128, 20], [side(20), 20], [side(MIDDLE), MIDDLE], [side(156), 156], [154, 156]].map(([x, at]) => `${flip(x, right)},${at}`).join(' ');
+/** The bar inside the outline, between two shares of the scale. */
+const band = (right: boolean, from = 0, to = 1) => {
+  const stops = [y(from), ...(from < 0.5 && to > 0.5 ? [MIDDLE] : []), y(to)];
+  return [...stops.map((at) => [side(at, 6), at]), ...stops.reverse().map((at) => [side(at, 19), at])].map(([x, at]) => [flip(x, right), at]);
+};
+const points = (shape: number[][]) => shape.map((p) => p.join(',')).join(' ');
+const clip = (shape: number[][]) => `clip-path:polygon(${shape.map(([x, at]) => `${((x / W) * 100).toFixed(2)}% ${((at / H) * 100).toFixed(2)}%`).join(',')})`;
+
+const scale = (right: boolean, steps: number, each: number, label: (i: number) => string, red = Infinity) =>
+  Array.from({ length: steps * each + 1 }, (_, i) => {
+    const at = y(i / (steps * each));
+    const major = i % each === 0;
+    return { x1: flip(side(at, -3), right), x2: flip(side(at, major ? -8 : -5.5), right), at, major, red: i / each >= red, label: major ? label(i / each) : '', x: flip(side(at, -11.5), right), right };
+  });
+const marks = [...scale(false, 5, 4, (i) => String(i * 20)), ...scale(true, LAST, 4, String, RED)];
+const share = RED / LAST;
+---
+
+<div class="loader" data-loader role="progressbar" aria-label="Loading the opening" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+  <div class="loader__dial" style={`aspect-ratio:${W}/${H}`}>
+    <svg viewBox={`0 0 ${W} ${H}`} aria-hidden="true">
+      <defs>
+        <linearGradient id="loader-glass"><stop offset="0" stop-color="#1c69d4" stop-opacity="0.5"></stop><stop offset="1" stop-color="#1c69d4" stop-opacity="0"></stop></linearGradient>
+      </defs>
+      {
+        [false, true].map((right) => (
+          <g transform={right ? `matrix(-1 0 0 1 ${W} 0)` : undefined}>
+            <polygon class="loader__glass" points="105,28 71.4,88 107,152 152,152 120,88 152,28"></polygon>
+            <polygon class="loader__glass" points="105,28 71.4,88 128,88 98,60 134,28"></polygon>
+          </g>
+        ))
+      }
+      {[false, true].map((right) => <polygon class="loader__track" points={points(band(right))}></polygon>)}
+      <polygon class="loader__track red" points={points(band(true, share))}></polygon>
+      {[false, true].map((right) => <polyline class="loader__edge" points={outline(right)}></polyline>)}
+      {marks.map(({ x1, x2, at, major, red }) => <line class:list={['loader__tick', { major, red }]} x1={x1} y1={at} x2={x2} y2={at} />)}
+      {marks.filter((m) => m.major).map(({ x, at, label, red, right }) => <text class:list={{ red, right, left: !right }} x={x} y={at}>{label}</text>)}
+      <text class="loader__unit left" x="78" y="9">%</text>
+      <text class="loader__unit right" x="242" y="9">1/min × 1000</text>
+      <text class="loader__percent" x="160" y="82" data-percent>0%</text>
+      <text class="loader__unit" x="160" y="109">Warming up</text>
+      <text class="loader__plate" x="160" y="137">{site.driver.plate}</text>
+    </svg>
+    <div class="loader__bar" style={clip(band(false))}><i></i></div>
+    <div class="loader__bar" style={clip(band(true))}><i></i></div>
+    <div class="loader__bar red" style={clip(band(true, share))}><i></i></div>
+  </div>
+</div>
+<script is:inline>
+  // Whatever happens to the film, the page isn't covered for longer than this.
+  window.setTimeout(function () {
+    if (!document.documentElement.classList.contains('rolling')) document.documentElement.classList.add('waived');
+  }, 12000);
+</script>

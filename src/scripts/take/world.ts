@@ -21,21 +21,22 @@ import {
   WebGLRenderer,
   WebGLRenderTarget,
   type Material,
+  ShaderMaterial,
   type Object3D,
   type Points,
-  type ShaderMaterial,
   type Texture,
 } from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPass } from 'three/addons/postprocessing/RenderPass.js';
+import { FullScreenQuad, Pass } from 'three/addons/postprocessing/Pass.js';
 import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { shared } from './glsl';
 import type { Sheet } from './logos';
 import type { Driver } from './polo';
-import { makeRally, type Rally } from './rally';
+import { makeRally, NEAR, type Rally } from './rally';
 import {
   CINEMA,
   CORRIDOR,
@@ -53,7 +54,7 @@ import {
   random,
   type RoadData,
 } from './sets';
-import { along, drop as dropAt, THROUGH } from './slide';
+import { moment } from './slide';
 import { makeThread, type Knot } from './thread';
 import { Track, type Key, type Pose } from './track';
 
@@ -65,8 +66,9 @@ export interface Script {
   photos: { at: number; ratio: number }[];
   tools: number;
   song: string;
-  /** `drift` is how much of the chapter the car takes, before the map; `driver` is who is in it. */
-  road: (RoadData & { from: number; to: number; drift: number; driver: Driver }) | null;
+  road: (RoadData & { from: number; to: number }) | null;
+  /** The Polo that opens the film: who drives it, and how much of the first chapter it takes, before the lens. */
+  car: { driver: Driver; share: number };
   /** The test beat: the corridor passes over this stretch of the chapter. */
   run: [number, number];
 }
@@ -103,27 +105,15 @@ const color = (name: string) => new Color(COLORS[name] ?? COLORS.magenta);
  * Air colour, dust colour, fog density and where the subject sits (−1…1 of half the frame) per chapter.
  * On tall screens the words are underneath, so it only moves up: by `lift`.
  */
-interface Mood {
-  air: string;
-  dust: string;
-  fog: number;
-  shift: [number, number];
-  lift?: number;
-}
-const MOODS: Record<string, Mood> = {
-  top: { air: '#070308', dust: '#ff9ac0', fog: 0.012, shift: [0.3, 0.04], lift: 0.3 },
+const MOODS: Record<string, { air: string; dust: string; fog: number; shift: [number, number]; lift?: number }> = {
+  top: { air: '#070308', dust: '#ff9ac0', fog: 0.012, shift: [0.47, 0.16], lift: 0.3 },
   work: { air: '#030806', dust: '#9affc4', fog: 0.038, shift: [0.3, 0.1] },
   films: { air: '#0a0407', dust: '#ffd9a8', fog: 0.012, shift: [0.24, 0.02] },
   music: { air: '#02090d', dust: '#8fe6ff', fog: 0.014, shift: [0.22, 0.02] },
   darkroom: { air: '#1b0302', dust: '#ff6a4a', fog: 0.026, shift: [0.16, 0.06] },
-  // the forest at the start of the road chapter, and the mist the car comes out of
-  rally: { air: '#3e2a19', dust: '#ffd9a0', fog: 0.021, shift: [0.16, 0.05], lift: 0.16 },
   road: { air: '#04100f', dust: '#a8ffe6', fog: 0.012, shift: [0.2, 0.06] },
   credits: { air: '#070308', dust: '#ff9ac0', fog: 0.012, shift: [0.26, 0.1] },
 };
-
-/** The mist between two sets: gold on the way into the forest, and the inside of a drop on the way out. */
-const MIST = { into: new Color('#7d5a33'), out: new Color('#184a3f'), fog: 0.32 };
 
 const clamp = (v: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
 const smooth = (a: number, b: number, v: number) => {
@@ -152,12 +142,14 @@ export class World {
   /** Sets still to be made, in film order, and the moments to compile each one for. See `fill()`. */
   private later: { from: number; to: number; moments: number[]; make: () => Object3D }[] = [];
   private filled = false;
-  private live: { open?: (u: number) => void; tick?: (u: number, time: number) => void }[] = [];
-  /** The forest with the car in it, once it is made. */
+  /** The forest with the car in it, once it is made, and where it stands. */
   private rally: Rally | null = null;
-  /** The knots where the line enters the forest, and leaves it. */
-  private wayIn = -1;
-  private wayOut = -1;
+  private stand = V(0, 40, 150);
+  /** How far out of focus the picture is, and how dark. */
+  private soft: Soft | null = null;
+  private near: Near | null = null;
+  private shade = shade();
+  private live: { open?: (u: number) => void; tick?: (u: number, time: number) => void }[] = [];
   private dust: Points;
   private air = new Color();
   private fog = new FogExp2(0x000000, 0.02);
@@ -196,7 +188,7 @@ export class World {
     this.scene.fog = this.fog;
     this.scene.environmentIntensity = 0.16;
     this.dust = makeDust(quality === 0 ? 420 : 900);
-    this.scene.add(this.dust);
+    this.scene.add(this.dust, this.shade);
     this.build(aspect);
   }
 
@@ -227,12 +219,20 @@ export class World {
     const key = (u: number, pos: Vector3, look: Vector3, head: number, cut = false) => keys.push({ u, pos, look, head, cut });
     const next = random(21);
 
-    /* ---- opening: through the iris ---- */
+    /* ---- opening: the car (its shots are in slide.ts), then through the iris ---- */
+    this.plan(-1, this.index('top') + script.car.share, [0], () => {
+      this.rally = makeRally(this.stand, script.car.driver, this.best);
+      return this.rally.group;
+    });
     const magenta = color('magenta');
     const top = this.index('top');
-    const iris = makeIris(V(0, 0, 0), magenta);
-    this.show(iris.group, top - 1, top + 1.2);
-    this.live.push({ open: (u) => iris.open(0.16 + 0.84 * smooth(top + 0.05, top + 0.62, u), this.camera.position.distanceTo(iris.group.position)) });
+    /** A moment in the lens's part of the chapter: the car comes first. */
+    const lensAt = (p: number) => top + script.car.share + (1 - script.car.share) * p;
+    this.plan(lensAt(0), top + 1.2, [lensAt(0.5)], () => {
+      const iris = makeIris(V(0, 0, 0), magenta);
+      this.live.push({ open: (u) => iris.open(0.16 + 0.84 * smooth(lensAt(0.05), lensAt(0.62), u), this.camera.position.distanceTo(iris.group.position)) });
+      return iris.group;
+    });
     knot(V(4.6, -3.4, 15), magenta, 1.5);
     knot(V(2.4, -1.75, 8), magenta, 1.4);
     knot(V(0, 0, 0), magenta, 1.3);
@@ -249,7 +249,7 @@ export class World {
       knot(V((next() - 0.5) * (0.7 + 1.3 * stray) + (tall ? 0 : 0.8) * stray, -0.9 + (next() - 0.5) * 1.5 * stray + climb, z), green);
     }
     flaky.to = knots.length;
-    this.plan(top + 0.15, work + 1.12, [top + 0.5], () => {
+    this.plan(lensAt(0.15), work + 1.12, [lensAt(0.5)], () => {
       const corridor = makeCorridor();
       if (this.logos) corridor.add(makeSigns(this.logos.texture, this.logos.sheet, tall));
       return corridor;
@@ -310,8 +310,7 @@ export class World {
       knot(V(alongX(i), LINE.y, LINE.z), red, 0.7);
     }
     // not before the screen fills the frame, or the lamps would show on either side of it
-    // and gone when the forest takes over, if that comes straight after
-    const [lit, unlit] = [dark - 0.06, dark + (this.index('road') === dark + 1 ? 1 : 1.15)];
+    const [lit, unlit] = [dark - 0.06, dark + 1.15];
     // lit materials are compiled for a number of lights, and the cinema's are still on when it comes into view
     this.plan(lit, unlit, [dark - 0.03, dark + 0.03], () => {
       const darkroom = makeDarkroom(lineEnd);
@@ -344,7 +343,7 @@ export class World {
       }
       knot(onDeck(4.3, 0.2, -2.9), cyan, 0.75);
       knot(onDeck(4.6, 1.8, -8), cyan);
-      this.plan(music - 0.3, music + (this.index('road') === music + 1 ? 1 : 1.1), [music + 0.5], () => {
+      this.plan(music - 0.3, music + 1.1, [music + 0.5], () => {
         const record = makeRecord(script.song, deck);
         this.live.push({
           tick: (u, time) => {
@@ -360,39 +359,18 @@ export class World {
     const road = this.index('road');
     const east = lineEnd + 10;
     const dayHeads: [number, number][] = [];
-    // the forest: beyond the record, and well above the hills, which only appear when it has gone
-    const stage = V(lineEnd + 6, -13, LINE.z - 62);
-    const inForest = (x: number, y: number, z: number) => V(stage.x + x, stage.y + y, stage.z + z);
     if (road >= 0 && script.road) {
       const land = makeLand(script.road, east);
       this.town = land.place;
-      const { drift, driver } = script.road;
-      const over = road + drift * THROUGH; // the drop fills the picture: the hills take the forest's place
-      this.plan(over, road + 1.6, [road + 0.5], land.ground);
-      this.plan(road, over, [road + 0.01], () => {
-        const rally = makeRally(stage, driver, this.best);
-        this.rally = rally;
-        this.live.push({ tick: (u) => u >= road && u <= over && rally.tick((u - road) / drift, 1 - this.haze(u).much) });
-        return rally.group;
-      });
-      const amber = color('amber');
+      this.plan(road - 0.45, road + 1.6, [road + 0.3], land.ground);
       if (music < 0) {
-        // straight on from the darkroom: it drops, and the camera follows it into the mist
-        knot(V(lastPrint + 5.8, -2.5, LINE.z - 1), red.clone().lerp(amber, 0.5), 0.9);
+        // straight on from the darkroom: it drops, and the camera passes over it and follows it down
+        knot(V(lastPrint + 5.8, -2.5, LINE.z - 1), red.clone().lerp(color('amber'), 0.5), 0.9);
+        knot(V(lastPrint + 9.5, -8.5, LINE.z - 9), color('amber'));
+        knot(V(lastPrint + 14.5, -12.5, LINE.z - 23), color('mint'));
+        knot(V(lastPrint + 20, -16, LINE.z - 40), color('mint'));
       }
-      // along the inside of the track, round behind the car, and out through the drop
-      this.wayIn = knots.length;
-      for (const s of [-26, -16, -7, 1, 8, 14]) {
-        const { x, z } = along(s, s < 0 ? 2.3 : 2.9);
-        knot(inForest(x, 0.22, z), amber, 0.8);
-      }
-      knot(inForest(4.9, 0.5, -1.2), amber, 0.8);
-      knot(inForest(5.4, 1.1, 2), amber, 0.7);
-      const last = dropAt(THROUGH);
-      knot(inForest(3.9, 1.8, 2.9), amber, 0.55);
-      this.wayOut = knot(inForest(last.x, last.y, last.z), amber, 0.4);
-      const start = land.place(script.road.days[0].path[0]);
-      knot(inForest(last.x, last.y, last.z).lerp(start, 0.5).setY(-24), color('mint'));
+      knot(V(east + 2, -20, LINE.z - 60), color('mint'));
       script.road.days.forEach((day, d) => {
         const c = color(day.accent);
         const start = knots.length;
@@ -422,14 +400,14 @@ export class World {
       return out.group;
     });
 
-    this.show(makeThread(knots, flaky), -1, 99);
+    this.show(makeThread(knots, flaky), lensAt(0), 99); // it isn't in the forest
 
     /* ================= camera ================= */
     const deep = tall ? 1.25 : 1;
 
-    key(top, V(2.7, 0.9, 13 * deep), V(0, 0, 0), 2.6);
-    key(top + 0.45, V(1.5, 0.6, 7), V(0, 0, -3), 3.2);
-    key(top + 0.8, V(0.8, 0.5, 0.5), V(0, -0.1, -9), 5.5);
+    key(lensAt(0), V(2.7, 0.9, 13 * deep), V(0, 0, 0), 2.6);
+    key(lensAt(0.45), V(1.5, 0.6, 7), V(0, 0, -3), 3.2);
+    key(lensAt(0.8), V(0.8, 0.5, 0.5), V(0, -0.1, -9), 5.5);
     const depth = CORRIDOR.from - 2 - (CORRIDOR.to + 10);
     for (const p of [0, 0.25, 0.5, 0.78]) {
       const z = CORRIDOR.from + 2 - depth * p;
@@ -465,29 +443,7 @@ export class World {
       if (music < 0) key(dark + 0.98, V(lastPrint + 6, 3.2, LINE.z + 7.5), V(lastPrint + 8.5, -4.5, LINE.z - 6), drop + 2.2);
       const { days, from, to } = script.road;
       const middle = this.town([(script.road.box[0][0] + script.road.box[1][0]) / 2, (script.road.box[0][1] + script.road.box[1][1]) / 2]);
-      const { drift } = script.road;
-      const at = (p: number, pos: [number, number, number], look: [number, number, number], head: number) => key(road + drift * p, inForest(...pos), inForest(...look), this.wayOut + head);
-      // low on the outside of the bend as it comes, then round to the driver's door as time slows
-      const back = tall ? 1.5 : 1;
-      at(0, [7.5, 4.6, 20], [-4.6, 1.8, -14], -8);
-      at(0.16, [6.2, 2.5, 13.5 * back], [-4.9, 1.3, -10], -6.5);
-      at(0.32, tall ? [2.6, 2.3, 11.5] : [3.9, 1.7, 6.6], [-3.8, 1.35, -4], -4);
-      at(0.46, tall ? [-1, 2.1, 5.2] : [0.1, 1.9, 2.7], [-3.4, 1.65, -2.9], -3);
-      at(0.6, tall ? [-1, 2.15, 2.6] : [-0.9, 2.15, 1.25], [-2.7, 1.8, -1.7], -2);
-      // then the drop: straight at it, until there is nothing else
-      const target = dropAt(THROUGH);
-      const aim = V(target.x - 3.6, target.y + 0.3, target.z + 3.1); // where the line to the drop starts
-      const beside = (d: number) => {
-        const way = aim.clone().sub(V(target.x, target.y, target.z)).normalize().multiplyScalar(d);
-        return [target.x + way.x, target.y + way.y, target.z + way.z] as [number, number, number];
-      };
-      at(0.76, beside(tall ? 2.9 : 2.3), beside(-1.2), -1);
-      at(0.85, beside(0.95), beside(-2), -0.4);
-      at(THROUGH, beside(0.48), beside(-3), 0);
-      // a new shot from the same place, in the thick of the mist: what comes next mustn't bend the way in
-      key(road + drift * THROUGH + 1e-4, inForest(...beside(0.48)), inForest(...beside(-3)), this.wayOut + 0.3, true);
-      key(road + drift, inForest(...beside(-2.2)), V(middle.x + 12, middle.y, middle.z), this.wayOut + 1);
-      key(road + drift * 1.35, inForest(target.x + 1, target.y - 1, target.z - 6), V(middle.x + 12, middle.y, middle.z), this.wayOut + 1.5);
+      key(road, V(lineEnd + 6, -4, LINE.z - (music < 0 ? 24 : 31)), V(middle.x + 12, middle.y, middle.z), dayHeads[0][0] - 1);
       const step = (to - from) / days.length;
       days.forEach((day, d) => {
         const points = day.path.map((p) => this.town!(p));
@@ -603,33 +559,39 @@ export class World {
   }
 
   private compose(width: number, height: number) {
-    if (this.quality === 0) {
-      this.composer?.dispose();
-      this.composer = null;
-      return;
-    }
     const ratio = this.renderer.getPixelRatio();
     if (!this.composer) {
-      // a phone's thin lines need smoothing as much as a big screen's do, and it has few enough pixels to afford it
-      const smoothed = this.quality === 2 || (this.handheld && width * height < 500_000);
-      const target = new WebGLRenderTarget(width * ratio, height * ratio, { type: HalfFloatType, samples: smoothed ? 4 : 0 });
+      const target = new WebGLRenderTarget(width * ratio, height * ratio, { type: HalfFloatType });
       this.composer = new EffectComposer(this.renderer, target);
       this.composer.addPass(new RenderPass(this.scene, this.camera));
+      this.composer.addPass((this.soft = new Soft()));
+      this.composer.addPass((this.near = new Near(this.scene, this.camera)));
       this.bloom = new UnrealBloomPass(new Vector2(width / 2, height / 2), 0.36, 0.7, 0.6);
       this.composer.addPass(this.bloom);
       this.composer.addPass(new OutputPass());
       this.lensPass = new ShaderPass(lens);
       this.composer.addPass(this.lensPass);
     }
+    // a phone's thin lines need smoothing as much as a big screen's do, and it has few enough pixels to afford it
+    const samples = this.quality === 2 || (this.handheld && width * height < 500_000) ? 4 : 0;
+    for (const target of [this.composer.renderTarget1, this.composer.renderTarget2]) {
+      if (target.samples === samples) continue;
+      target.samples = samples;
+      target.dispose(); // it is made again when it is next drawn to
+    }
     this.composer.setPixelRatio(ratio);
     this.composer.setSize(width, height);
-    this.bloom?.setSize((width * ratio) / 2, (height * ratio) / 2);
+    const share = this.quality === 2 || this.handheld ? 2 : 3;
+    this.bloom?.setSize((width * ratio) / share, (height * ratio) / share);
+    if (this.soft) this.soft.fine = this.quality === 2;
+    // the lowest level goes the same way with nothing on it: drawing straight to the screen would need every shader made again
+    for (const pass of [this.bloom, this.lensPass]) if (pass) pass.enabled = this.quality > 0;
   }
 
-  /** One step down when the device can't keep up: on a handheld fewer pixels first, and the glow goes last. */
+  /** One step down when the device can't keep up: smooth edges go first, then some of the pixels, and the glow and the blurs last. */
   soften(ratio: number) {
     if (this.quality === 0) return;
-    if (this.handheld && this.quality === 1 && this.detail === 1 && this.renderer.getPixelRatio() > 1.6) this.detail = 0.75;
+    if (this.quality === 1 && this.detail === 1 && (!this.handheld || this.renderer.getPixelRatio() > 1.6)) this.detail = this.handheld ? 0.75 : 0.8;
     else {
       this.quality = (this.quality - 1) as Quality;
       this.detail = 1;
@@ -648,7 +610,8 @@ export class World {
     this.pointer.set(x, y);
   }
 
-  frame(u: number, speed: number, time: number) {
+  /** `play` is how many seconds of the opening have played: see slide.ts. */
+  frame(u: number, speed: number, time: number, play: number) {
     const { scenes } = this.script;
     shared.uTime.value = time % 3600;
     for (const { open, tick } of this.live) {
@@ -659,68 +622,74 @@ export class World {
 
     /* light and air drift from one chapter's mood to the next around the join */
     const i = clamp(Math.floor(u), 0, scenes.length - 1);
-    const drift = this.script.road?.drift ?? 0;
-    const mood = (scene: string, p: number) => MOODS[scene === 'road' && p < drift * THROUGH ? 'rally' : scene] ?? MOODS.top;
-    const here = mood(scenes[i], u - i);
-    const after = i + 1 < scenes.length ? mood(scenes[i + 1], 0) : here;
+    const here = MOODS[scenes[i]] ?? MOODS.top;
+    const after = MOODS[scenes[Math.min(i + 1, scenes.length - 1)]] ?? here;
     const mix = smooth(0.86, 1, u - i);
     this.air.set(here.air).lerp(scratch.set(after.air), mix);
-    this.fog.density = here.fog + (after.fog - here.fog) * mix;
-    const haze = this.haze(u);
-    this.air.lerp(haze.color, haze.much);
-    this.fog.density += (MIST.fog - this.fog.density) * haze.much ** 2;
     this.fog.color.copy(this.air);
+    this.fog.density = here.fog + (after.fog - here.fog) * mix;
     shared.uFog.value.copy(this.air);
     shared.uFogDensity.value = this.fog.density;
     const dust = (this.dust.material as ShaderMaterial).uniforms;
     dust.uTint.value.set(here.dust).lerp(scratch.set(after.dust), mix);
     dust.uScale.value = this.size.y * this.renderer.getPixelRatio() * 0.0042;
 
+    const { camera, pose } = this;
+    const { share } = this.script.car;
+    const lensFor = this.index('top') + share;
+    const driving = u < lensFor && this.rally ? moment(play, u / share, time, this.tall) : null;
+    this.dust.visible = !driving;
+    // the lens comes up out of the dark that the car leaves in
+    const dark = driving ? driving.dark : 1 - smooth(lensFor, lensFor + (1 - share) * 0.16, u);
+    this.shade.visible = dark > 0;
+    this.shade.material.uniforms.uDark.value = dark;
+    if (this.soft) this.soft.enabled = !!driving && driving.blur > 0 && this.quality > 0;
+    if (this.near) this.near.enabled = !!driving && driving.blur > 0;
+
     /* the camera, with a slight handheld lean towards the pointer */
     this.track.at(u, this.pose);
-    const { camera, pose } = this;
+    if (driving) {
+      pose.pos.set(...driving.camera.pos).add(this.stand);
+      pose.look.set(...driving.camera.look).add(this.stand);
+      this.rally!.tick(driving, time, this.scene);
+    }
     camera.position.copy(pose.pos);
     camera.lookAt(pose.look);
     const reach = Math.min(0.32, pose.pos.distanceTo(pose.look) * 0.03);
-    const steady = 1 - this.haze(u).centred; // no swaying off the drop on the way in
+    const steady = driving ? driving.aside * (1 - driving.blur) : 1; // no swaying off the drop on the way in
     camera.translateX((this.pointer.x * reach + Math.sin(time * 0.31) * 0.05) * steady);
     camera.translateY((-this.pointer.y * reach * 0.7 + Math.sin(time * 0.43) * 0.04) * steady);
     camera.lookAt(pose.look);
-    camera.rotateZ(clamp(speed * -0.05, -0.05, 0.05));
+    camera.rotateZ(driving ? driving.camera.roll : clamp(speed * -0.05, -0.05, 0.05));
+    camera.near = driving && driving.blur > 0 ? 0.02 : 0.1; // right up against the drop
     camera.updateProjectionMatrix();
     // slide the picture sideways (or up, on tall screens) to leave room for the words
-    // (in the middle again to go through the drop)
     const shift = this.tall ? [0, (here.lift ?? LIFT) + ((after.lift ?? LIFT) - (here.lift ?? LIFT)) * mix] : [here.shift[0] + (after.shift[0] - here.shift[0]) * mix, here.shift[1] + (after.shift[1] - here.shift[1]) * mix];
-    camera.projectionMatrix.elements[8] = -shift[0] * steady;
-    camera.projectionMatrix.elements[9] = -shift[1] * steady;
+    const aside = driving ? driving.aside : 1;
+    camera.projectionMatrix.elements[8] = -shift[0] * aside;
+    camera.projectionMatrix.elements[9] = -shift[1] * aside;
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
     camera.updateMatrixWorld();
     shared.uCamera.value.copy(camera.position);
     shared.uHead.value = pose.head;
-    const road = this.index('road');
-    // the drop swallows the line on the way in
-    const p = drift ? (u - road) / drift : -1;
-    shared.uTail.value = p < 0 ? -1 : p < THROUGH ? this.wayIn + (this.wayOut - this.wayIn) * smooth(0.76, 0.87, p) : this.wayOut + 0.3;
 
     this.view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
-    if (this.rally?.group.visible && this.rally.group.parent) {
-      this.rally.size(this.size.y * this.renderer.getPixelRatio() * 0.5 * camera.projectionMatrix.elements[5]);
-      this.rally.reflect(this.renderer, this.scene);
+    if (driving) {
+      this.rally!.size(this.size.y * this.renderer.getPixelRatio() * 0.5 * camera.projectionMatrix.elements[5]);
+      this.rally!.reflect(this.renderer, this.scene, camera, driving, time, this.tall);
     }
     if (this.composer) {
-      if (this.lensPass) this.lensPass.uniforms.uSpeed.value = clamp(Math.abs(speed), 0, 1) * (this.tall ? 0.4 : 1); // a flick of the thumb is always fast
+      if (this.lensPass) {
+        const { uSpeed, uRush, uCentre } = this.lensPass.uniforms;
+        uSpeed.value = driving ? 0 : clamp(Math.abs(speed), 0, 1) * (this.tall ? 0.4 : 1); // a flick of the thumb is always fast
+        uRush.value = driving ? driving.rush : 0;
+        centre.copy(this.stand).setY(this.stand.y + 1.3).project(camera);
+        uCentre.value.set(centre.x / 2 + 0.5, centre.y / 2 + 0.5);
+      }
+      if (this.soft && driving) this.soft.much = driving.blur;
+      if (this.bloom) this.bloom.strength = driving ? 0.13 : 0.36; // by daylight the sky would wash over everything
       this.composer.render();
-    } else this.renderer.render(this.scene, camera);
-  }
-
-  /** How much of the mist between two sets there is around the forest, what colour it is, and how far the picture has moved to the middle for the drop. */
-  private haze(u: number): { much: number; color: Color; centred: number } {
-    const road = this.index('road');
-    const drift = this.script.road?.drift ?? 0;
-    if (road < 0 || !drift) return { much: 0, color: MIST.into, centred: 0 };
-    const p = (u - road) / drift;
-    if (p < 0.45) return { much: p < 0 ? smooth(-0.1, -0.008, u - road) : 1 - smooth(0.005, 0.12, p), color: MIST.into, centred: 0 };
-    return { much: p < THROUGH ? smooth(THROUGH - 0.05, THROUGH - 0.012, p) : 1 - smooth(THROUGH + 0.03, 1.2, p), color: MIST.out, centred: smooth(0.64, 0.8, p) * (1 - smooth(1, 1.7, p)) };
+    }
   }
 
   /**
@@ -777,30 +746,14 @@ export class World {
     return compiled;
   }
 
-  /** Sends a set's textures to the graphics card, one at a time: left until they are first seen, they would all go at once. */
-  private async upload(object: Object3D) {
-    const found = new Set<Texture>();
-    object.traverse((o) => {
-      const material = (o as Mesh).material as (Material & { uniforms?: Record<string, { value: unknown }> }) | undefined;
-      if (!material) return;
-      for (const value of [...Object.values(material), ...Object.values(material.uniforms ?? {}).map((uniform) => uniform.value)]) {
-        if (value instanceof CanvasTexture) found.add(value);
-      }
-    });
-    for (const texture of found) {
-      this.renderer.initTexture(texture);
-      await breath();
-    }
-  }
-
   /** Compiles the finishing passes, and the room the metal reflects. Left alone, each would hold up the page when first drawn. */
-  private async prepare(room: Scene) {
+  private async prepare(room?: Scene) {
     const { renderer, camera, bloom, lensPass } = this;
     const plane = new PlaneGeometry().deleteAttribute('normal'); // like the passes' own: with normals it would be another program
     const sheets = (materials: Material[]) => new Scene().add(...materials.map((material) => new Mesh(plane, material)));
     const target = new WebGLRenderTarget(1, 1, { type: HalfFloatType });
     renderer.setRenderTarget(target);
-    const compiled = [renderer.compileAsync(room, camera)];
+    const compiled: Promise<unknown>[] = room ? [renderer.compileAsync(room, camera)] : [];
     if (bloom) compiled.push(renderer.compileAsync(sheets([bloom.materialHighPassFilter, ...bloom.separableBlurMaterials, bloom.compositeMaterial, bloom.blendMaterial]), camera));
     renderer.setRenderTarget(null);
     if (lensPass) compiled.push(renderer.compileAsync(sheets([lensPass.material]), camera)); // the last pass draws to the screen
@@ -809,8 +762,9 @@ export class World {
     target.dispose();
   }
 
-  /** Gets the opening ready to draw, in steps short enough for the page to stay responsive. Call `resize()` first. */
-  async warm() {
+  /** The room that the other sets' metal reflects. The car has its forest. */
+  private async furnish() {
+    if (this.scene.environment) return;
     const room = new RoomEnvironment();
     await this.prepare(room);
     await breath();
@@ -819,7 +773,38 @@ export class World {
     pmrem.dispose();
     room.dispose();
     await breath();
-    await this.compile(0);
+  }
+
+  /** Gets the opening ready to draw, behind the loader. Call `resize()` first. */
+  async warm(opening: boolean, adapt: boolean, ratio: number, done: (share: number) => void) {
+    if (!opening) return done(0.4); // it isn't needed first: see main.ts
+    await this.prepare();
+    done(0.3);
+    await this.next(() => false, true);
+    done(0.8);
+    // what the paint reflects, and the first use of everything else, is worked out as it is drawn: here, not on the way
+    for (const [play, share] of [[0, 0], [4.4, 0], [4.5, 0.35], [4.5, 0.6]]) {
+      this.frame(share * this.script.car.share, 0, 0, play);
+      await breath();
+    }
+    done(0.9);
+    // a test drive. The first seconds are the fastest, so they had better start at a level this device can hold
+    // (waiting for each picture makes it slower than it is in the film, by about a third)
+    for (let step = 0; adapt && step < 2 && this.quality > 0 && this.drive() > 32; step++) this.soften(ratio);
+    done(0.97);
+  }
+
+  /** How long one picture of the chase takes, in milliseconds. */
+  private drive(): number {
+    const gl = this.renderer.getContext();
+    const pixel = new Uint8Array(4);
+    let from = 0;
+    for (let i = 0; i < 6; i++) {
+      this.frame(0, 0, 0, 1.5 + i / 60);
+      gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, pixel); // waits until it is really drawn
+      if (i === 1) from = performance.now(); // the first ones also carry what is left of the building
+    }
+    return (performance.now() - from) / 4;
   }
 
   /**
@@ -827,6 +812,7 @@ export class World {
    * A set joins the film once it is compiled, so the first pass through a chapter doesn't stutter.
    */
   async fill(logos: Sheet | null, stopped: () => boolean) {
+    await this.furnish();
     if (logos) {
       const texture = new CanvasTexture(logos.canvas);
       texture.colorSpace = SRGBColorSpace;
@@ -837,18 +823,42 @@ export class World {
     while (this.later.length) {
       await breath();
       if (stopped()) return;
-      const queue = this.later;
-      const next = queue.shift();
-      if (!next) break;
-      const object = next.make();
-      for (const u of next.moments) await this.compile(u, object);
-      await this.upload(object);
-      if (stopped()) return;
-      // turned on its side in the meantime: this one was framed for the old shape
-      if (queue !== this.later) this.strike(object);
-      else this.show(object, next.from, next.to);
+      await this.next(stopped);
     }
     this.filled = true;
+  }
+
+  /** Makes the next set in line and puts it in the film. */
+  private async next(stopped: () => boolean, hurry = false) {
+    const queue = this.later;
+    const next = queue.shift();
+    if (!next) return;
+    const object = next.make();
+    // behind the loader nobody is waiting for the page to answer, so the shaders are compiled while the pictures go over
+    const compiled = hurry ? next.moments.map((u) => this.compile(u, object)) : [];
+    if (!hurry) for (const u of next.moments) await this.compile(u, object);
+    await this.upload(object, hurry);
+    await Promise.all(compiled);
+    if (stopped()) return;
+    // turned on its side in the meantime: this one was framed for the old shape
+    if (queue !== this.later) this.strike(object);
+    else this.show(object, next.from, next.to);
+  }
+
+  /** Sends a set's textures to the graphics card, one at a time: left until they are first seen, they would all go at once. */
+  private async upload(object: Object3D, hurry: boolean) {
+    const found = new Set<Texture>();
+    object.traverse((o) => {
+      const material = (o as Mesh).material as (Material & { uniforms?: Record<string, { value: unknown }> }) | undefined;
+      if (!material) return;
+      for (const value of [...Object.values(material), ...Object.values(material.uniforms ?? {}).map((uniform) => uniform.value)]) {
+        if (value instanceof CanvasTexture) found.add(value);
+      }
+    });
+    for (const texture of found) {
+      this.renderer.initTexture(texture);
+      if (!hurry) await breath();
+    }
   }
 }
 
@@ -865,29 +875,137 @@ const sizeOf = new Vector3();
 const work = new Matrix4();
 const screenOf = new Matrix4();
 
-/** The glass: streaks outward when the camera moves fast, plus a vignette and a touch of fringing. */
+/** Night over the whole picture, drawn last. */
+function shade() {
+  const mesh = new Mesh(
+    new PlaneGeometry(2, 2),
+    new ShaderMaterial({
+      uniforms: { uDark: { value: 0 } },
+      transparent: true,
+      depthTest: false,
+      depthWrite: false,
+      vertexShader: 'void main() { gl_Position = vec4(position.xy, 0.0, 1.0); }',
+      fragmentShader: 'uniform float uDark; void main() { gl_FragColor = vec4(0.0, 0.0, 0.0, uDark); }',
+    }),
+  );
+  mesh.frustumCulled = false;
+  mesh.renderOrder = 999;
+  return mesh;
+}
+
+/** Out of focus: every point of light becomes a disc. Worked out at half size, which nobody can tell from the real thing. */
+class Soft extends Pass {
+  much = 0;
+  /** Fewer and bigger steps when not. */
+  fine = true;
+  private size = new Vector2(1, 1);
+  private half = new WebGLRenderTarget(1, 1, { type: HalfFloatType });
+  private quad: FullScreenQuad;
+  private disc = new ShaderMaterial({
+    uniforms: { tDiffuse: { value: null as Texture | null }, uReach: { value: new Vector2() }, uStep: { value: 1 }, uCount: { value: 44 } },
+    vertexShader: 'varying vec2 vUv; void main() { vUv = uv; gl_Position = vec4(position.xy, 0.0, 1.0); }',
+    fragmentShader: /* glsl */ `
+      uniform sampler2D tDiffuse; uniform vec2 uReach; uniform float uStep; uniform int uCount;
+      varying vec2 vUv;
+      void main() {
+        vec3 sum = vec3(0.0); float all = 0.0;
+        float turn = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453) * 0.7;
+        int count = uStep > 0.5 ? uCount : 9;
+        for (int i = 0; i < 44; i++) {
+          if (i >= count) break;
+          float r = sqrt((float(i) + 0.5) / float(count)), a = float(i) * 2.39996 + turn;
+          vec3 c = texture2D(tDiffuse, vUv + vec2(cos(a), sin(a)) * r * uReach).rgb;
+          float w = 1.0 + 2.5 * smoothstep(0.7, 2.0, max(c.r, c.g)); // bright points win, as they do in a lens
+          sum += c * w; all += w;
+        }
+        gl_FragColor = vec4(sum / all, 1.0);
+      }`,
+    depthTest: false,
+    depthWrite: false,
+  });
+
+  constructor() {
+    super();
+    this.quad = new FullScreenQuad(this.disc);
+  }
+  override setSize(width: number, height: number) {
+    this.size.set(width, height);
+  }
+  override render(renderer: WebGLRenderer, write: WebGLRenderTarget, read: WebGLRenderTarget) {
+    const { tDiffuse, uReach, uStep } = this.disc.uniforms;
+    const wide = read.height / read.width;
+    const share = this.fine ? 2 : 3;
+    this.half.setSize(Math.ceil(this.size.x / share), Math.ceil(this.size.y / share)); // does nothing when it is that size already
+    this.disc.uniforms.uCount.value = this.fine ? 44 : 26;
+    tDiffuse.value = read.texture;
+    uStep.value = 1;
+    uReach.value.set(wide, 1).multiplyScalar(this.much * 0.034);
+    renderer.setRenderTarget(this.half);
+    this.quad.render(renderer);
+    // and once more, a little, which hides the steps
+    tDiffuse.value = this.half.texture;
+    uStep.value = 0;
+    uReach.value.multiplyScalar(0.22);
+    renderer.setRenderTarget(write);
+    this.quad.render(renderer);
+  }
+  override dispose() {
+    this.half.dispose();
+    this.disc.dispose();
+    this.quad.dispose();
+  }
+}
+
+/** What stays sharp, drawn over the rest once that is out of focus. */
+class Near extends Pass {
+  constructor(private stage: Scene, private eye: PerspectiveCamera) {
+    super();
+    this.needsSwap = false;
+  }
+  override render(renderer: WebGLRenderer, _write: WebGLRenderTarget, read: WebGLRenderTarget) {
+    const { background } = this.stage;
+    const auto = renderer.autoClear;
+    renderer.autoClear = false;
+    this.stage.background = null;
+    this.eye.layers.set(NEAR);
+    renderer.setRenderTarget(read);
+    renderer.clearDepth();
+    renderer.render(this.stage, this.eye);
+    this.eye.layers.set(0);
+    this.stage.background = background;
+    renderer.autoClear = auto;
+  }
+}
+
+/** The glass: streaks outward when the camera or the car goes fast, plus a vignette and a touch of fringing. */
 const lens = {
   name: 'Lens',
-  uniforms: { tDiffuse: { value: null }, uSpeed: { value: 0 } },
+  uniforms: { tDiffuse: { value: null }, uSpeed: { value: 0 }, uRush: { value: 0 }, uCentre: { value: new Vector2(0.5, 0.5) } },
   vertexShader: /* glsl */ `varying vec2 vUv; void main() { vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
   fragmentShader: /* glsl */ `
     uniform sampler2D tDiffuse;
-    uniform float uSpeed;
+    uniform float uSpeed, uRush;
+    uniform vec2 uCentre;
     varying vec2 vUv;
     void main() {
       vec2 out_ = vUv - 0.5;
       float edge = dot(out_, out_);
       vec3 sum = vec3(0.0);
       float jitter = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
-      float reach = uSpeed * 0.16 * smoothstep(0.0, 0.3, edge);
-      for (int i = 0; i < 8; i++) {
-        float s = (float(i) + jitter) / 8.0;
-        sum += texture2D(tDiffuse, vUv - out_ * reach * s).rgb;
+      int taps = uSpeed + uRush > 0.004 ? 10 : 1;
+      // away from the middle of the picture, or from the car, which itself stays sharp
+      vec2 from = vUv - uCentre;
+      vec2 reach = out_ * uSpeed * 0.16 * smoothstep(0.0, 0.3, edge) + from * uRush * 0.2 * smoothstep(0.2, 0.62, length(from * vec2(1.0, 1.25)));
+      for (int i = 0; i < 10; i++) {
+        if (i >= taps) break;
+        float s = (float(i) + jitter) / 10.0;
+        sum += texture2D(tDiffuse, vUv - reach * s).rgb;
       }
-      vec3 color = sum / 8.0;
+      vec3 color = sum / float(taps);
       float fringe = edge * 0.006;
-      color.r = mix(color.r, texture2D(tDiffuse, vUv - out_ * fringe).r, 0.6);
-      color.b = mix(color.b, texture2D(tDiffuse, vUv + out_ * fringe).b, 0.6);
+      float still = 0.6 * (1.0 - smoothstep(0.0, 0.012, length(reach))); // where it streaks, a sharp fringe would be a ghost
+      color.r = mix(color.r, texture2D(tDiffuse, vUv - out_ * fringe).r, still);
+      color.b = mix(color.b, texture2D(tDiffuse, vUv + out_ * fringe).b, still);
       color *= 1.0 - smoothstep(0.12, 0.62, edge) * 0.55;
       gl_FragColor = vec4(color, 1.0);
     }`,

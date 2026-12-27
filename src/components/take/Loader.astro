@@ -1,0 +1,55 @@
+---
+import { site } from '../../site.config';
+
+/**
+ * A rev counter over the page while the film gets ready. The needle follows the real steps (main.ts sets `--loaded`),
+ * and CSS moves it, so it keeps going while the browser is busy building the car. It is only there in the take: without
+ * the film there is nothing to wait for. The styles are in take.css.
+ */
+const LAST = 6; // thousand a minute, as on a diesel
+const FROM = -130; // degrees from straight up
+const SWEEP = 260;
+const turn = (share: number) => FROM + SWEEP * share;
+const at = (degrees: number, r: number) => {
+  const a = ((degrees - 90) * Math.PI) / 180;
+  return [100 + Math.cos(a) * r, 100 + Math.sin(a) * r].map((v) => v.toFixed(2));
+};
+const arc = (from: number, to: number, r: number) => {
+  const [x0, y0] = at(turn(from), r);
+  const [x1, y1] = at(turn(to), r);
+  return `M${x0} ${y0}A${r} ${r} 0 ${SWEEP * (to - from) > 180 ? 1 : 0} 1 ${x1} ${y1}`;
+};
+const ticks = Array.from({ length: LAST * 5 + 1 }, (_, i) => {
+  const major = i % 5 === 0;
+  const [x1, y1] = at(turn(i / (LAST * 5)), 88);
+  const [x2, y2] = at(turn(i / (LAST * 5)), major ? 77 : 82.5);
+  return { x1, y1, x2, y2, major, red: i / 5 >= 5 };
+});
+---
+
+<div class="loader" data-loader role="progressbar" aria-label="Loading the opening" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+  <div class="loader__dial">
+    <svg viewBox="0 0 200 200" aria-hidden="true">
+      <circle class="loader__rim" cx="100" cy="100" r="96"></circle>
+      <path class="loader__red" d={arc(5 / LAST, 1, 88)}></path>
+      {ticks.map(({ x1, y1, x2, y2, major, red }) => <line class:list={['loader__tick', { major, red }]} x1={x1} y1={y1} x2={x2} y2={y2} />)}
+      {
+        Array.from({ length: LAST + 1 }, (_, i) => {
+          const [x, y] = at(turn(i / LAST), 65);
+          return <text class:list={{ red: i >= 5 }} x={x} y={y}>{i}</text>;
+        })
+      }
+      <text class="loader__unit" x="100" y="68">1/min × 1000</text>
+      <text class="loader__percent" x="100" y="150" data-percent>0%</text>
+      <text class="loader__plate" x="100" y="172">{site.driver.plate}</text>
+    </svg>
+    <i class="loader__needle"></i>
+    <i class="loader__cap"></i>
+  </div>
+</div>
+<script is:inline>
+  // Whatever happens to the film, the page isn't covered for longer than this.
+  window.setTimeout(function () {
+    if (!document.documentElement.classList.contains('rolling')) document.documentElement.classList.add('waived');
+  }, 12000);
+</script>

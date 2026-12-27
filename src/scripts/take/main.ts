@@ -8,6 +8,7 @@ import '../admits';
 import { showStatus } from '../../lib/up-next';
 import { tripStatus } from '../../lib/tours';
 import { drawLogos } from './logos';
+import { PLAY, SPEAK } from './slide';
 import type { Pin, Quality, Script, World } from './world';
 
 const root = document.documentElement;
@@ -74,6 +75,13 @@ const tests = all('[data-test]');
 const end = one('[data-end]');
 const blackout = one('[data-blackout]');
 
+/** Seconds of the opening that have played. It starts by itself, and the words wait for it (see slide.ts). */
+let played = 0;
+/** Starts it again, for "Roll it again". */
+const replay = () => {
+  if (root.classList.contains('rolling')) played = 0;
+};
+
 /** The words on screen right now, so labels in the scene can keep clear of them. */
 let spoken: DOMRect | null = null;
 let speaking: HTMLElement | null = null;
@@ -84,7 +92,8 @@ function words(u: number) {
   stages.forEach((stage, i) => stage?.classList.toggle('is-live', i === scene));
   let now: HTMLElement | null = null;
   for (const beat of beats) {
-    if (beat.el.classList.toggle('on', beat.scene === scene && p >= beat.from && p <= beat.to)) now = beat.el;
+    const early = scene === 0 && played < SPEAK && !root.classList.contains('waived');
+    if (beat.el.classList.toggle('on', beat.scene === scene && p >= beat.from && p <= beat.to && !early)) now = beat.el;
   }
   if (now !== speaking) {
     speaking = now;
@@ -114,6 +123,7 @@ function film() {
   const road = sections.findIndex((s) => s.id === 'road');
   const roadEl = sections[road];
   const roadData = one('#road-data')?.textContent;
+  const share = Number(sections[0].dataset.car);
 
   const script: Script = {
     scenes: sections.map((s) => s.dataset.scene ?? 'top'),
@@ -121,7 +131,8 @@ function film() {
     photos: all('[data-photo]').map((el, i) => ({ at: Number(el.dataset.photo), ratio: Number(prints[i].dataset.w) / Number(prints[i].dataset.h) })),
     tools: tools.length,
     song: one('#music')?.dataset.record ?? '',
-    road: roadData && roadEl ? { ...JSON.parse(roadData), from: Number(roadEl.dataset.from), to: Number(roadEl.dataset.to), drift: Number(roadEl.dataset.drift) } : null,
+    road: roadData && roadEl ? { ...JSON.parse(roadData), from: Number(roadEl.dataset.from), to: Number(roadEl.dataset.to) } : null,
+    car: { ...JSON.parse(one('#car-data')?.textContent ?? '{}'), share },
     run: run ? [run.from, run.to] : [0.45, 0.76],
   };
 
@@ -135,6 +146,8 @@ function film() {
   let height = 0;
   const pointer = { x: 0, y: 0, sx: 0, sy: 0 };
   const forced = new URLSearchParams(location.search).get('quality'); // ?quality=0|1|2 pins the level, for testing
+  let stopped: number | null = null; // stopAt(2.5) in the console holds the opening at that second, while developing
+  if (import.meta.env.DEV) Object.assign(window, { stopAt: (second: number | null) => (stopped = second) });
 
   /** The canvas ignores the few pixels a phone's address bar takes and gives back. */
   const fit = () => {
@@ -179,7 +192,7 @@ function film() {
       if (opacity > 0) el.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px)`;
     };
     tools.forEach((el, i) => label(el, w.spot(w.tools[i]), scene === run?.scene && u - scene > 0.74, 1.6, 17));
-    if (w.town) for (const { el, at } of towns) label(el, w.spot(w.town(at)), scene === road && u - scene > (script.road?.drift ?? 0) * 1.3, 2, 90);
+    if (w.town) for (const { el, at } of towns) label(el, w.spot(w.town(at)), scene === road && u - scene > 0.1, 2, 90);
   };
 
   /* Step the quality down if this device can't hold a steady picture. Some are held to 30 frames a second
@@ -210,7 +223,14 @@ function film() {
     const ms = now - before;
     before = now;
     const dt = Math.min(0.1, ms / 1000);
-    const target = place();
+    let target = place();
+    if (world) {
+      // the opening plays by itself up to its resting frame. A visitor who scrolls sooner sees the rest of it quickly, then goes on from there
+      if (target >= share) played = Math.max(played, PLAY);
+      played += dt * (played < PLAY && target > 0.004 ? 2.5 : 1);
+      if (stopped !== null) played = stopped;
+      if (played < PLAY) target = 0;
+    }
     const was = u;
     // a long jump (a chapter link, the End key) is a cut; anything else is a glide
     if (Math.abs(target - u) > 0.9) u = target;
@@ -219,12 +239,13 @@ function film() {
     speed += (clamp(rate * 1.6, -1, 1) - speed) * (1 - Math.exp(-dt * 6));
     pointer.sx += (pointer.x - pointer.sx) * (1 - Math.exp(-dt * 3));
     pointer.sy += (pointer.y - pointer.sy) * (1 - Math.exp(-dt * 3));
-    chrome(target);
-    words(target);
+    const page = place();
+    chrome(page);
+    words(page);
     if (!world) return;
     watch(ms); // before drawing: a change of resolution clears the canvas
     world.point(pointer.sx, pointer.sy);
-    world.frame(u, speed, (now - started) / 1000);
+    world.frame(u, speed, (now - started) / 1000, played);
     pins(Math.floor(u));
   };
 
@@ -256,9 +277,18 @@ function film() {
     if (beat && !beat.el.classList.contains('on')) scrollToMoment(beat.scene, (beat.from + beat.to) / 2);
   });
 
-  /* The words come first, over a still of the opening (.plate). three.js is fetched meanwhile, the opening is built and
-     takes the still's place, and the rest of the film is built behind it. */
+  /* A rev counter covers the page (Loader.astro) while three.js is fetched and the opening is built. Then the opening
+     plays, and the rest of the film is built once it has. */
+  const loader = one('[data-loader]');
+  const loaded = (part: number) => {
+    loader?.style.setProperty('--loaded', String(part));
+    const percent = Math.round(part * 100);
+    loader?.setAttribute('aria-valuenow', String(percent));
+    const text = loader?.querySelector('[data-percent]');
+    if (text) text.textContent = `${percent}%`;
+  };
   const arriving = import('./world');
+  arriving.then(() => loaded(0.25)).catch(() => {});
   /** The next frame, or soon after in a background tab, which has none. */
   const drawn = () =>
     new Promise<void>((resolve) => {
@@ -284,7 +314,8 @@ function film() {
       await drawn();
       const [w, h] = [width, height];
       made.resize(w, h, window.devicePixelRatio);
-      await made.warm();
+      const opening = place() < share * 0.5;
+      await made.warm(opening, forced === null, window.devicePixelRatio, (part) => loaded(0.25 + part * 0.75));
 
       const fill = async () => {
         // the corridor's signs are a bonus: without them the film still runs
@@ -292,17 +323,24 @@ function film() {
         await made.fill(logos, () => lost);
         whole = !lost;
       };
-      const opening = place() < 0.15;
       if (!opening) await fill(); // already further in: that part isn't there yet
       if (lost) return;
       if (w !== width || h !== height) made.resize(width, height, window.devicePixelRatio);
       u = place();
       // the first frame is a slow one, so it is drawn before the fade starts
-      made.frame(u, 0, (performance.now() - started) / 1000);
+      // already past the opening, or already reading: the loader gives up after a while (Loader.astro)
+      if (!opening || root.classList.contains('waived')) played = PLAY;
+      made.frame(u, 0, (performance.now() - started) / 1000, played);
+      loaded(1);
+      await new Promise((resolve) => window.setTimeout(resolve, 260)); // the needle gets there
+      if (lost) return;
+      before = performance.now();
       world = made;
       await drawn();
       if (lost) return;
       root.classList.add('rolling');
+      // building the rest would make the opening stutter
+      while (opening && played < PLAY && !lost) await new Promise((resolve) => window.setTimeout(resolve, 100));
       if (opening) await fill();
     } catch (error) {
       if (lost) return;
@@ -317,7 +355,7 @@ function film() {
 /** Fall back to the plain document, keeping the reader's chapter. */
 function still() {
   const id = sections[Math.max(0, current)]?.id;
-  root.classList.remove('take', 'rolling');
+  root.classList.remove('take', 'rolling', 'waived');
   all('.poster, .print, .tag').forEach((el) => el.removeAttribute('style'));
   measure();
   if (id && id !== 'top') document.getElementById(id)?.scrollIntoView();
@@ -366,7 +404,10 @@ document.addEventListener('click', (event) => {
     heading?.setAttribute('tabindex', '-1');
     heading?.focus({ preventScroll: true });
     // focusing a title rolls the film to the middle of its words (see focusin); the opening starts at the very top
-    if (scene === 0) window.scrollTo({ top: 0, behavior: 'instant' });
+    if (scene === 0) {
+      window.scrollTo({ top: 0, behavior: 'instant' });
+      replay();
+    }
     window.setTimeout(() => (blackout.style.opacity = '0'), 90);
   }, 280);
 });

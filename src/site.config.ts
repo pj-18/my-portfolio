@@ -131,7 +131,7 @@ export const site = {
     "I'm [PJ|violet]. Seven years of building web apps and the tests that keep them honest, with [React|cyan], [SQL|cobalt], [Playwright|red] and [Cypress|green]. Laptop shut, *lights down*.",
 
   /**
-   * You, at the wheel of the Polo that slides into "On the road" on the home page. Any CSS hex colour
+   * You, at the wheel of the Polo that opens the home page. Any CSS hex colour
    * works; set `glasses` to null to take them off. The car itself is made in src/scripts/take/polo.ts.
    */
   driver: {

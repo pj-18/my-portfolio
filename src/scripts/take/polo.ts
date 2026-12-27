@@ -56,6 +56,10 @@ export interface Polo {
   /** Where the rear wheels touch the ground, and the lamps, in metres. */
   rear: Vector3[];
   lamps: Vector3[];
+  /** And the brake lights. */
+  tails: Vector3[];
+  /** Changes what the paint and the glass reflect. */
+  mirror(env: Texture, strength: number): void;
 }
 
 /** Flash Red. Volkswagen publishes no screen colour for it, so this one is set until the film's red measures the same as a photo of the real paint. */
@@ -511,7 +515,7 @@ function paintwork(size: number) {
   // where the bumpers join the wings, and the bonnet's edge
   gap([side(1.53, 0.665), side(1.45, 0.65), side(1.36, 0.6)]);
   gap([side(-1.62, 0.62), side(-1.74, 0.72), back(0.7, 0.735), back(0, 0.735)]);
-  gap([back(0.5, 1.05), back(0.52, 0.735)]);
+  gap([back(0.512, 0.79), back(0.52, 0.735)]);
   const flap = Array.from({ length: 25 }, (_, i): Spot => side(-1.47 + Math.cos((i / 12) * Math.PI) * 0.075, 0.9 + Math.sin((i / 12) * Math.PI) * 0.072));
   line(flap, '#5e0408', PAINT, 0.004);
 
@@ -519,11 +523,18 @@ function paintwork(size: number) {
   const tail: Spot[] = [back(0.47, 0.985), back(0.55, 1.03), side(-1.78, 1.04), side(-1.61, 1.03), side(-1.575, 0.97), side(-1.66, 0.81), back(0.7, 0.775), back(0.52, 0.775)];
   fill(tail, '#5a0408', GLOSS, 0.004);
   fill([back(0.53, 0.95), back(0.6, 0.985), back(0.72, 0.985), back(0.72, 0.86), back(0.55, 0.85)], '#a80d12', GLOSS);
+  // fine ribs in the red, and a dark line round the lamp
+  for (let y = 0.862; y < 0.93; y += 0.011) line([back(0.625, y), back(0.71, y)], '#7a070b', GLOSS, 0.003);
+  line([...tail, tail[0]], '#200204', PLASTIC, 0.005);
   fill([back(0.54, 0.83), back(0.71, 0.835), back(0.71, 0.795), back(0.545, 0.795)], '#b9a9a6', GLOSS);
   light([back(0.54, 0.945), back(0.61, 0.975), back(0.71, 0.975), back(0.71, 0.935), back(0.62, 0.935), back(0.61, 0.87), back(0.555, 0.865)], 'rgb(255,16,8)', 0.02);
   fill([back(0, 0.655), back(0.3, 0.655), back(0.33, 0.5), back(0, 0.5)], '#1a0305', PLASTIC);
   fill([back(0, 0.33), back(0.5, 0.33), back(0.62, 0.26), back(0.6, 0.14), back(0, 0.14)], '#0b0b0b', PLASTIC);
   fill([back(0.56, 0.4), back(0.72, 0.405), back(0.72, 0.375), back(0.56, 0.37)], '#8c0a0e', GLOSS);
+  // the bumper's fold, and ribs in the black below it
+  line([back(0, 0.462), back(0.45, 0.462), back(0.66, 0.475)], '#7d060c', PAINT, 0.005);
+  line([back(0, 0.335), back(0.5, 0.335), back(0.625, 0.262)], '#7d060c', PAINT, 0.005);
+  for (const z of [0.1, 0.22, 0.34]) line([back(z, 0.3), back(z * 1.04, 0.16)], '#1d1d20', GLOSS, 0.008);
 
   /* the wheel arches are holes */
   for (const axle of [AXLE.front, AXLE.rear]) {
@@ -905,6 +916,14 @@ export function makePolo(look: Driver, env: Texture, size: number): Polo {
   const rest = aside(dark);
   add(mergeGeometries([rest, turned(rest), limb(V(-1.33, 1.43, 0), V(-1.39, 1.57, 0), 0.004).toNonIndexed(), ...[[0.06, 0.56], [-0.56, -0.02]].map(([a, b]) => limb(onScreen(a, 1.035, 0.016), onScreen(b, 1.05, 0.012), 0.006).toNonIndexed())]), trim);
 
+  // the back: a wiper, a brake light under the spoiler, and two tailpipes on the left
+  add(limb(V(-1.845, 1.105, 0), V(-1.778, 1.165, 0.33), 0.0065), trim);
+  add(box(0.012, 0.014, 0.3, -1.697, 1.376, 0), new MeshStandardMaterial({ color: 0x300204, emissive: 0xff1208, emissiveIntensity: 1.1, roughness: 0.3, envMap: env }));
+  const pipes = [-0.47, -0.395].map((z) => new CylinderGeometry(0.031, 0.031, 0.13, 28, 1, true).rotateZ(Math.PI / 2).translate(-1.93, 0.2, z));
+  const chrome = lit(0xdfe3e6, 0.16, 1, 1.4);
+  chrome.side = DoubleSide;
+  add(mergeGeometries(pipes), chrome);
+
   // the bonnet's shut line, laid in a groove's place: the third row in from the edge
   const rows = tub.attributes.position.count / (COUNT + 1);
   const seam: Vector3[] = [];
@@ -1023,7 +1042,7 @@ export function makePolo(look: Driver, env: Texture, size: number): Polo {
   const DRIVER = 0.36;
   const dress = (color: string | number, rough: number) => {
     const m = lit(color, rough, 0, 1.5);
-    m.emissive = new Color(color).multiplyScalar(0.05); // the cabin is dark: a little of their own light
+    m.emissive = new Color(color).multiplyScalar(0.12); // the cabin is dark: a little of their own light
     return m;
   };
   const driver = makeDriver(look, dress);
@@ -1045,6 +1064,10 @@ export function makePolo(look: Driver, env: Texture, size: number): Polo {
   body.add(wheelAt);
 
   tame(group);
+  const shiny = new Map<MeshStandardMaterial, number>();
+  group.traverse((o) => {
+    if (o instanceof Mesh && o.material instanceof MeshStandardMaterial && o.material.envMap) shiny.set(o.material, o.material.envMapIntensity);
+  });
 
   let held = NaN;
   const hands = [V(0, 0, 0), V(0, 0, 0)];
@@ -1071,5 +1094,12 @@ export function makePolo(look: Driver, env: Texture, size: number): Polo {
     },
     rear: [V(AXLE.rear, 0.05, -AXLE.track), V(AXLE.rear, 0.05, AXLE.track)],
     lamps: [V(1.62, 0.712, -0.715), V(1.62, 0.712, 0.715)],
+    tails: [V(-1.93, 0.92, -0.66), V(-1.93, 0.92, 0.66)],
+    mirror(next, strength) {
+      shiny.forEach((shine, material) => {
+        material.envMap = next;
+        material.envMapIntensity = shine * strength;
+      });
+    },
   };
 }

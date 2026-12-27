@@ -1,6 +1,7 @@
 ---
 import Base from '../layouts/Base.astro';
 import JsonLd from '../components/JsonLd.astro';
+import Loader from '../components/take/Loader.astro';
 import Chrome from '../components/take/Chrome.astro';
 import Opening from '../components/take/Opening.astro';
 import DayJob from '../components/take/DayJob.astro';
@@ -45,7 +46,7 @@ const profile = {
 
 <Base skip="#work" take>
   <JsonLd data={profile} />
-  <div class="plate" aria-hidden="true"></div>
+  <Loader />
   <canvas class="lens" data-lens aria-hidden="true"></canvas>
   <Chrome />
   <main class="reel-one">

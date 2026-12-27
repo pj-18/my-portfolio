@@ -6,12 +6,12 @@ The home page is **one take**: a single camera move that follows a line of light
 
 | Chapter | What the light does |
 | --- | --- |
-| Opening | It comes out of a camera iris, and the camera goes in through it. |
+| Opening | PJ's Flash Red Polo, chased down a forest road until it slides, time slows and the mud hangs in the air. Then through a drop of water into the rain, a look at PJ at the wheel, and dark. The light starts here: it comes out of a camera iris, and the camera goes in through it. |
 | The day job | A flaky red signal in a corridor of code. As the tests pass, it settles and the walls turn green. Then it climbs out into the cinema. |
 | The film diary | Down the aisle, past the latest films from Letterboxd, and it burns a hole in the screen for the camera to follow it through. |
 | The darkroom | It bends round to become the drying line. Photos develop as they reach the middle; tap one to open it. |
 | The soundtrack | It drops off the end of the drying line and becomes the groove on a record: top artists and songs from Last.fm (left out until there is data). |
-| On the road | It runs down a forest track beside PJ's Flash Red Polo, which slides past in slow motion with PJ at the wheel. Then it goes through a drop of water and draws the latest trip's real route over the hills, day by day. |
+| On the road | It drops into the hills and draws the latest trip's real route, day by day. |
 | Fin. | Back to the iris, which closes. |
 
 See [The one-take page](#the-one-take-page) for how it works.
@@ -58,7 +58,6 @@ npm run dev        # http://localhost:4321
 | `npm run build:offline` | Builds from the saved data without touching the network. |
 | `npm run preview` | Serves `dist/` locally. |
 | `npm run check` | Type-checks everything. |
-| `npm run stills` | Photographs the home page's opening for the still shown while it loads (needs Chrome and a running `npm run dev`). |
 | `npm run photos:placeholders` | Repaints the placeholder photos (never overwrites existing files). |
 | `npm run tours:roads` | Looks up the driving route for each trip day that has none yet (`-- --all` redoes every day). |
 
@@ -66,12 +65,13 @@ npm run dev        # http://localhost:4321
 
 - **It's a normal document first.** Each chapter in `src/components/take/` is ordinary HTML. With reduced motion, data saver, no WebGL 2 or no JavaScript, that's what you get: a plain, stacked page with the same content. If the film fails to start, or the graphics context is lost, the page falls back to it.
 - **Timing is in the markup.** `data-beat="0.18 0.42"` shows a passage between 18% and 42% of its chapter; `--len` is the chapter's length in screens. The number of posters, photos and days sets the rest.
-- **The film is in `src/scripts/take/`**: `track.ts` is the camera's path, `thread.ts` the line of light, `sets.ts` the places, `rally.ts` the forest with the car in it (`polo.ts` the car and its driver, `slide.ts` how it moves), `world.ts` puts them together, and `main.ts` connects them to the page. It uses [three.js](https://threejs.org) (about 730 kB with the film), fetched while the words are already on screen.
-- **The slide runs on scrolling, not on time.** Where the car is, and every clod of mud, is worked out from how far you have scrolled, so it all hangs in the air when you stop and flies back when you scroll up. The car is modelled in code, from a Polo's measurements and photos of PJ's own: there is no model file. The idea of going from slow motion into a drop comes from [a three.js clip by Tushar](https://x.com/threejs/status/2136617940510548213); nothing in the scene is taken from it.
-- **It starts with a still.** The opening's first frame is a picture (`src/assets/take/`) behind the words, until the live scene fades in over it. Only the opening is built before that; `fill()` in `world.ts` makes the other sets one by one while it plays. After changing how the opening looks, run `npm run stills` with the dev server running.
+- **The film is in `src/scripts/take/`**: `track.ts` is the camera's path, `thread.ts` the line of light, `sets.ts` the places, `rally.ts` the opening's forest with the car in it (`polo.ts` the car and its driver, `slide.ts` what happens when), `world.ts` puts them together, and `main.ts` connects them to the page. It uses [three.js](https://threejs.org) (about 730 kB with the film), fetched behind the loader.
+- **The opening starts by itself, then scrolling takes over.** The first four seconds play on their own. From the resting frame on, the camera follows the scroll, and it all runs backwards when you scroll up; in the rain the road keeps moving. `moment()` in `slide.ts` turns "seconds played" and "how far scrolled" into every number the picture needs, so the timing is in one place, and tested. The car stays put and the road streams past it. While developing, `stopAt(2.5)` in the browser's console holds the opening at that second (`stopAt(null)` lets it go).
+- **Credit:** the opening's shots, their order and their timing follow [a three.js clip by Tushar](https://x.com/threejs/status/2136617940510548213). The scene itself is made here, and nothing is taken from it: the car is modelled in code, from a Polo's measurements and photos of PJ's own, and there is no model file.
+- **It starts with a rev counter** (`Loader.astro`). The needle follows the real steps: the film's code, the car and forest, the shaders, the first picture. Whatever happens, it lifts after 12 seconds: the words then show on a dark page, and the film joins them when it is ready. Only the opening is built behind it; `fill()` in `world.ts` makes the other sets one by one once it has played.
 - **Posters and photos are real links and buttons**, laid into the scene with CSS transforms, so they can be tabbed to, clicked and read out. Tabbing to one rolls the film to it.
 - **Tall screens have their own framing**: the words sit under the picture instead of beside it, so posters, prints, logos and names are placed for that (look for `tall` in `world.ts` and `sets.ts`).
-- **Quality adapts**: phones and tablets draw as many pixels as fit a budget, up to two per CSS pixel. If frames take too long, the page lowers resolution, then drops the glow; if that turns out no faster (an iPhone in Low Power Mode is held to 30 frames a second), it goes back. `?quality=0`, `1` or `2` pins a level, which is handy for screenshots and tests.
+- **Quality adapts**: phones and tablets draw as many pixels as fit a budget, up to two per CSS pixel. A short test drive behind the loader picks the level the opening starts at. If frames still take too long, the page gives up smooth edges, then some resolution, then the glow and the blurs; if that turns out no faster (an iPhone in Low Power Mode is held to 30 frames a second), it goes back. `?quality=0`, `1` or `2` pins a level, which is handy for screenshots and tests.
 
 ## Make it yours
 
@@ -81,7 +81,7 @@ Everything personal is in this file: name, role, email, links, the about paragra
 
 - In `about`, `[word|green]`, `[word|amber]` and `[word|red]` highlight a keyword, and `*words*` sets them in italic serif.
 - `stack` lists your tools. Their logos are in `src/lib/stack.ts`, matched by name; add one there when you add a tool, or it shows its name alone. The brand logos also hang on the walls of the day-job corridor.
-- `driver` is you at the wheel in "On the road": hair, skin, shirt and glasses colours, whether there's a beard, and what the number plates say. The car's red is `FLASH_RED` in `src/scripts/take/polo.ts`.
+- `driver` is you at the wheel in the opening: hair, skin, shirt and glasses colours, whether there's a beard, and what the number plates say. The car's red is `FLASH_RED` in `src/scripts/take/polo.ts`.
 - `hideFromQuotes` takes film titles whose reviews you'd rather keep out of the one-liners ticker. Reviews are otherwise shown exactly as written on Letterboxd.
 
 ### Photos: `src/photos/`

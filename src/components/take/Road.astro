@@ -3,7 +3,6 @@ import { dayDate, dayLabel, dayPath, tripRange, tripStatus } from '../../lib/tou
 import { tourOffset, tours } from '../../lib/tours-data';
 import { bounds, type LngLat } from '../../lib/geo';
 import { safeJson, withBase } from '../../lib/util';
-import { site } from '../../site.config';
 
 /** The latest trip is the one the camera flies over. */
 const trip = tours.at(-1);
@@ -23,36 +22,23 @@ const scene = trip && {
   days: days.map((day) => ({ path: thin(dayPath(trip, day)).map(round), accent: day.accent })),
   // where the land ends, when the trip reaches the sea
   coast: beaches.map((p) => p.at).sort((a, b) => a[1] - b[1]),
-  driver: site.driver,
 };
 const towns = trip ? Object.values(trip.places).filter((p, i, all) => p.town && all.findIndex((o) => o.town === p.town) === i) : [];
 
-/** In screens of scrolling: the car sliding through the forest, then the map, which gives each day the same room. */
-const DRIFT = 3.4;
-const MAP = 1.6 + days.length * 0.95;
-const LENGTH = DRIFT + MAP;
-/** A moment in the map's part of the chapter, as progress through all of it. */
-const onMap = (p: number) => (DRIFT + p * MAP) / LENGTH;
-const drift = DRIFT / LENGTH;
-
-const FROM = onMap(0.15);
-const TO = onMap(0.985);
+const FROM = 0.15;
+const TO = 0.985;
 const step = days.length ? (TO - FROM) / days.length : 0;
 const span = (i: number) => `${(FROM + i * step).toFixed(4)} ${(FROM + (i + 0.93) * step).toFixed(4)}`;
 ---
 
 {
   trip && (
-    <section class="ch" id="road" data-scene="road" data-drift={drift.toFixed(4)} data-from={FROM.toFixed(4)} data-to={TO.toFixed(4)} style={`--len:${LENGTH.toFixed(2)}`} aria-labelledby="road-title">
+    <section class="ch" id="road" data-scene="road" data-from={FROM} data-to={TO} style={`--len:${(1.6 + days.length * 0.95).toFixed(2)}`} aria-labelledby="road-title">
       <div class="ch__stage">
-        <div class="beat" data-beat={`0 ${(drift * 0.54).toFixed(4)}`}>
+        <div class="beat" data-beat="0 0.13">
           <h2 class="title" id="road-title">On the road</h2>
-          <p class="line">My Flash Red Polo GT TDI, with me at the wheel.</p>
-        </div>
-        <div class="beat" data-beat={`${onMap(0.005).toFixed(4)} ${onMap(0.13).toFixed(4)}`}>
-          <h3 class="label__name">{trip.title}</h3>
           <p class="line">
-            {tripRange(trip)}.{' '}
+            {trip.title}, {tripRange(trip)}.{' '}
             <span data-trip-status data-start={trip.startDate} data-days={days.length} data-offset={tourOffset}>{status?.label}</span>.
           </p>
         </div>

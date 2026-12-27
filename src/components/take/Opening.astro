@@ -1,12 +1,23 @@
 ---
 import HeroWords from '../HeroWords.astro';
+import { safeJson } from '../../lib/util';
+import { site } from '../../site.config';
+
+/** In screens of scrolling: the car (which starts by itself, see src/scripts/take/slide.ts), then the lens. */
+const CAR = 3.6;
+const LENS = 1.4;
+const car = CAR / (CAR + LENS);
+/** A stretch of the car's part, as progress through the whole chapter. */
+const span = (from: number, to: number) => `${(from * car).toFixed(4)} ${(to * car).toFixed(4)}`;
 ---
 
-<section class="ch ch--opening" id="top" data-scene="top" style="--len:1.7" aria-labelledby="hero-title">
+<section class="ch ch--opening" id="top" data-scene="top" data-car={car.toFixed(4)} style={`--len:${CAR + LENS}`} aria-labelledby="hero-title">
   <div class="ch__stage">
-    <div class="beat" data-beat="0 0.5">
+    <div class="beat" data-beat={span(0, 0.11)}>
       <HeroWords />
     </div>
     <p class="cue" data-cue aria-hidden="true">Scroll to roll<i></i></p>
+    <p class="beat shot" data-beat={span(0.75, 0.93)}>My Flash Red Polo GT TDI, with me at the wheel.</p>
+    <script type="application/json" id="car-data" is:inline set:html={safeJson({ driver: site.driver })} />
   </div>
 </section>

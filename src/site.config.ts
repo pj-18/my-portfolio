@@ -130,6 +130,22 @@ export const site = {
   about:
     "I'm [PJ|violet]. Seven years of building web apps and the tests that keep them honest, with [React|cyan], [SQL|cobalt], [Playwright|red] and [Cypress|green]. Laptop shut, *lights down*.",
 
+  /**
+   * You, at the wheel of the Polo that opens the home page. Any CSS hex colour
+   * works; set `glasses` to null to take them off, and `trim` (the line round the collar) for a plain shirt.
+   * The car itself is made in src/scripts/take/polo.ts.
+   */
+  driver: {
+    hair: '#15110f',
+    skin: '#b07c5a',
+    shirt: '#1a181d',
+    trim: '#f3c22f' as string | null,
+    glasses: '#0c0c0e' as string | null,
+    beard: true,
+    /** On the car's number plates. Keep it short: a real registration number would be public. */
+    plate: 'urstruly.pj',
+  },
+
   /** The terminal in "The Day Job" runs these as passing tests. */
   tests: [
     { name: 'ships web apps people actually use', time: '7y' },

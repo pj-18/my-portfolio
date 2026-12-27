@@ -550,7 +550,8 @@ body:has(.reel-one)[data-scene='road'],
 .rail,
 .cue,
 .lens,
-.plate,
+.loader,
+.shot,
 .blackout {
   display: none;
 }
@@ -675,8 +676,7 @@ html:not(.take) .tags--towns {
   pointer-events: none;
 }
 
-.take .lens,
-.take .plate {
+.take .lens {
   position: fixed;
   z-index: 0;
   top: 0;
@@ -692,27 +692,116 @@ html:not(.take) .tags--towns {
   transition: opacity 0.6s var(--ease-out);
 }
 
-/* A still of the opening (`npm run stills`), there with the words, until the live picture has faded in over it.
-   Like the camera's view, the wide one scales with the window's height and the tall one with its width, and the
-   percentages are where world.ts puts the subject: MOODS.top, `shift` and `lift`. */
-.take .plate {
-  background: #070308 url('../assets/take/opening-wide.webp') 65% 48% / auto 100% no-repeat;
-}
-
-.take.rolling .plate {
-  visibility: hidden;
-  transition: visibility 0s 0.7s;
-}
-
-/* opened further into the film: the lens isn't what is behind these words */
-body:not([data-scene='top']) .plate,
-body:has(.ch:target:not(#top)) .plate {
-  visibility: hidden;
-  transition: none;
-}
-
 .take.rolling .lens {
   opacity: 1;
+}
+
+/* ---------- the loader: a rev counter, until the opening can play ---------- */
+
+.take:not(.rolling, .waived) {
+  overflow: hidden;
+}
+
+.take .loader {
+  position: fixed;
+  z-index: 60;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: #070607;
+  transition:
+    opacity 0.5s ease,
+    visibility 0s 0.5s;
+}
+
+.take:is(.rolling, .waived) .loader {
+  visibility: hidden;
+  opacity: 0;
+}
+
+.loader__dial {
+  position: relative;
+  width: min(19rem, 68vw);
+  aspect-ratio: 1;
+}
+
+.loader svg {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+
+.loader__rim {
+  fill: #0d0c0d;
+  stroke: rgb(243 234 216 / 0.16);
+}
+
+.loader__red {
+  fill: none;
+  stroke: #e21217;
+  stroke-width: 2.4;
+}
+
+.loader__tick {
+  stroke: rgb(243 234 216 / 0.5);
+  stroke-width: 0.8;
+}
+
+.loader__tick.major {
+  stroke: var(--paper);
+  stroke-width: 1.8;
+}
+
+.loader__tick.red {
+  stroke: #ff4a45;
+}
+
+.loader text {
+  fill: var(--paper);
+  font-size: 14px;
+  font-stretch: 100%;
+  font-weight: 480;
+  text-anchor: middle;
+  dominant-baseline: central;
+  font-variant-numeric: tabular-nums;
+}
+
+.loader text.red {
+  fill: #ff4a45;
+}
+
+.loader .loader__unit {
+  fill: var(--soft);
+  font-size: 6.5px;
+}
+
+.loader .loader__percent {
+  font-size: 13px;
+  font-weight: 400;
+}
+
+.loader .loader__plate {
+  fill: var(--soft);
+  font-size: 8.5px;
+}
+
+/* its own layer, so it goes on turning while the page is busy building the car */
+.loader__needle {
+  position: absolute;
+  inset: 0;
+  rotate: calc(-130deg + 260deg * var(--loaded, 0));
+  background: #ff2b26;
+  clip-path: polygon(49.65% 11%, 50.35% 11%, 50.8% 50%, 51.3% 58.5%, 48.7% 58.5%, 49.2% 50%);
+  will-change: rotate;
+  transition: rotate 1s cubic-bezier(0.25, 0.7, 0.4, 1);
+}
+
+.loader__cap {
+  position: absolute;
+  inset: 45%;
+  border: 1px solid rgb(243 234 216 / 0.2);
+  border-radius: 50%;
+  background: #1a181a;
 }
 
 .take.rolling .ambient {
@@ -755,6 +844,26 @@ body:has(.ch:target:not(#top)) .plate {
   max-width: none;
 }
 
+/* the front of the car, in its one line */
+.take .ch--opening .shot {
+  display: block;
+  max-width: min(19ch, 62vw);
+  font-size: clamp(1.7rem, 3.3vw, 3.1rem);
+  font-weight: 290;
+  letter-spacing: -0.03em;
+  line-height: 1.08;
+  text-wrap: balance;
+}
+
+/* the forest has a bright sky, and the bar is on top of it */
+.take .ch--opening .ch__stage::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 9rem;
+  background: linear-gradient(rgb(5 3 4 / 0.62), transparent);
+}
+
 .reel-one .hero__intro.hero__intro {
   color: var(--soft);
 }
@@ -790,9 +899,13 @@ body:has(.ch:target:not(#top)) .plate {
   background: radial-gradient(100% 100% at 0% 100%, rgb(3 5 4 / 0.95), rgb(3 5 4 / 0.86) 56%, transparent 84%);
 }
 
-.take .ch--opening .ch__stage.is-live::before,
 .take .ch--fin .ch__stage.is-live::before {
   opacity: 0.6;
+}
+
+/* only while there are words over the forest: the rest of the opening is all picture */
+.take .ch--opening .ch__stage.is-live:not(:has(.beat.on))::before {
+  opacity: 0;
 }
 
 .take .run__tests li,
@@ -1141,9 +1254,15 @@ body:has(.ch:target:not(#top)) .plate {
     pointer-events: none;
   }
 
-  .take .ch--opening .beat::before,
   .take .ch--fin .beat::before {
     opacity: 0.6;
+  }
+
+  /* its shade goes from side to side, like the others' */
+  .take .ch--opening .shot {
+    right: var(--edge);
+    max-width: none;
+    padding-right: 22%;
   }
 
   /* three rows, as on a big screen: the longest is 7.7 times as wide as its letters are high */
@@ -1197,15 +1316,6 @@ body:has(.ch:target:not(#top)) .plate {
 
   .label__take--long {
     font-size: 1rem;
-  }
-}
-
-/* the camera's own idea of a tall screen (`tall` in world.ts) */
-@media (max-aspect-ratio: 899 / 1000) {
-  .take .plate {
-    background-image: url('../assets/take/opening-tall.webp');
-    background-position: 50% 35%;
-    background-size: 100% auto;
   }
 }
 

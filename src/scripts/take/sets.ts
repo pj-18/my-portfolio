@@ -49,7 +49,7 @@ export function random(seed: number) {
   };
 }
 
-function canvas(size: number, draw: (ctx: CanvasRenderingContext2D, size: number) => void) {
+export function canvas(size: number, draw: (ctx: CanvasRenderingContext2D, size: number) => void) {
   const el = document.createElement('canvas');
   el.width = el.height = size;
   const ctx = el.getContext('2d');

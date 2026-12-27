@@ -11,7 +11,6 @@ The home page is **one take**: a single camera move that follows a line of light
 | The film diary | Down the aisle, past the latest films from Letterboxd, and it burns a hole in the screen for the camera to follow it through. |
 | The darkroom | It bends round to become the drying line. Photos develop as they reach the middle; tap one to open it. |
 | The soundtrack | It drops off the end of the drying line and becomes the groove on a record: top artists and songs from Last.fm (left out until there is data). |
-| On the road | It drops into the hills and draws the latest trip's real route, day by day. |
 | Fin. | Back to the iris, which closes. |
 
 See [The one-take page](#the-one-take-page) for how it works.
@@ -29,7 +28,7 @@ The earlier design, with everything the home page leaves out (the ratings histog
 | 04 · The day job | About, a Playwright-style test run of your career, and the stack. |
 | Fin. | Contact, rolling credits and a post-credits "spin the reel" film picker. |
 
-Off the reel, `/tours/` lists trips, and each trip gets a page per day (`/tours/<slug>/`) with a map that follows along. See [Tours](#tours-trips-day-by-day).
+Off the reel, `/tours/` ("On the road" at the bottom of the home page) lists trips, and each trip gets a page per day (`/tours/<slug>/`) with a map that follows along. See [Tours](#tours-trips-day-by-day).
 
 It is built mobile first with [Astro](https://astro.build) and a little vanilla TypeScript, with no UI framework.
 It respects `prefers-reduced-motion` and works without JavaScript (minus the toys).
@@ -64,7 +63,7 @@ npm run dev        # http://localhost:4321
 ## The one-take page
 
 - **It's a normal document first.** Each chapter in `src/components/take/` is ordinary HTML. With reduced motion, data saver, no WebGL 2 or no JavaScript, that's what you get: a plain, stacked page with the same content. If the film fails to start, or the graphics context is lost, the page falls back to it.
-- **Timing is in the markup.** `data-beat="0.18 0.42"` shows a passage between 18% and 42% of its chapter; `--len` is the chapter's length in screens. The number of posters, photos and days sets the rest.
+- **Timing is in the markup.** `data-beat="0.18 0.42"` shows a passage between 18% and 42% of its chapter; `--len` is the chapter's length in screens. The number of posters and photos sets the rest.
 - **The film is in `src/scripts/take/`**: `track.ts` is the camera's path, `thread.ts` the line of light, `sets.ts` the places, `rally.ts` the opening's forest with the car in it (`polo.ts` the car and its driver, `slide.ts` what happens when), `world.ts` puts them together, and `main.ts` connects them to the page. It uses [three.js](https://threejs.org) (about 730 kB with the film), fetched behind the loader.
 - **The opening starts by itself, then scrolling takes over.** The first four seconds play on their own. From the resting frame on, the camera follows the scroll, and it all runs backwards when you scroll up; in the rain the road keeps moving. `moment()` in `slide.ts` turns "seconds played" and "how far scrolled" into every number the picture needs, so the timing is in one place, and tested. The car stays put and the road streams past it. While developing, `stopAt(2.5)` in the browser's console holds the opening at that second (`stopAt(null)` lets it go).
 - **Credit:** the opening's shots, their order and their timing follow [a three.js clip by Tushar](https://x.com/threejs/status/2136617940510548213). The scene itself is made here, and nothing is taken from it: the car is modelled in code, from a Polo's measurements and photos of PJ's own, and there is no model file.

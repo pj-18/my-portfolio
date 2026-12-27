@@ -48,11 +48,9 @@ import {
   makeDarkroom,
   makeDust,
   makeIris,
-  makeLand,
   makeRecord,
   makeSigns,
   random,
-  type RoadData,
 } from './sets';
 import { moment } from './slide';
 import { makeThread, type Knot } from './thread';
@@ -66,7 +64,6 @@ export interface Script {
   photos: { at: number; ratio: number }[];
   tools: number;
   song: string;
-  road: (RoadData & { from: number; to: number }) | null;
   /** The Polo that opens the film: who drives it, and how much of the first chapter it takes, before the lens. */
   car: { driver: Driver; share: number };
   /** The test beat: the corridor passes over this stretch of the chapter. */
@@ -111,7 +108,6 @@ const MOODS: Record<string, { air: string; dust: string; fog: number; shift: [nu
   films: { air: '#0a0407', dust: '#ffd9a8', fog: 0.012, shift: [0.24, 0.02] },
   music: { air: '#02090d', dust: '#8fe6ff', fog: 0.014, shift: [0.22, 0.02] },
   darkroom: { air: '#1b0302', dust: '#ff6a4a', fog: 0.026, shift: [0.16, 0.06] },
-  road: { air: '#04100f', dust: '#a8ffe6', fog: 0.012, shift: [0.2, 0.06] },
   credits: { air: '#070308', dust: '#ff9ac0', fog: 0.012, shift: [0.26, 0.1] },
 };
 
@@ -165,8 +161,6 @@ export class World {
   posters: Pin[] = [];
   prints: Pin[] = [];
   tools: Vector3[] = [];
-  /** Turns a longitude and latitude into a place in the scene (only when there's a trip). */
-  town: ((at: [number, number]) => Vector3) | null = null;
   /** Framed for a tall screen: the words are under the picture, not beside it. */
   tall = false;
 
@@ -216,7 +210,7 @@ export class World {
     const knots: Knot[] = [];
     const knot = (at: Vector3, c: Color, width = 1) => knots.push({ at, color: c, width }) - 1;
     const keys: Key[] = [];
-    const key = (u: number, pos: Vector3, look: Vector3, head: number, cut = false) => keys.push({ u, pos, look, head, cut });
+    const key = (u: number, pos: Vector3, look: Vector3, head: number) => keys.push({ u, pos, look, head });
     const next = random(21);
 
     /* ---- opening: the car (its shots are in slide.ts), then through the iris ---- */
@@ -355,42 +349,17 @@ export class World {
       });
     }
 
-    /* ---- the road ---- */
-    const road = this.index('road');
-    const east = lineEnd + 10;
-    const dayHeads: [number, number][] = [];
-    if (road >= 0 && script.road) {
-      const land = makeLand(script.road, east);
-      this.town = land.place;
-      this.plan(road - 0.45, road + 1.6, [road + 0.3], land.ground);
-      if (music < 0) {
-        // straight on from the darkroom: it drops, and the camera passes over it and follows it down
-        knot(V(lastPrint + 5.8, -2.5, LINE.z - 1), red.clone().lerp(color('amber'), 0.5), 0.9);
-        knot(V(lastPrint + 9.5, -8.5, LINE.z - 9), color('amber'));
-        knot(V(lastPrint + 14.5, -12.5, LINE.z - 23), color('mint'));
-        knot(V(lastPrint + 20, -16, LINE.z - 40), color('mint'));
-      }
-      knot(V(east + 2, -20, LINE.z - 60), color('mint'));
-      script.road.days.forEach((day, d) => {
-        const c = color(day.accent);
-        const start = knots.length;
-        const back = d === script.road!.days.length - 1 && d > 0;
-        day.path.forEach((p, i) => {
-          // the last leg retraces the way out, so it flies a little above it
-          const lift = back ? Math.sin((i / Math.max(1, day.path.length - 1)) * Math.PI) * 2.6 : 0;
-          const at = land.place(p);
-          at.y += lift;
-          knot(at, c, 1.25);
-        });
-        dayHeads.push([start, knots.length - 1]);
-      });
-    }
-
     /* ---- fin: up to the iris again, and it closes ---- */
     const fin = this.index('credits');
-    const last = V(east - 4, -6, LINE.z - (road >= 0 ? 156 : music >= 0 ? 86 : 26));
+    const last = V(lineEnd + 6, -6, LINE.z - (music >= 0 ? 86 : 26));
+    if (music >= 0) {
+      // off the record and on ahead of the camera, a little below it, so the line is in the picture all the way to the lens
+      knot(V(last.x + 1.4, last.y - 3.5, last.z + 48), cyan.clone().lerp(color('violet'), 0.6), 1.1);
+      knot(V(last.x + 3.4, last.y - 4.5, last.z + 35), color('orchid'), 1.2);
+    }
     const rise = knots.length;
-    knot(V(last.x + 5, last.y - 12, last.z + 24), magenta, 1.2);
+    if (music >= 0) knot(V(last.x + 2, last.y - 5, last.z + 21), magenta, 1.3);
+    else knot(V(last.x + 5, last.y - 12, last.z + 24), magenta, 1.2);
     knot(V(last.x + 1.8, last.y - 3, last.z + 9), magenta, 1.4);
     const through = knot(last.clone(), magenta, 1.4);
     knot(V(last.x - 1, last.y + 1, last.z - 16), magenta, 1.4);
@@ -436,37 +405,10 @@ export class World {
       key(music + 0.05, tall ? onDeck(-1.5, 17.5, 32) : onDeck(-3.9, 14.5, 21.2), onDeck(tall ? 1.8 : 2.8, -0.5, 0), groove + 6);
       key(music + 0.32, onDeck(10.5, 5.2, 14), onDeck(-1.5, 0, -1), groove + 23);
       key(music + 0.62, onDeck(9.5, 3.8, 11), onDeck(-3, 0.4, -2), groove + 35);
-      key(music + 0.86, onDeck(6, 6.5, 6), onDeck(-2.5, 1, -8), groove + 42);
+      key(music + 0.86, onDeck(6, 6.5, 6), onDeck(-2.5, 1, -8), groove + 44.5);
     }
 
-    if (road >= 0 && script.road && this.town) {
-      if (music < 0) key(dark + 0.98, V(lastPrint + 6, 3.2, LINE.z + 7.5), V(lastPrint + 8.5, -4.5, LINE.z - 6), drop + 2.2);
-      const { days, from, to } = script.road;
-      const middle = this.town([(script.road.box[0][0] + script.road.box[1][0]) / 2, (script.road.box[0][1] + script.road.box[1][1]) / 2]);
-      key(road, V(lineEnd + 6, -4, LINE.z - (music < 0 ? 24 : 31)), V(middle.x + 12, middle.y, middle.z), dayHeads[0][0] - 1);
-      const step = (to - from) / days.length;
-      days.forEach((day, d) => {
-        const points = day.path.map((p) => this.town!(p));
-        const [h0, h1] = dayHeads[d];
-        const spanX = Math.max(...points.map((p) => p.x)) - Math.min(...points.map((p) => p.x));
-        const spanZ = Math.max(...points.map((p) => p.z)) - Math.min(...points.map((p) => p.z));
-        const reach = clamp(Math.hypot(spanX, spanZ), 7, 60) * (tall ? 1.15 : 1);
-        const wide = d === days.length - 1;
-        for (const f of [0.08, 0.36, 0.64, 0.92]) {
-          // look at where the light has been and is going, not just its tip
-          const head = clamp(f * 1.12);
-          const at = V(0, 0, 0);
-          const around = [head - 0.22, head - 0.1, head, head + 0.08].map((g) => points[Math.round(clamp(g) * (points.length - 1))]);
-          around.forEach((p) => at.addScaledVector(p, 1 / around.length));
-          if (wide) at.lerp(middle, 0.9).add(V(tall ? 0 : 5, 0, 0));
-          const rise = (wide ? 44 : 5.5 + reach * 0.26) * (tall ? 1.2 : 1);
-          const pos = at.clone().add(V((f - 0.5) * reach * 0.2 + 2, rise, rise * 1.05 + 2));
-          key(road + from + (d + f) * step, pos, at, h0 + (h1 - h0) * head);
-        }
-      });
-    }
-
-    key(fin, V(last.x + 4, last.y - 3.5, last.z + 26), V(last.x, last.y, last.z), rise + 1, road < 0);
+    key(fin, V(last.x + 4, last.y - 3.5, last.z + 26), V(last.x, last.y, last.z), rise + (music >= 0 ? 1.5 : 1));
     key(fin + 0.3, V(last.x + 2.2, last.y + 0.7, last.z + 14 * deep), last, through + 1);
     key(fin + 0.6, V(last.x + 1.4, last.y + 0.4, last.z + 11.5 * deep), last, through + 1);
     key(fin + 1.6, V(last.x + 0.6, last.y + 0.2, last.z + 10 * deep), last, through + 1);

@@ -6,7 +6,6 @@
  */
 import '../admits';
 import { showStatus } from '../../lib/up-next';
-import { tripStatus } from '../../lib/tours';
 import { drawLogos } from './logos';
 import { PLAY, SPEAK } from './slide';
 import type { Pin, Quality, Script, World } from './world';
@@ -132,11 +131,7 @@ function film() {
   const posters = all('.poster');
   const prints = all('.print');
   const tools = all('[data-tool]');
-  const towns = all('[data-town]').map((el) => ({ el, at: el.dataset.town!.split(',').map(Number) as [number, number] }));
   const films = sections.findIndex((s) => s.id === 'films');
-  const road = sections.findIndex((s) => s.id === 'road');
-  const roadEl = sections[road];
-  const roadData = one('#road-data')?.textContent;
   const share = Number(sections[0].dataset.car);
 
   const script: Script = {
@@ -145,7 +140,6 @@ function film() {
     photos: all('[data-photo]').map((el, i) => ({ at: Number(el.dataset.photo), ratio: Number(prints[i].dataset.w) / Number(prints[i].dataset.h) })),
     tools: tools.length,
     song: one('#music')?.dataset.record ?? '',
-    road: roadData && roadEl ? { ...JSON.parse(roadData), from: Number(roadEl.dataset.from), to: Number(roadEl.dataset.to) } : null,
     car: { ...JSON.parse(one('#car-data')?.textContent ?? '{}'), share },
     run: run ? [run.from, run.to] : [0.45, 0.76],
   };
@@ -207,7 +201,6 @@ function film() {
       if (opacity > 0) el.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px)`;
     };
     tools.forEach((el, i) => label(el, w.spot(w.tools[i]), scene === run?.scene && u - scene > 0.74, 1.6, 17));
-    if (w.town) for (const { el, at } of towns) label(el, w.spot(w.town(at)), scene === road && u - scene > 0.1, 2, 90);
   };
 
   /* Step the quality down if this device can't hold a steady picture. Some are held to 30 frames a second
@@ -438,10 +431,9 @@ for (const link of all<HTMLAnchorElement>('[data-mail]')) {
   if ('mailPrint' in link.dataset) link.textContent = `${mailUser}@${mailDomain}`;
 }
 
-/* ---------- the booked show and the trip keep themselves current ---------- */
+/* ---------- the booked show keeps itself current ---------- */
 
 const show = one('[data-show]');
-const trip = one('[data-trip-status]');
 const refresh = () => {
   if (show) {
     const { day, start, wraps, gone, offset } = show.dataset;
@@ -450,7 +442,6 @@ const refresh = () => {
     show.querySelector('[data-show-num]')!.textContent = status.num;
     show.querySelector('[data-show-unit]')!.textContent = status.unit;
   }
-  if (trip) trip.textContent = tripStatus(trip.dataset.start!, Number(trip.dataset.days), Date.now(), Number(trip.dataset.offset)).label;
 };
 refresh();
 window.setInterval(refresh, 60_000);

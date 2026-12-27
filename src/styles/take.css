@@ -22,8 +22,6 @@ body:has(.reel-one)[data-scene='music'],
 .reel-one .ch[data-scene='music'] { --tint: var(--cyan); }
 body:has(.reel-one)[data-scene='darkroom'],
 .reel-one .ch[data-scene='darkroom'] { --tint: var(--red); }
-body:has(.reel-one)[data-scene='road'],
-.reel-one .ch[data-scene='road'] { --tint: var(--mint); }
 
 /* ---------- type ---------- */
 
@@ -204,7 +202,7 @@ body:has(.reel-one)[data-scene='road'],
   letter-spacing: -0.025em;
 }
 
-/* ---------- posters, prints, days ---------- */
+/* ---------- posters and prints ---------- */
 
 .label__meta {
   color: var(--soft);
@@ -243,11 +241,6 @@ body:has(.reel-one)[data-scene='road'],
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 4;
   line-clamp: 4;
-}
-
-.label__take--long {
-  max-width: 42ch;
-  display: block;
 }
 
 .label__exif {
@@ -611,11 +604,6 @@ html:not(.take) .prints .label__name {
   font-size: 1.5rem;
 }
 
-html:not(.take) .days {
-  display: grid;
-  gap: 2.4rem;
-}
-
 html:not(.take) .tags {
   display: flex;
   flex-wrap: wrap;
@@ -635,10 +623,6 @@ html:not(.take) .tags {
   flex: none;
   width: 0.95em;
   height: 0.95em;
-}
-
-html:not(.take) .tags--towns {
-  display: none;
 }
 
 .no-js .print {
@@ -1018,24 +1002,6 @@ html:not(.take) .tags--towns {
   font-weight: 350;
 }
 
-.take .tag--town::before {
-  content: '';
-  position: absolute;
-  left: 0;
-  bottom: 0;
-  width: 1px;
-  height: 34px;
-  background: linear-gradient(var(--paper), transparent);
-}
-
-.take .tag--town {
-  margin-top: -58px;
-  padding: 0 0 34px 0.55rem;
-  font-size: 0.9375rem;
-  font-weight: 500;
-  text-shadow: 0 0 10px #000, 0 0 3px #000;
-}
-
 .take .cue {
   position: absolute;
   right: 0;
@@ -1313,10 +1279,6 @@ html:not(.take) .tags--towns {
   .take .cue {
     display: none;
   }
-
-  .label__take--long {
-    font-size: 1rem;
-  }
 }
 
 /* tablets held upright: framed like a phone, so the shade stays low there too */
@@ -1556,8 +1518,7 @@ html:not(.take) .tags--towns {
   }
 
   .take .about,
-  .take .run__tests li,
-  .take .label__take--long {
+  .take .run__tests li {
     font-size: 0.9375rem;
     line-height: 1.35;
   }

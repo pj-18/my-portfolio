@@ -3,7 +3,6 @@ import Logo from '../Logo.astro';
 import Icon from '../Icon.astro';
 import { site } from '../../site.config';
 import { music } from '../../lib/music';
-import { tours } from '../../lib/tours-data';
 import { withBase } from '../../lib/util';
 import { admits } from '../../lib/admits';
 
@@ -13,7 +12,6 @@ const chapters = [
   { id: 'films', label: 'The film diary' },
   { id: 'darkroom', label: 'The darkroom' },
   ...(music ? [{ id: 'music', label: 'The soundtrack' }] : []),
-  ...(tours.length ? [{ id: 'road', label: 'On the road' }] : []),
   { id: 'credits', label: 'Fin.' },
 ];
 

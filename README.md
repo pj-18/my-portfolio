@@ -11,7 +11,6 @@ The home page is **one take**: a single camera move that follows a line of light
 | The film diary | Down the aisle, past the latest films from Letterboxd, and it burns a hole in the screen for the camera to follow it through. |
 | The darkroom | It bends round to become the drying line. Photos develop as they reach the middle; tap one to open it. |
 | The soundtrack | It drops off the end of the drying line and becomes the groove on a record: top artists and songs from Last.fm (left out until there is data). |
-| On the road | It drops into the hills and draws the latest trip's real route, day by day. |
 | Fin. | Back to the iris, which closes. |
 
 See [The one-take page](#the-one-take-page) for how it works.
@@ -29,7 +28,7 @@ The earlier design, with everything the home page leaves out (the ratings histog
 | 04 · The day job | About, a Playwright-style test run of your career, and the stack. |
 | Fin. | Contact, rolling credits and a post-credits "spin the reel" film picker. |
 
-Off the reel, `/tours/` lists trips, and each trip gets a page per day (`/tours/<slug>/`) with a map that follows along. See [Tours](#tours-trips-day-by-day).
+Off the reel, `/tours/` ("On the road" at the bottom of the home page) lists trips, and each trip gets a page per day (`/tours/<slug>/`) with a map that follows along. See [Tours](#tours-trips-day-by-day).
 
 It is built mobile first with [Astro](https://astro.build) and a little vanilla TypeScript, with no UI framework.
 It respects `prefers-reduced-motion` and works without JavaScript (minus the toys).
@@ -64,11 +63,11 @@ npm run dev        # http://localhost:4321
 ## The one-take page
 
 - **It's a normal document first.** Each chapter in `src/components/take/` is ordinary HTML. With reduced motion, data saver, no WebGL 2 or no JavaScript, that's what you get: a plain, stacked page with the same content. If the film fails to start, or the graphics context is lost, the page falls back to it.
-- **Timing is in the markup.** `data-beat="0.18 0.42"` shows a passage between 18% and 42% of its chapter; `--len` is the chapter's length in screens. The number of posters, photos and days sets the rest.
+- **Timing is in the markup.** `data-beat="0.18 0.42"` shows a passage between 18% and 42% of its chapter; `--len` is the chapter's length in screens. The number of posters and photos sets the rest.
 - **The film is in `src/scripts/take/`**: `track.ts` is the camera's path, `thread.ts` the line of light, `sets.ts` the places, `rally.ts` the opening's forest with the car in it (`polo.ts` the car and its driver, `slide.ts` what happens when), `world.ts` puts them together, and `main.ts` connects them to the page. It uses [three.js](https://threejs.org) (about 730 kB with the film), fetched behind the loader.
 - **The opening starts by itself, then scrolling takes over.** The first four seconds play on their own. From the resting frame on, the camera follows the scroll, and it all runs backwards when you scroll up; in the rain the road keeps moving. `moment()` in `slide.ts` turns "seconds played" and "how far scrolled" into every number the picture needs, so the timing is in one place, and tested. The car stays put and the road streams past it. While developing, `stopAt(2.5)` in the browser's console holds the opening at that second (`stopAt(null)` lets it go).
 - **Credit:** the opening's shots, their order and their timing follow [a three.js clip by Tushar](https://x.com/threejs/status/2136617940510548213). The scene itself is made here, and nothing is taken from it: the car is modelled in code, from a Polo's measurements and photos of PJ's own, and there is no model file.
-- **It starts with a rev counter** (`Loader.astro`). The needle follows the real steps: the film's code, the car and forest, the shaders, the first picture. Whatever happens, it lifts after 12 seconds: the words then show on a dark page, and the film joins them when it is ready. Only the opening is built behind it; `fill()` in `world.ts` makes the other sets one by one once it has played.
+- **It starts with a rev counter** (`Loader.astro`). It is drawn after the cluster in BMW's curved display, and its bars follow the real steps: the film's code, the car and forest, the shaders, the first picture. Whatever happens, it lifts after 12 seconds: the words then show on a dark page, and the film joins them when it is ready. Only the opening is built behind it; `fill()` in `world.ts` makes the other sets one by one once it has played.
 - **Posters and photos are real links and buttons**, laid into the scene with CSS transforms, so they can be tabbed to, clicked and read out. Tabbing to one rolls the film to it.
 - **Tall screens have their own framing**: the words sit under the picture instead of beside it, so posters, prints, logos and names are placed for that (look for `tall` in `world.ts` and `sets.ts`).
 - **Quality adapts**: phones and tablets draw as many pixels as fit a budget, up to two per CSS pixel. A short test drive behind the loader picks the level the opening starts at. If frames still take too long, the page gives up smooth edges, then some resolution, then the glow and the blurs; if that turns out no faster (an iPhone in Low Power Mode is held to 30 frames a second), it goes back. `?quality=0`, `1` or `2` pins a level, which is handy for screenshots and tests.

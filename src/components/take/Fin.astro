@@ -3,6 +3,7 @@ import { site } from '../../site.config';
 import { credits } from '../../lib/credits';
 import { diary } from '../../lib/films';
 import { admits } from '../../lib/admits';
+import { tours } from '../../lib/tours-data';
 import { dayMonthYear, withBase } from '../../lib/util';
 
 const { user, domain } = site.email;
@@ -55,6 +56,7 @@ const year = new Date().getFullYear();
     <p>© {year} {site.name}</p>
     {diary.fetchedAt && <p>Diary synced {dayMonthYear(diary.fetchedAt)}</p>}
     {admits && <p {...admits} />}
+    {tours.length > 0 && <a href={withBase('tours/')}>On the road</a>}
     <a href={withBase('classic/')}>Classic site</a>
     <a href="#top">Roll it again</a>
   </div>

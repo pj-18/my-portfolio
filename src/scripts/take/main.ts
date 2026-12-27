@@ -121,7 +121,7 @@ function film() {
     photos: all('[data-photo]').map((el, i) => ({ at: Number(el.dataset.photo), ratio: Number(prints[i].dataset.w) / Number(prints[i].dataset.h) })),
     tools: tools.length,
     song: one('#music')?.dataset.record ?? '',
-    road: roadData && roadEl ? { ...JSON.parse(roadData), from: Number(roadEl.dataset.from), to: Number(roadEl.dataset.to) } : null,
+    road: roadData && roadEl ? { ...JSON.parse(roadData), from: Number(roadEl.dataset.from), to: Number(roadEl.dataset.to), drift: Number(roadEl.dataset.drift) } : null,
     run: run ? [run.from, run.to] : [0.45, 0.76],
   };
 
@@ -179,7 +179,7 @@ function film() {
       if (opacity > 0) el.style.transform = `translate(${at.x.toFixed(1)}px, ${at.y.toFixed(1)}px)`;
     };
     tools.forEach((el, i) => label(el, w.spot(w.tools[i]), scene === run?.scene && u - scene > 0.74, 1.6, 17));
-    if (w.town) for (const { el, at } of towns) label(el, w.spot(w.town(at)), scene === road && u - scene > 0.1, 2, 90);
+    if (w.town) for (const { el, at } of towns) label(el, w.spot(w.town(at)), scene === road && u - scene > (script.road?.drift ?? 0) * 1.3, 2, 90);
   };
 
   /* Step the quality down if this device can't hold a steady picture. Some are held to 30 frames a second

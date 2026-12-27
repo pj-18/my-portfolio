@@ -161,16 +161,16 @@ export function makeThread(knots: Knot[], flaky: { from: number; to: number }): 
           gl_Position = projectionMatrix * view;
         }`,
       fragmentShader: /* glsl */ `
-        uniform float uHead;
+        uniform float uHead, uTail;
         varying float vT;
         varying vec3 vColor;
         varying float vDepth;
         ${fogPars}
         void main() {
-          if (vT > uHead) discard;
+          if (vT > uHead || vT < uTail) discard;
           float tip = smoothstep(uHead - 1.2, uHead, vT);
           vec3 color = mix(vColor * 2.4 + 0.5, vec3(3.4), tip * 0.7);
-          color = mix(color, uFog, fogAmount(vDepth) * 0.75);
+          color = mix(color, uFog, fogAmount(vDepth) * mix(0.75, 1.0, smoothstep(0.03, 0.2, uFogDensity)));
           gl_FragColor = vec4(color, 1.0);
           ${output}
         }`,
@@ -204,18 +204,20 @@ export function makeThread(knots: Knot[], flaky: { from: number; to: number }): 
       blendSrc: OneFactor,
       blendDst: OneFactor,
       vertexShader: /* glsl */ `
-        uniform float uHead;
+        uniform float uHead, uTail;
         ${vertexPars}
         attribute vec4 aFrom, aTo, aFromLook, aToLook;
         varying vec3 vView;
         flat varying vec3 vA, vB, vColorA, vColorB;
         flat varying vec3 vReach; // halo radius at each end, and how much of the piece is lit
+        flat varying float vStart; // where the lit part starts
         void main() {
           vA = (modelViewMatrix * vec4(signal(aFrom.xyz, aFrom.w, aFromLook.rgb, vColorA), 1.0)).xyz;
           vB = (modelViewMatrix * vec4(signal(aTo.xyz, aTo.w, aToLook.rgb, vColorB), 1.0)).xyz;
           vReach = vec3(0.6 * aFromLook.w, 0.6 * aToLook.w, clamp((uHead - aFrom.w) / (aTo.w - aFrom.w), 0.0, 1.0));
+          vStart = clamp((uTail - aFrom.w) / (aTo.w - aFrom.w), 0.0, 1.0);
           gl_Position = vec4(0.0, 0.0, 2.0, 1.0);
-          if (uHead <= aFrom.w || max(-vA.z, -vB.z) < 0.4) return; // not lit yet, or behind the lens
+          if (uHead <= aFrom.w || aTo.w <= uTail || max(-vA.z, -vB.z) < 0.4) return; // not lit yet, or behind the lens
 
           // the card covers both ends' circles, as the lens sees them
           float da = max(-vA.z, 0.25), db = max(-vB.z, 0.25);
@@ -235,19 +237,20 @@ export function makeThread(knots: Knot[], flaky: { from: number; to: number }): 
       fragmentShader: /* glsl */ `
         varying vec3 vView;
         flat varying vec3 vA, vB, vColorA, vColorB, vReach;
+        flat varying float vStart;
         ${fogPars}
         void main() {
           // the closest this pixel's line of sight comes to the piece
           vec3 ray = normalize(vView);
           vec3 a = vA - ray * dot(vA, ray);
           vec3 e = (vB - vA) - ray * dot(vB - vA, ray);
-          float t = clamp(-dot(a, e) / max(dot(e, e), 1e-6), 0.0, vReach.z);
+          float t = clamp(-dot(a, e) / max(dot(e, e), 1e-6), vStart, max(vStart, vReach.z));
           float d = length(a + e * t) / mix(vReach.x, vReach.y, t);
           if (d >= 1.0) discard;
           float depth = -mix(vA.z, vB.z, t);
           float glow = pow(1.0 - d, 3.0) * 0.5 + exp(-d * 16.0) * 0.8;
           glow *= smoothstep(0.4, 2.2, depth); // right against the lens it would flood the picture
-          glow *= 1.0 - fogAmount(depth) * 0.85;
+          glow *= 1.0 - fogAmount(depth) * mix(0.85, 1.0, smoothstep(0.03, 0.2, uFogDensity)); // the mist between two sets hides it altogether
           gl_FragColor = vec4(mix(vColorA, vColorB, t) * glow, 1.0);
           ${output}
         }`,

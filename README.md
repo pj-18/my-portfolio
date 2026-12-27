@@ -11,7 +11,7 @@ The home page is **one take**: a single camera move that follows a line of light
 | The film diary | Down the aisle, past the latest films from Letterboxd, and it burns a hole in the screen for the camera to follow it through. |
 | The darkroom | It bends round to become the drying line. Photos develop as they reach the middle; tap one to open it. |
 | The soundtrack | It drops off the end of the drying line and becomes the groove on a record: top artists and songs from Last.fm (left out until there is data). |
-| On the road | It draws the latest trip's real route over the hills, day by day. |
+| On the road | It runs down a forest track beside PJ's Flash Red Polo, which slides past in slow motion with PJ at the wheel. Then it goes through a drop of water and draws the latest trip's real route over the hills, day by day. |
 | Fin. | Back to the iris, which closes. |
 
 See [The one-take page](#the-one-take-page) for how it works.
@@ -66,7 +66,8 @@ npm run dev        # http://localhost:4321
 
 - **It's a normal document first.** Each chapter in `src/components/take/` is ordinary HTML. With reduced motion, data saver, no WebGL 2 or no JavaScript, that's what you get: a plain, stacked page with the same content. If the film fails to start, or the graphics context is lost, the page falls back to it.
 - **Timing is in the markup.** `data-beat="0.18 0.42"` shows a passage between 18% and 42% of its chapter; `--len` is the chapter's length in screens. The number of posters, photos and days sets the rest.
-- **The film is in `src/scripts/take/`**: `track.ts` is the camera's path, `thread.ts` the line of light, `sets.ts` the places, `world.ts` puts them together, and `main.ts` connects them to the page. It uses [three.js](https://threejs.org) (about 650 kB), fetched while the words are already on screen.
+- **The film is in `src/scripts/take/`**: `track.ts` is the camera's path, `thread.ts` the line of light, `sets.ts` the places, `rally.ts` the forest with the car in it (`polo.ts` the car and its driver, `slide.ts` how it moves), `world.ts` puts them together, and `main.ts` connects them to the page. It uses [three.js](https://threejs.org) (about 730 kB with the film), fetched while the words are already on screen.
+- **The slide runs on scrolling, not on time.** Where the car is, and every clod of mud, is worked out from how far you have scrolled, so it all hangs in the air when you stop and flies back when you scroll up. The car is modelled in code, from a real Polo GT TDI's measurements: there is no model file. The idea of going from slow motion into a drop comes from [a three.js clip by Tushar](https://x.com/threejs/status/2136617940510548213); nothing in the scene is taken from it.
 - **It starts with a still.** The opening's first frame is a picture (`src/assets/take/`) behind the words, until the live scene fades in over it. Only the opening is built before that; `fill()` in `world.ts` makes the other sets one by one while it plays. After changing how the opening looks, run `npm run stills` with the dev server running.
 - **Posters and photos are real links and buttons**, laid into the scene with CSS transforms, so they can be tabbed to, clicked and read out. Tabbing to one rolls the film to it.
 - **Tall screens have their own framing**: the words sit under the picture instead of beside it, so posters, prints, logos and names are placed for that (look for `tall` in `world.ts` and `sets.ts`).
@@ -80,6 +81,7 @@ Everything personal is in this file: name, role, email, links, the about paragra
 
 - In `about`, `[word|green]`, `[word|amber]` and `[word|red]` highlight a keyword, and `*words*` sets them in italic serif.
 - `stack` lists your tools. Their logos are in `src/lib/stack.ts`, matched by name; add one there when you add a tool, or it shows its name alone. The brand logos also hang on the walls of the day-job corridor.
+- `driver` is you at the wheel in "On the road": hair, skin, shirt and glasses colours, and whether there's a beard. The car's red is `FLASH_RED` in `src/scripts/take/polo.ts`.
 - `hideFromQuotes` takes film titles whose reviews you'd rather keep out of the one-liners ticker. Reviews are otherwise shown exactly as written on Letterboxd.
 
 ### Photos: `src/photos/`

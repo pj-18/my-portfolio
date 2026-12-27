@@ -24,6 +24,7 @@ import {
   type Object3D,
   type Points,
   type ShaderMaterial,
+  type Texture,
 } from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
@@ -33,6 +34,8 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
 import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js';
 import { shared } from './glsl';
 import type { Sheet } from './logos';
+import type { Driver } from './polo';
+import { makeRally, type Rally } from './rally';
 import {
   CINEMA,
   CORRIDOR,
@@ -50,6 +53,7 @@ import {
   random,
   type RoadData,
 } from './sets';
+import { along, drop as dropAt, THROUGH } from './slide';
 import { makeThread, type Knot } from './thread';
 import { Track, type Key, type Pose } from './track';
 
@@ -61,7 +65,8 @@ export interface Script {
   photos: { at: number; ratio: number }[];
   tools: number;
   song: string;
-  road: (RoadData & { from: number; to: number }) | null;
+  /** `drift` is how much of the chapter the car takes, before the map; `driver` is who is in it. */
+  road: (RoadData & { from: number; to: number; drift: number; driver: Driver }) | null;
   /** The test beat: the corridor passes over this stretch of the chapter. */
   run: [number, number];
 }
@@ -98,15 +103,27 @@ const color = (name: string) => new Color(COLORS[name] ?? COLORS.magenta);
  * Air colour, dust colour, fog density and where the subject sits (−1…1 of half the frame) per chapter.
  * On tall screens the words are underneath, so it only moves up: by `lift`.
  */
-const MOODS: Record<string, { air: string; dust: string; fog: number; shift: [number, number]; lift?: number }> = {
+interface Mood {
+  air: string;
+  dust: string;
+  fog: number;
+  shift: [number, number];
+  lift?: number;
+}
+const MOODS: Record<string, Mood> = {
   top: { air: '#070308', dust: '#ff9ac0', fog: 0.012, shift: [0.3, 0.04], lift: 0.3 },
   work: { air: '#030806', dust: '#9affc4', fog: 0.038, shift: [0.3, 0.1] },
   films: { air: '#0a0407', dust: '#ffd9a8', fog: 0.012, shift: [0.24, 0.02] },
   music: { air: '#02090d', dust: '#8fe6ff', fog: 0.014, shift: [0.22, 0.02] },
   darkroom: { air: '#1b0302', dust: '#ff6a4a', fog: 0.026, shift: [0.16, 0.06] },
+  // the forest at the start of the road chapter, and the mist the car comes out of
+  rally: { air: '#3e2a19', dust: '#ffd9a0', fog: 0.021, shift: [0.16, 0.05], lift: 0.16 },
   road: { air: '#04100f', dust: '#a8ffe6', fog: 0.012, shift: [0.2, 0.06] },
   credits: { air: '#070308', dust: '#ff9ac0', fog: 0.012, shift: [0.26, 0.1] },
 };
+
+/** The mist between two sets: gold on the way into the forest, and the inside of a drop on the way out. */
+const MIST = { into: new Color('#7d5a33'), out: new Color('#184a3f'), fog: 0.32 };
 
 const clamp = (v: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
 const smooth = (a: number, b: number, v: number) => {
@@ -136,6 +153,11 @@ export class World {
   private later: { from: number; to: number; moments: number[]; make: () => Object3D }[] = [];
   private filled = false;
   private live: { open?: (u: number) => void; tick?: (u: number, time: number) => void }[] = [];
+  /** The forest with the car in it, once it is made. */
+  private rally: Rally | null = null;
+  /** The knots where the line enters the forest, and leaves it. */
+  private wayIn = -1;
+  private wayOut = -1;
   private dust: Points;
   private air = new Color();
   private fog = new FogExp2(0x000000, 0.02);
@@ -288,7 +310,8 @@ export class World {
       knot(V(alongX(i), LINE.y, LINE.z), red, 0.7);
     }
     // not before the screen fills the frame, or the lamps would show on either side of it
-    const [lit, unlit] = [dark - 0.06, dark + 1.15];
+    // and gone when the forest takes over, if that comes straight after
+    const [lit, unlit] = [dark - 0.06, dark + (this.index('road') === dark + 1 ? 1 : 1.15)];
     // lit materials are compiled for a number of lights, and the cinema's are still on when it comes into view
     this.plan(lit, unlit, [dark - 0.03, dark + 0.03], () => {
       const darkroom = makeDarkroom(lineEnd);
@@ -321,7 +344,7 @@ export class World {
       }
       knot(onDeck(4.3, 0.2, -2.9), cyan, 0.75);
       knot(onDeck(4.6, 1.8, -8), cyan);
-      this.plan(music - 0.3, music + 1.1, [music + 0.5], () => {
+      this.plan(music - 0.3, music + (this.index('road') === music + 1 ? 1 : 1.1), [music + 0.5], () => {
         const record = makeRecord(script.song, deck);
         this.live.push({
           tick: (u, time) => {
@@ -337,18 +360,39 @@ export class World {
     const road = this.index('road');
     const east = lineEnd + 10;
     const dayHeads: [number, number][] = [];
+    // the forest: beyond the record, and well above the hills, which only appear when it has gone
+    const stage = V(lineEnd + 6, -13, LINE.z - 62);
+    const inForest = (x: number, y: number, z: number) => V(stage.x + x, stage.y + y, stage.z + z);
     if (road >= 0 && script.road) {
       const land = makeLand(script.road, east);
       this.town = land.place;
-      this.plan(road - 0.45, road + 1.6, [road + 0.3], land.ground);
+      const { drift, driver } = script.road;
+      const over = road + drift * THROUGH; // the drop fills the picture: the hills take the forest's place
+      this.plan(over, road + 1.6, [road + 0.5], land.ground);
+      this.plan(road, over, [road + 0.01], () => {
+        const rally = makeRally(stage, driver, this.best);
+        this.rally = rally;
+        this.live.push({ tick: (u) => u >= road && u <= over && rally.tick((u - road) / drift, 1 - this.haze(u).much) });
+        return rally.group;
+      });
+      const amber = color('amber');
       if (music < 0) {
-        // straight on from the darkroom: it drops, and the camera passes over it and follows it down
-        knot(V(lastPrint + 5.8, -2.5, LINE.z - 1), red.clone().lerp(color('amber'), 0.5), 0.9);
-        knot(V(lastPrint + 9.5, -8.5, LINE.z - 9), color('amber'));
-        knot(V(lastPrint + 14.5, -12.5, LINE.z - 23), color('mint'));
-        knot(V(lastPrint + 20, -16, LINE.z - 40), color('mint'));
+        // straight on from the darkroom: it drops, and the camera follows it into the mist
+        knot(V(lastPrint + 5.8, -2.5, LINE.z - 1), red.clone().lerp(amber, 0.5), 0.9);
       }
-      knot(V(east + 2, -20, LINE.z - 60), color('mint'));
+      // along the inside of the track, round behind the car, and out through the drop
+      this.wayIn = knots.length;
+      for (const s of [-26, -16, -7, 1, 8, 14]) {
+        const { x, z } = along(s, s < 0 ? 2.3 : 2.9);
+        knot(inForest(x, 0.22, z), amber, 0.8);
+      }
+      knot(inForest(4.9, 0.5, -1.2), amber, 0.8);
+      knot(inForest(5.4, 1.1, 2), amber, 0.7);
+      const last = dropAt(THROUGH);
+      knot(inForest(3.9, 1.8, 2.9), amber, 0.55);
+      this.wayOut = knot(inForest(last.x, last.y, last.z), amber, 0.4);
+      const start = land.place(script.road.days[0].path[0]);
+      knot(inForest(last.x, last.y, last.z).lerp(start, 0.5).setY(-24), color('mint'));
       script.road.days.forEach((day, d) => {
         const c = color(day.accent);
         const start = knots.length;
@@ -421,7 +465,29 @@ export class World {
       if (music < 0) key(dark + 0.98, V(lastPrint + 6, 3.2, LINE.z + 7.5), V(lastPrint + 8.5, -4.5, LINE.z - 6), drop + 2.2);
       const { days, from, to } = script.road;
       const middle = this.town([(script.road.box[0][0] + script.road.box[1][0]) / 2, (script.road.box[0][1] + script.road.box[1][1]) / 2]);
-      key(road, V(lineEnd + 6, -4, LINE.z - (music < 0 ? 24 : 31)), V(middle.x + 12, middle.y, middle.z), dayHeads[0][0] - 1);
+      const { drift } = script.road;
+      const at = (p: number, pos: [number, number, number], look: [number, number, number], head: number) => key(road + drift * p, inForest(...pos), inForest(...look), this.wayOut + head);
+      // low on the outside of the bend as it comes, then round to the driver's door as time slows
+      const back = tall ? 1.5 : 1;
+      at(0, [7.5, 4.6, 20], [-4.6, 1.8, -14], -8);
+      at(0.16, [6.2, 2.5, 13.5 * back], [-4.9, 1.3, -10], -6.5);
+      at(0.32, tall ? [2.6, 2.3, 11.5] : [3.9, 1.7, 6.6], [-3.8, 1.35, -4], -4);
+      at(0.46, tall ? [-1, 2.1, 5.2] : [0.1, 1.9, 2.7], [-3.4, 1.65, -2.9], -3);
+      at(0.6, tall ? [-1, 2.15, 2.6] : [-0.9, 2.15, 1.25], [-2.7, 1.8, -1.7], -2);
+      // then the drop: straight at it, until there is nothing else
+      const target = dropAt(THROUGH);
+      const aim = V(target.x - 3.6, target.y + 0.3, target.z + 3.1); // where the line to the drop starts
+      const beside = (d: number) => {
+        const way = aim.clone().sub(V(target.x, target.y, target.z)).normalize().multiplyScalar(d);
+        return [target.x + way.x, target.y + way.y, target.z + way.z] as [number, number, number];
+      };
+      at(0.76, beside(tall ? 2.9 : 2.3), beside(-1.2), -1);
+      at(0.85, beside(0.95), beside(-2), -0.4);
+      at(THROUGH, beside(0.48), beside(-3), 0);
+      // a new shot from the same place, in the thick of the mist: what comes next mustn't bend the way in
+      key(road + drift * THROUGH + 1e-4, inForest(...beside(0.48)), inForest(...beside(-3)), this.wayOut + 0.3, true);
+      key(road + drift, inForest(...beside(-2.2)), V(middle.x + 12, middle.y, middle.z), this.wayOut + 1);
+      key(road + drift * 1.35, inForest(target.x + 1, target.y - 1, target.z - 6), V(middle.x + 12, middle.y, middle.z), this.wayOut + 1.5);
       const step = (to - from) / days.length;
       days.forEach((day, d) => {
         const points = day.path.map((p) => this.town!(p));
@@ -523,6 +589,7 @@ export class World {
     this.parts = [];
     this.later = [];
     this.live = [];
+    this.rally = null;
     this.build(aspect);
     // everything is compiled by now, so the sets can all come back at once. While still filling, `fill()` picks up the new ones
     if (this.filled) for (const { from, to, make } of this.later.splice(0)) this.show(make(), from, to);
@@ -592,12 +659,17 @@ export class World {
 
     /* light and air drift from one chapter's mood to the next around the join */
     const i = clamp(Math.floor(u), 0, scenes.length - 1);
-    const here = MOODS[scenes[i]] ?? MOODS.top;
-    const after = MOODS[scenes[Math.min(i + 1, scenes.length - 1)]] ?? here;
+    const drift = this.script.road?.drift ?? 0;
+    const mood = (scene: string, p: number) => MOODS[scene === 'road' && p < drift * THROUGH ? 'rally' : scene] ?? MOODS.top;
+    const here = mood(scenes[i], u - i);
+    const after = i + 1 < scenes.length ? mood(scenes[i + 1], 0) : here;
     const mix = smooth(0.86, 1, u - i);
     this.air.set(here.air).lerp(scratch.set(after.air), mix);
-    this.fog.color.copy(this.air);
     this.fog.density = here.fog + (after.fog - here.fog) * mix;
+    const haze = this.haze(u);
+    this.air.lerp(haze.color, haze.much);
+    this.fog.density += (MIST.fog - this.fog.density) * haze.much ** 2;
+    this.fog.color.copy(this.air);
     shared.uFog.value.copy(this.air);
     shared.uFogDensity.value = this.fog.density;
     const dust = (this.dust.material as ShaderMaterial).uniforms;
@@ -610,25 +682,45 @@ export class World {
     camera.position.copy(pose.pos);
     camera.lookAt(pose.look);
     const reach = Math.min(0.32, pose.pos.distanceTo(pose.look) * 0.03);
-    camera.translateX(this.pointer.x * reach + Math.sin(time * 0.31) * 0.05);
-    camera.translateY(-this.pointer.y * reach * 0.7 + Math.sin(time * 0.43) * 0.04);
+    const steady = 1 - this.haze(u).centred; // no swaying off the drop on the way in
+    camera.translateX((this.pointer.x * reach + Math.sin(time * 0.31) * 0.05) * steady);
+    camera.translateY((-this.pointer.y * reach * 0.7 + Math.sin(time * 0.43) * 0.04) * steady);
     camera.lookAt(pose.look);
     camera.rotateZ(clamp(speed * -0.05, -0.05, 0.05));
     camera.updateProjectionMatrix();
     // slide the picture sideways (or up, on tall screens) to leave room for the words
+    // (in the middle again to go through the drop)
     const shift = this.tall ? [0, (here.lift ?? LIFT) + ((after.lift ?? LIFT) - (here.lift ?? LIFT)) * mix] : [here.shift[0] + (after.shift[0] - here.shift[0]) * mix, here.shift[1] + (after.shift[1] - here.shift[1]) * mix];
-    camera.projectionMatrix.elements[8] = -shift[0];
-    camera.projectionMatrix.elements[9] = -shift[1];
+    camera.projectionMatrix.elements[8] = -shift[0] * steady;
+    camera.projectionMatrix.elements[9] = -shift[1] * steady;
     camera.projectionMatrixInverse.copy(camera.projectionMatrix).invert();
     camera.updateMatrixWorld();
     shared.uCamera.value.copy(camera.position);
     shared.uHead.value = pose.head;
+    const road = this.index('road');
+    // the drop swallows the line on the way in
+    const p = drift ? (u - road) / drift : -1;
+    shared.uTail.value = p < 0 ? -1 : p < THROUGH ? this.wayIn + (this.wayOut - this.wayIn) * smooth(0.76, 0.87, p) : this.wayOut + 0.3;
 
     this.view.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    if (this.rally?.group.visible && this.rally.group.parent) {
+      this.rally.size(this.size.y * this.renderer.getPixelRatio() * 0.5 * camera.projectionMatrix.elements[5]);
+      this.rally.reflect(this.renderer, this.scene);
+    }
     if (this.composer) {
       if (this.lensPass) this.lensPass.uniforms.uSpeed.value = clamp(Math.abs(speed), 0, 1) * (this.tall ? 0.4 : 1); // a flick of the thumb is always fast
       this.composer.render();
     } else this.renderer.render(this.scene, camera);
+  }
+
+  /** How much of the mist between two sets there is around the forest, what colour it is, and how far the picture has moved to the middle for the drop. */
+  private haze(u: number): { much: number; color: Color; centred: number } {
+    const road = this.index('road');
+    const drift = this.script.road?.drift ?? 0;
+    if (road < 0 || !drift) return { much: 0, color: MIST.into, centred: 0 };
+    const p = (u - road) / drift;
+    if (p < 0.45) return { much: p < 0 ? smooth(-0.1, -0.008, u - road) : 1 - smooth(0.005, 0.12, p), color: MIST.into, centred: 0 };
+    return { much: p < THROUGH ? smooth(THROUGH - 0.05, THROUGH - 0.012, p) : 1 - smooth(THROUGH + 0.03, 1.2, p), color: MIST.out, centred: smooth(0.64, 0.8, p) * (1 - smooth(1, 1.7, p)) };
   }
 
   /**
@@ -685,6 +777,22 @@ export class World {
     return compiled;
   }
 
+  /** Sends a set's textures to the graphics card, one at a time: left until they are first seen, they would all go at once. */
+  private async upload(object: Object3D) {
+    const found = new Set<Texture>();
+    object.traverse((o) => {
+      const material = (o as Mesh).material as (Material & { uniforms?: Record<string, { value: unknown }> }) | undefined;
+      if (!material) return;
+      for (const value of [...Object.values(material), ...Object.values(material.uniforms ?? {}).map((uniform) => uniform.value)]) {
+        if (value instanceof CanvasTexture) found.add(value);
+      }
+    });
+    for (const texture of found) {
+      this.renderer.initTexture(texture);
+      await breath();
+    }
+  }
+
   /** Compiles the finishing passes, and the room the metal reflects. Left alone, each would hold up the page when first drawn. */
   private async prepare(room: Scene) {
     const { renderer, camera, bloom, lensPass } = this;
@@ -734,6 +842,7 @@ export class World {
       if (!next) break;
       const object = next.make();
       for (const u of next.moments) await this.compile(u, object);
+      await this.upload(object);
       if (stopped()) return;
       // turned on its side in the meantime: this one was framed for the old shape
       if (queue !== this.later) this.strike(object);

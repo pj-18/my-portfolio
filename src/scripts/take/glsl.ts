@@ -6,6 +6,8 @@ export const shared = {
   uFog: new Uniform(new Color(0x000000)),
   uFogDensity: new Uniform(0.03),
   uHead: new Uniform(0),
+  /** The line is not drawn before this knot: the part in the forest would hang over the map after it. */
+  uTail: new Uniform(-1),
   /** z of the "tests passed" wave in the day-job corridor. */
   uPass: new Uniform(0),
   /** How flaky the line is there: 0 calm, 1 red and shaking. It rises just before the tests appear. */

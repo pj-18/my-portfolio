@@ -2,8 +2,27 @@
   "username": "pj_18",
   "name": "Praveen Kumar",
   "profile": "https://letterboxd.com/pj_18/",
-  "fetchedAt": "2026-12-24T13:14:32.992Z",
+  "fetchedAt": "2026-12-27T02:08:48.754Z",
   "entries": [
+    {
+      "id": "letterboxd-review-1655486647",
+      "kind": "review",
+      "title": "Irandu Vaanam",
+      "year": 2026,
+      "rating": 4,
+      "liked": true,
+      "rewatch": false,
+      "watched": "2026-12-26",
+      "published": "2026-12-26T08:11:09.000Z",
+      "url": "https://letterboxd.com/pj_18/film/irandu-vaanam/",
+      "poster": "https://a.ltrbxd.com/resized/film-poster/1/1/9/8/9/1/0/1198910-irandu-vaanam-0-600-0-900-crop.jpg?v=c7b459805c",
+      "review": [
+        "First of all, the background score is fucking fantastic. The sci-fi portion of this film is predictable, and you will know what is going to happen from a mile away, but the drama in between is well written, particularly the sequences involving the students and the chemistry between them.",
+        "I liked the specific scene where the student goes to Kayal’s college for an exhibition, the screenplay is written in such a way that both characters receive character development."
+      ],
+      "spoilers": false,
+      "tmdb": 1318314
+    },
     {
       "id": "letterboxd-watch-1641936349",
       "kind": "watch",

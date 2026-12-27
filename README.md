@@ -81,7 +81,7 @@ Everything personal is in this file: name, role, email, links, the about paragra
 
 - In `about`, `[word|green]`, `[word|amber]` and `[word|red]` highlight a keyword, and `*words*` sets them in italic serif.
 - `stack` lists your tools. Their logos are in `src/lib/stack.ts`, matched by name; add one there when you add a tool, or it shows its name alone. The brand logos also hang on the walls of the day-job corridor.
-- `driver` is you at the wheel in the opening: hair, skin, shirt and glasses colours, whether there's a beard, and what the number plates say. The car's red is `FLASH_RED` in `src/scripts/take/polo.ts`.
+- `driver` is you at the wheel in the opening: hair, skin, shirt, collar and sunglasses colours, whether there's a beard, and what the number plates say. The car's red is `FLASH_RED` in `src/scripts/take/polo.ts`.
 - `hideFromQuotes` takes film titles whose reviews you'd rather keep out of the one-liners ticker. Reviews are otherwise shown exactly as written on Letterboxd.
 
 ### Photos: `src/photos/`

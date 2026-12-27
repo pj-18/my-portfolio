@@ -3,7 +3,7 @@ import test from 'node:test';
 import { clock, DROP, FRONT, inDrop, moment, PLAY, REST, THROUGH, type Moment } from '../src/scripts/take/slide.ts';
 
 /** Every number in a moment, for comparing two of them. */
-const flat = (m: Moment) => [m.now, m.bend, m.yaw, m.steer, m.lean, m.pitch, m.rush, m.gold, m.blur, m.filled, m.turnedOver, m.dark, m.aside, m.camera.roll, ...m.camera.pos, ...m.camera.look];
+const flat = (m: Moment) => [m.now, m.bend, m.yaw, m.steer, m.lean, m.pitch, m.rush, m.gold, m.blur, m.filled, m.turnedOver, m.dark, m.aside, m.glance, m.camera.roll, ...m.camera.pos, ...m.camera.look];
 const jump = (a: Moment, b: Moment) => Math.max(...flat(a).map((v, i) => Math.abs(v - flat(b)[i])));
 
 test('the clock only runs forwards, slows down for the resting frame, and hardly moves after it', () => {

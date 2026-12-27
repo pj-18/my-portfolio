@@ -132,12 +132,14 @@ export const site = {
 
   /**
    * You, at the wheel of the Polo that opens the home page. Any CSS hex colour
-   * works; set `glasses` to null to take them off. The car itself is made in src/scripts/take/polo.ts.
+   * works; set `glasses` to null to take them off, and `trim` (the line round the collar) for a plain shirt.
+   * The car itself is made in src/scripts/take/polo.ts.
    */
   driver: {
-    hair: '#17110e',
-    skin: '#a8704c',
-    shirt: '#17181b',
+    hair: '#15110f',
+    skin: '#b07c5a',
+    shirt: '#1a181d',
+    trim: '#f3c22f' as string | null,
     glasses: '#0c0c0e' as string | null,
     beard: true,
     /** On the car's number plates. Keep it short: a real registration number would be public. */

@@ -962,7 +962,7 @@ export function makeRally(at: Vector3, look: Driver, quality: 0 | 1 | 2): Rally 
     u.uFocus.value = m.focus;
     u.uCar.value.set(0, 0, Math.sin(m.yaw), -Math.cos(m.yaw));
     polo.group.rotation.y = Math.PI / 2 - m.yaw;
-    polo.pose(m.steer, m.roll, m.lean, m.pitch);
+    polo.pose(m.steer, m.roll, m.lean, m.pitch, m.glance);
     polo.mirror(wet ? lights.rain : m.gold > 0.5 ? lights.gold : lights.day, wet ? 0.5 : 0.6 + 0.4 * f);
     u.uBeam.value = wet ? 1 : 0.25;
     polo.group.updateMatrixWorld();

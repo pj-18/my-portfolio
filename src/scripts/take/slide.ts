@@ -115,6 +115,8 @@ export interface Moment {
   dark: number;
   /** 1 leaves room for the page's words beside the car. */
   aside: number;
+  /** How far the driver looks round, in radians to the left. */
+  glance: number;
   /** The camera looks back at the car's nose. */
   front: boolean;
   camera: { pos: Place; look: Place; roll: number };
@@ -194,6 +196,7 @@ function dry(play: number, s: number, tall: boolean): Moment {
     turnedOver: ease(0.3, 0.39, s),
     dark: 0,
     aside: ease(SPEAK - 0.5, PLAY, t) * (1 - ease(0.05, 0.24, s)),
+    glance: 0,
     front: false,
     camera,
   };
@@ -211,7 +214,7 @@ function rain(s: number, time: number, tall: boolean): Moment {
   const away = ease(0, 0.85, p);
   const shake = 0.02;
   const camera = front
-    ? { pos: [2.4 - 1.1 * p, 1.75 + 0.25 * p, (-11.6 + 3.9 * p) * back] as Place, look: [0.1, 1.35, 0] as Place, roll: 0 }
+    ? { pos: [2.4 - 1.1 * p, 1.75 + 0.45 * p, (-11.4 + 6 * p) * back] as Place, look: [0.1 + 0.25 * p, 1.35 + 0.2 * p, 0] as Place, roll: 0 }
     : { pos: [(1.6 + 1.1 * away) * wide, 1.7, (8.4 + 5 * away) * back] as Place, look: [(0.2 + 1.2 * away) * wide, 1.3 + 0.1 * away, -3 * away] as Place, roll: Math.PI * (1 - ease(0.06, 0.62, p)) };
   camera.pos[0] += Math.sin(time * 21) * shake;
   camera.pos[1] += Math.sin(time * 29 + 1) * shake;
@@ -235,6 +238,8 @@ function rain(s: number, time: number, tall: boolean): Moment {
     turnedOver: 1,
     dark: ease(DARK.from, DARK.to, s),
     aside: front ? 1 : ease(0.6, 1, p),
+    // a look at the camera as it comes close
+    glance: front ? 0.2 * ease(0.18, 0.4, p) : 0,
     front,
     camera,
   };

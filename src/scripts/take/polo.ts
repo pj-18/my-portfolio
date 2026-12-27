@@ -16,9 +16,11 @@ import {
   Color,
   CylinderGeometry,
   DoubleSide,
+  ExtrudeGeometry,
   Float32BufferAttribute,
   Group,
   LatheGeometry,
+  Matrix4,
   Mesh,
   MeshLambertMaterial,
   MeshPhysicalMaterial,
@@ -26,6 +28,9 @@ import {
   NoColorSpace,
   PlaneGeometry,
   Quaternion,
+  RepeatWrapping,
+  Shape,
+  ShapeGeometry,
   SphereGeometry,
   SRGBColorSpace,
   TorusGeometry,
@@ -42,7 +47,9 @@ export interface Driver {
   hair: string;
   skin: string;
   shirt: string;
-  /** The frames' colour, or null for no glasses. */
+  /** The line round the shirt's collar, or null for none. */
+  trim: string | null;
+  /** The sunglasses' colour, or null for none. */
   glasses: string | null;
   beard: boolean;
   /** What the number plates say. */
@@ -51,8 +58,8 @@ export interface Driver {
 
 export interface Polo {
   group: Group;
-  /** All in radians: the front wheels' lock (+ is to the right), how far the wheels have rolled, and the lean. */
-  pose(steer: number, roll: number, lean: number, pitch: number): void;
+  /** All in radians: the front wheels' lock (+ is to the right), how far the wheels have rolled, the lean, and how far the driver looks round (+ is to the left). */
+  pose(steer: number, roll: number, lean: number, pitch: number, glance: number): void;
   /** Where the rear wheels touch the ground, and the lamps, in metres. */
   rear: Vector3[];
   lamps: Vector3[];
@@ -448,7 +455,7 @@ function paintwork(size: number) {
 
   /* black below: the chin, the sills and the lower back */
   const low = (y: number, x0: number, x1: number): Spot[] => [side(x0, y), side(x1, y), side(x1, 0.14), side(x0, 0.14)];
-  fill(low(0.205, 0.82, -0.95), '#0b0a0a', PLASTIC);
+  fill(low(0.168, 0.82, -0.95), '#0b0a0a', PLASTIC);
 
   /* the nose */
   const grille = [front(0, 0.714), front(0.3, 0.712), front(0.49, 0.704), front(0.495, 0.652), front(0.3, 0.634), front(0, 0.63)];
@@ -468,9 +475,8 @@ function paintwork(size: number) {
   light(disc(front, 0.685, 0.418, 0.017), 'rgb(92,84,70)', 0.01);
   // the black splitter, which shows at the corners
   fill([front(0, 0.164), front(0.5, 0.172), front(0.68, 0.226), side(1.55, 0.25), side(1.48, 0.25), side(1.46, 0.13), front(0, 0.13)], '#0b0b0c', PLASTIC);
-  // where the plate sits, and the headlamp washers' openings
+  // where the plate sits
   line([front(0, 0.612), front(0.315, 0.61), front(0.325, 0.6), front(0.325, 0.485), front(0, 0.485)], '#7d060c', PAINT, 0.0045);
-  fill([front(0.7, 0.605), front(0.735, 0.612), front(0.741, 0.565), front(0.709, 0.555)], '#040405', PLASTIC, 0.003);
 
   // the headlamps, "Golf style": smoked black inside, two projectors, and round each a bright tick with a red line in it.
   // `lamp` finds a place in one: 0 at the grille to 1 round the corner, and how high it is
@@ -514,13 +520,11 @@ function paintwork(size: number) {
   gap([side(0.72, 0.235), side(-0.88, 0.235)]);
   // where the bumpers join the wings, and the bonnet's edge
   gap([side(1.53, 0.665), side(1.45, 0.65), side(1.36, 0.6)]);
-  gap([side(-1.62, 0.62), side(-1.74, 0.72), back(0.7, 0.735), back(0, 0.735)]);
+  gap([side(-1.62, 0.62), side(-1.7, 0.72), back(0.7, 0.735), back(0, 0.735)]);
   gap([back(0.512, 0.79), back(0.52, 0.735)]);
-  const flap = Array.from({ length: 25 }, (_, i): Spot => side(-1.47 + Math.cos((i / 12) * Math.PI) * 0.075, 0.9 + Math.sin((i / 12) * Math.PI) * 0.072));
-  line(flap, '#5e0408', PAINT, 0.004);
 
   /* the tail */
-  const tail: Spot[] = [back(0.47, 0.985), back(0.55, 1.03), side(-1.78, 1.04), side(-1.61, 1.03), side(-1.575, 0.97), side(-1.66, 0.81), back(0.7, 0.775), back(0.52, 0.775)];
+  const tail: Spot[] = [back(0.47, 0.985), back(0.55, 1.03), side(-1.72, 1.04), side(-1.61, 1.03), side(-1.575, 0.97), side(-1.66, 0.81), back(0.7, 0.775), back(0.52, 0.775)];
   fill(tail, '#5a0408', GLOSS, 0.004);
   fill([back(0.53, 0.95), back(0.6, 0.985), back(0.72, 0.985), back(0.72, 0.86), back(0.55, 0.85)], '#a80d12', GLOSS);
   // fine ribs in the red, and a dark line round the lamp
@@ -529,12 +533,11 @@ function paintwork(size: number) {
   fill([back(0.54, 0.83), back(0.71, 0.835), back(0.71, 0.795), back(0.545, 0.795)], '#b9a9a6', GLOSS);
   light([back(0.54, 0.945), back(0.61, 0.975), back(0.71, 0.975), back(0.71, 0.935), back(0.62, 0.935), back(0.61, 0.87), back(0.555, 0.865)], 'rgb(255,16,8)', 0.02);
   fill([back(0, 0.655), back(0.3, 0.655), back(0.33, 0.5), back(0, 0.5)], '#1a0305', PLASTIC);
-  fill([back(0, 0.33), back(0.5, 0.33), back(0.62, 0.26), back(0.6, 0.14), back(0, 0.14)], '#0b0b0b', PLASTIC);
-  fill([back(0.56, 0.4), back(0.72, 0.405), back(0.72, 0.375), back(0.56, 0.37)], '#8c0a0e', GLOSS);
-  // the bumper's fold, and ribs in the black below it
-  line([back(0, 0.462), back(0.45, 0.462), back(0.66, 0.475)], '#7d060c', PAINT, 0.005);
-  line([back(0, 0.335), back(0.5, 0.335), back(0.625, 0.262)], '#7d060c', PAINT, 0.005);
-  for (const z of [0.1, 0.22, 0.34]) line([back(z, 0.3), back(z * 1.04, 0.16)], '#1d1d20', GLOSS, 0.008);
+  // a thin dark insert low on each corner
+  fill([back(0.5, 0.268), back(0.7, 0.285), side(-1.67, 0.305), side(-1.67, 0.29), back(0.7, 0.262), back(0.5, 0.25)], '#24060a', GLOSS);
+  // the bumper's folds
+  line([back(0, 0.462), back(0.45, 0.462), back(0.66, 0.475)], '#8d070d', PAINT, 0.005);
+  line([back(0, 0.36), back(0.45, 0.36), back(0.7, 0.385)], '#8d070d', PAINT, 0.004);
 
   /* the wheel arches are holes */
   for (const axle of [AXLE.front, AXLE.rear]) {
@@ -597,32 +600,50 @@ const limb = (from: Vector3, to: Vector3, r: number) => {
   return new CapsuleGeometry(r, way.length(), 5, 12).applyQuaternion(new Quaternion().setFromUnitVectors(V(0, 1, 0), way.normalize())).translate(middle.x, middle.y, middle.z);
 };
 
-function wheel(): { tyre: BufferGeometry; rim: BufferGeometry; dark: BufferGeometry } {
+/** Black five-spoke alloys, each spoke split in two, with a red caliper behind them. */
+function wheel() {
   // turned around z, with the outer face towards +z
-  const lathe = (points: [number, number][]) => new LatheGeometry(points.map(([r, z]) => new Vector2(r, z)), 48).rotateX(Math.PI / 2);
-  const tyre = lathe([[0.196, -0.092], [0.25, -0.1], [0.288, -0.094], [0.302, -0.07], [0.302, 0.07], [0.288, 0.094], [0.25, 0.1], [0.215, 0.096], [0.196, 0.088]]);
+  const lathe = (points: [number, number][]) => new LatheGeometry(points.map(([r, z]) => new Vector2(r, z)), 56).rotateX(Math.PI / 2);
+  const tyre = lathe([[0.208, -0.092], [0.25, -0.1], [0.288, -0.094], [0.302, -0.07], [0.302, 0.07], [0.288, 0.094], [0.262, 0.1], [0.258, 0.097], [0.24, 0.099], [0.222, 0.095], [0.208, 0.086]]);
   const spokes: BufferGeometry[] = [];
-  for (let i = 0; i < 10; i++) {
-    const spoke = new BoxGeometry(0.152, 0.021, 0.022, 4, 1, 1);
-    const at = spoke.attributes.position;
-    for (let j = 0; j < at.count; j++) {
-      const f = at.getX(j) / 0.152 + 0.5; // 0 at the hub
-      at.setY(j, at.getY(j) * (0.85 + 0.75 * f * f));
-      at.setZ(j, at.getZ(j) + 0.03 - 0.028 * (1 - f) ** 2);
+  for (let i = 0; i < 5; i++) {
+    for (const side of [-1, 1]) {
+      const spoke = new BoxGeometry(1, 1, 1, 10, 2, 1);
+      const at = spoke.attributes.position;
+      for (let j = 0; j < at.count; j++) {
+        const f = at.getX(j) + 0.5; // 0 at the hub
+        const across = at.getY(j) * 2;
+        const wide = 0.0155 - 0.0068 * ease(0, 0.6, f) + 0.004 * ease(0.88, 1, f);
+        const r = 0.03 + 0.176 * f;
+        // out along one line, then leaning away from its twin; a ridge down the middle, and dished towards the hub
+        const x = r;
+        const y = side * (0.0085 + 0.0435 * f) + across * wide;
+        const front = at.getZ(j) > 0;
+        const ridge = front ? 0.0075 * (1 - Math.abs(across)) : 0;
+        at.setXYZ(j, x, y, front ? 0.05 + 0.024 * f ** 1.6 + ridge : 0.03 + 0.03 * f);
+      }
+      spoke.computeVertexNormals();
+      spokes.push(spoke.rotateZ(Math.PI / 2 + (i / 5) * Math.PI * 2));
     }
-    spokes.push(spoke.translate(0.113, 0, 0.044).rotateZ((i / 5) * Math.PI));
   }
+  const nuts = Array.from({ length: 5 }, (_, i) => {
+    const a = Math.PI / 2 + ((i + 0.5) / 5) * Math.PI * 2;
+    return new CylinderGeometry(0.0065, 0.0065, 0.012, 6).rotateX(Math.PI / 2).translate(Math.cos(a) * 0.049, Math.sin(a) * 0.049, 0.052);
+  });
   const rim = mergeGeometries([
     ...spokes,
-    lathe([[0.186, 0.062], [0.186, 0.086], [0.196, 0.094], [0.205, 0.09], [0.206, 0.08]]),
-    new CylinderGeometry(0.046, 0.05, 0.03, 24).rotateX(Math.PI / 2).translate(0, 0, 0.058),
+    lathe([[0.186, 0.05], [0.196, 0.07], [0.2, 0.086], [0.21, 0.092], [0.216, 0.088], [0.214, 0.078]]),
+    new CylinderGeometry(0.062, 0.066, 0.026, 32).rotateX(Math.PI / 2).translate(0, 0, 0.044),
   ]);
-  const dark = mergeGeometries([
-    lathe([[0.19, 0.07], [0.188, -0.09]]),
-    new CircleGeometry(0.19, 32).translate(0, 0, -0.03),
-    new CylinderGeometry(0.115, 0.115, 0.02, 32).rotateX(Math.PI / 2).translate(0, 0, 0.005),
-  ]);
-  return { tyre, rim, dark };
+  const cap = mergeGeometries([new TorusGeometry(0.0285, 0.0016, 6, 32).translate(0, 0, 0.0605), ...nuts]);
+  const dark = mergeGeometries([lathe([[0.2, 0.07], [0.196, -0.09]]), new CircleGeometry(0.2, 32).translate(0, 0, -0.045), new CylinderGeometry(0.029, 0.029, 0.03, 28).rotateX(Math.PI / 2).translate(0, 0, 0.0455)]);
+  // what doesn't turn with it
+  const disc = mergeGeometries([new CylinderGeometry(0.138, 0.138, 0.018, 48).rotateX(Math.PI / 2).translate(0, 0, -0.012), new CylinderGeometry(0.075, 0.08, 0.04, 32).rotateX(Math.PI / 2).translate(0, 0, 0)]);
+  const arc = new Shape();
+  arc.absarc(0, 0, 0.158, -0.42, 0.42, false);
+  arc.absarc(0, 0, 0.088, 0.36, -0.36, true);
+  const caliper = new ExtrudeGeometry(arc, { depth: 0.04, bevelEnabled: true, bevelSize: 0.005, bevelThickness: 0.005, bevelSegments: 2, curveSegments: 10 }).translate(0, 0, -0.018);
+  return { tyre, rim, cap, dark, disc, caliper };
 }
 
 /** PJ, from the seat up. The arms are redrawn as the wheel turns. */
@@ -635,78 +656,169 @@ function makeDriver(look: Driver, dress: (color: string | number, rough: number)
     // a chest that narrows to the waist, and shoulders
     new CapsuleGeometry(0.135, 0.25, 8, 20).scale(0.82, 1, 1.22).rotateZ(0.2).translate(-0.235, 0.74, 0),
     limb(V(-0.255, 0.94, -0.15), V(-0.255, 0.94, 0.15), 0.066),
-    limb(V(-0.26, 0.95, 0), V(-0.25, 1.01, 0), 0.066),
   ]), shirt));
+  // a V collar, with a line along it
+  const neckline = (s: number, off: number) => new CatmullRomCurve3([V(-0.318 - off, 0.985, 0), V(-0.292, 0.998 + off, s * (0.052 + off)), V(-0.238, 1.002 + off, s * (0.068 + off)), V(-0.186 + off, 0.974, s * 0.052), V(-0.158 + off, 0.93, s * 0.029), V(-0.14 + off, 0.882 - off, s * 0.002)]);
+  group.add(new Mesh(mergeGeometries([-1, 1].map((s) => new TubeGeometry(neckline(s, 0), 28, 0.0145, 8))), shirt));
+  if (look.trim) group.add(new Mesh(mergeGeometries([-1, 1].map((s) => new TubeGeometry(neckline(s, 0.0115), 28, 0.0052, 6))), dress(look.trim, 0.6)));
 
   const head = new Group();
   head.position.set(-0.235, 1.115, 0);
-  // a face that looks along +x: a skull, a jaw, ears, a nose
+  /** Swells of the head: where each one is, and how far it reaches forwards, up and to the side. */
+  const swells: [number, number, number, number, number, number][] = [
+    [0, 0.055, 0, 0.102, 0.11, 0.088], // the skull
+    [0.02, -0.014, 0, 0.081, 0.081, 0.0765], // the jaw
+    [0.056, 0.004, 0.034, 0.04, 0.036, 0.037], // the cheeks
+    [0.056, 0.004, -0.034, 0.04, 0.036, 0.037],
+  ];
+  const MIDDLE = V(0.008, 0.022, 0);
+  /** How far the skin is from the middle of the head, that way: all the swells, melted together. */
+  const skinAt = (d: Vector3) => {
+    let sum = 0;
+    for (const [x, y, z, a, b, c] of swells) {
+      const [ox, oy, oz] = [(MIDDLE.x - x) / a, (MIDDLE.y - y) / b, (MIDDLE.z - z) / c];
+      const [dx, dy, dz] = [d.x / a, d.y / b, d.z / c];
+      const [p, q, k] = [dx * dx + dy * dy + dz * dz, ox * dx + oy * dy + oz * dz, ox * ox + oy * oy + oz * oz - 1];
+      const inside = q * q - p * k;
+      if (inside > 0) sum += Math.exp(((-q + Math.sqrt(inside)) / p) * 260);
+    }
+    return Math.log(sum) / 260;
+  };
+  /** A sheet round the head, so far off the skin: less than nothing is under it, and out of sight. */
+  const around = (fine: number, off: (p: Vector3, d: Vector3) => number) => {
+    const sheet = new SphereGeometry(1, fine, Math.round(fine * 0.75));
+    const at = sheet.attributes.position;
+    const d = new Vector3();
+    const p = new Vector3();
+    for (let i = 0; i < at.count; i++) {
+      d.fromBufferAttribute(at, i).normalize();
+      const reach = skinAt(d);
+      p.copy(MIDDLE).addScaledVector(d, reach);
+      p.addScaledVector(d, off(p, d));
+      at.setXYZ(i, p.x, p.y, p.z);
+    }
+    sheet.computeVertexNormals();
+    return sheet;
+  };
   const flesh = mergeGeometries([
-    new SphereGeometry(0.1, 32, 24).scale(1.02, 1.1, 0.84).translate(0, 0.055, 0),
-    new SphereGeometry(0.078, 28, 20).scale(1, 0.98, 0.86).translate(0.022, -0.018, 0),
+    around(64, () => 0),
     new CapsuleGeometry(0.052, 0.1, 6, 16).translate(-0.022, -0.09, 0),
-    ...[-1, 1].map((s) => new SphereGeometry(0.024, 14, 10).scale(0.85, 1.25, 0.45).translate(-0.004, 0.03, s * 0.087)),
-    new SphereGeometry(0.0165, 14, 10).scale(1.05, 1.5, 0.85).translate(0.104, 0.027, 0),
+    // ears and a broad nose
+    ...[-1, 1].map((s) => new SphereGeometry(0.024, 14, 10).scale(0.85, 1.25, 0.45).translate(-0.004, 0.03, s * 0.09)),
+    new SphereGeometry(0.0165, 16, 12).scale(1.05, 1.6, 0.95).translate(0.103, 0.028, 0),
+    new SphereGeometry(0.0125, 14, 10).scale(1, 0.85, 1.7).translate(0.104, 0.0155, 0),
   ]);
   head.add(new Mesh(flesh, skinTone));
 
-  /** Part of a shell a little outside the head, for whatever grows on it. */
-  const grown = (shell: BufferGeometry, keep: (x: number, y: number, z: number) => boolean) => {
-    const at = shell.attributes.position;
-    const index = shell.index!;
-    const kept: number[] = [];
-    for (let i = 0; i < index.count; i += 3) {
-      const tri = [index.getX(i), index.getX(i + 1), index.getX(i + 2)];
-      const m = [0, 1, 2].map((axis) => tri.reduce((sum, v) => sum + at.getComponent(v, axis), 0) / 3);
-      if (keep(m[0], m[1], m[2])) kept.push(...tri);
-    }
-    shell.setIndex(kept);
-    return shell;
-  };
-  /** More of it on top, combed back in strands. */
-  const quiff = (shell: BufferGeometry) => {
-    const at = shell.attributes.position;
+  /** A lock of hair, or half a moustache: a tube that swells and then runs out to a point. */
+  const lock = (points: Vector3[], thick: number, steps = 9) => {
+    const curve = new CatmullRomCurve3(points);
+    const tube = new TubeGeometry(curve, steps, thick, 6);
+    const at = tube.attributes.position;
+    const middle = new Vector3();
     for (let i = 0; i < at.count; i++) {
-      const [x, y, z] = [at.getX(i), at.getY(i), at.getZ(i)];
-      const top = ease(0.09, 0.165, y);
-      const strand = 0.0022 * Math.sin(z * 330 + x * 40) + 0.0016 * Math.sin(z * 170 - x * 60);
-      at.setXYZ(i, x + 0.012 * top * ease(-0.05, 0.08, x), y + top * (0.013 + 0.012 * ease(-0.02, 0.07, x) + strand), z);
+      const f = Math.floor(i / 7) / steps;
+      curve.getPointAt(f, middle);
+      const k = 0.65 + 0.35 * Math.sin(Math.min(1, f * 2) * (Math.PI / 2)) - 0.88 * ease(0.45, 1, f);
+      at.setXYZ(i, middle.x + (at.getX(i) - middle.x) * k, middle.y + (at.getY(i) - middle.y) * k, middle.z + (at.getZ(i) - middle.z) * k);
     }
-    shell.computeVertexNormals();
-    return shell;
+    return tube;
   };
-  const hair = [
-    // swept back off the forehead, short at the sides
-    grown(quiff(new SphereGeometry(0.107, 112, 84).scale(1.03, 1.12, 0.87).translate(-0.004, 0.061, 0)), (x, y, z) => y > 0.108 + 0.012 * Math.sin(z * 38 + 1) + (x > 0.05 ? 0.008 : 0) || (x < 0.012 && y > 0.03) || (x < -0.045 && y > -0.03)),
-    ...[-1, 1].map((s) => new CapsuleGeometry(0.0052, 0.028, 3, 8).rotateX(Math.PI / 2).rotateY(s * -0.24).translate(0.0985, 0.077, s * 0.036)),
-  ];
+  let seed = 5;
+  const any = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  // thick and wavy. A lumpy mass over the scalp, highest on top and wide over the ears; it dives under the skin along the hairline
+  const mass = (p: Vector3, d: Vector3) => {
+    const a = Math.abs(p.z);
+    const face = ease(-0.01, 0.045, p.x); // 1 at the front of the head
+    const line = 0.113 + 0.05 * ease(0.055, 0.085, a) * -1 + 0.004 * Math.sin(p.z * 70 + 0.6);
+    const above = p.y - (line * face + (p.x < -0.045 ? -0.05 : 0.034) * (1 - face));
+    const grows = ease(-0.004, 0.012, above);
+    const full = 0.006 + 0.03 * ease(0.35, 0.95, d.y) + 0.021 * ease(0.45, 0.9, Math.abs(d.z)) * ease(-0.05, 0.4, d.y) + 0.012 * ease(0.2, 0.8, -d.x);
+    const wave = 0.0045 * Math.sin(p.z * 58 + Math.sin(p.x * 46) * 1.8) + 0.004 * Math.sin(p.x * 64 + p.y * 38 + Math.sin(p.z * 52) * 1.6);
+    return -0.005 * (1 - grows) + grows * (full * ease(0, 0.045, above) + 0.004 + wave * ease(0.008, 0.03, above));
+  };
+  const hair: BufferGeometry[] = [around(96, mass)];
+  // and locks that lie along it, combed back and to the sides, waving as they go, with their ends turned out
+  const way = new Vector3();
+  const spot = new Vector3();
+  const on = (d: Vector3, more: number) => {
+    const reach = skinAt(d);
+    spot.copy(MIDDLE).addScaledVector(d, reach);
+    return V(0, 0, 0).copy(spot).addScaledVector(d, mass(spot, d) + more);
+  };
+  for (let i = 0; i < 215; i++) {
+    const front = i < 52;
+    const loose = i % 5 === 0; // stands off the rest, and curls out at the end
+    const up = front ? 0.98 + any() * 0.2 : 0.1 + any() ** 0.8 * 1.35;
+    const round = front ? (any() - 0.5) * 2.1 : (any() - 0.5) * 6.28;
+    const d = V(Math.cos(up) * Math.cos(round), Math.sin(up), Math.cos(up) * Math.sin(round));
+    if (!front && (d.x > 0.42 || (d.y < 0.34 && d.x > -0.05))) continue; // the face, the ears
+    // from the forehead back over the top and off to one side; further back, down
+    way.set(-0.75, front ? 0.45 : -0.55, 0.3 + d.z * 0.9 + (any() - 0.5) * 0.7);
+    const wander = 0.07 + any() * (loose ? 0.3 : 0.13);
+    const phase = any() * 6;
+    const points: Vector3[] = [];
+    const steps = 6;
+    const long = 0.62 + any() * 0.4;
+    for (let k = 0; k <= steps; k++) {
+      const f = k / steps;
+      points.push(on(d, loose ? 0.002 + 0.024 * f * f + 0.008 * Math.sin(f * 4) : 0.0005 + 0.0015 * Math.sin(f * 3) + (k === steps ? 0.003 + any() * 0.007 : 0)));
+      const ahead = way.clone().addScaledVector(d, -way.dot(d)).normalize();
+      const aside = V(0, 0, 0).crossVectors(d, ahead);
+      d.addScaledVector(ahead, long / steps).addScaledVector(aside, Math.cos(f * 7 + phase) * wander).normalize();
+    }
+    hair.push(lock(points, 0.0072 + any() * 0.0052, 14));
+  }
+  const crown = new Mesh(mergeGeometries(hair.map((g) => g.toNonIndexed())), hairTone);
+  head.add(crown);
+
+  // strong brows, which show over the glasses
+  const bristle: BufferGeometry[] = [-1, 1].map((s) => lock([V(0.1, 0.0815, s * 0.013), V(0.1015, 0.087, s * 0.03), V(0.091, 0.086, s * 0.049), V(0.078, 0.079, s * 0.062)], 0.0062));
   if (look.beard) {
-    hair.push(
-      grown(new SphereGeometry(0.0835, 112, 84).scale(1.02, 1.02, 0.9).translate(0.0215, -0.019, 0), (x, y, z) => (y < 0.002 - 0.35 * Math.max(0, x - 0.055) || (x < 0.045 && y < 0.045)) && x > -0.03 && !(x > 0.09 && Math.abs(z) < 0.024 && y > -0.024 && y < -0.006)),
-      new CapsuleGeometry(0.0058, 0.036, 3, 10).rotateX(Math.PI / 2).translate(0.1035, 0.0005, 0),
+    bristle.push(
+      // full on the chin, a line along the jaw and up to the ears, and open under the lip. The cheeks are bare
+      around(150, (p) => {
+        const a = Math.abs(p.z);
+        const rough = 0.0016 * Math.sin(a * 520 + p.x * 340) + 0.0012 * Math.sin(p.y * 610 + a * 270);
+        const jaw = ease(-0.004, 0.008, -0.052 + 0.82 * Math.max(0, 0.052 - p.x) + rough - p.y);
+        const beside = ease(0, 0.005, 0.0105 - Math.abs(a - 0.0385) + rough) * ease(0.004, 0.012, -p.y) * ease(0.045, 0.055, p.x);
+        const chin = ease(-0.003, 0.006, -0.045 + rough - p.y) * ease(0.03, 0.05, p.x);
+        const burns = ease(-0.004, 0.003, p.x + rough) * ease(0.028, 0.021, p.x + rough) * ease(0.055, 0.065, a);
+        const there = Math.max(jaw, beside, chin, burns) * ease(0.072, 0.06, p.y) * ease(-0.04, -0.028, p.x);
+        return -0.004 + 0.0115 * there;
+      }),
+      new SphereGeometry(0.0085, 12, 8).scale(0.6, 0.8, 1.2).translate(0.0995, -0.036, 0),
+      // the moustache is thick, and comes down either side to meet it
+      ...[-1, 1].map((s) => lock([V(0.104, 0.0015, s * 0.0015), V(0.1065, 0.003, s * 0.013), V(0.099, -0.005, s * 0.0265), V(0.0895, -0.021, s * 0.0365), V(0.084, -0.04, s * 0.041)], 0.0088, 12)),
     );
   }
-  head.add(new Mesh(mergeGeometries(hair.map((g) => g.toNonIndexed())), hairTone));
-  const eyes = mergeGeometries([-1, 1].map((s) => new SphereGeometry(0.0085, 12, 10).scale(0.6, 1, 1).translate(0.0965, 0.053, s * 0.034)));
-  head.add(new Mesh(eyes, dress(0x120c0a, 0.2)));
-  head.add(new Mesh(new CapsuleGeometry(0.0042, 0.024, 3, 8).rotateX(Math.PI / 2).translate(0.1025, -0.0145, 0), dress(new Color(look.skin).multiply(new Color('#c9807a')).getHex(), 0.5)));
+  head.add(new Mesh(mergeGeometries(bristle.map((g) => g.toNonIndexed())), hairTone));
+  const lip = dress(new Color(look.skin).lerp(new Color('#c2636c'), 0.55).getHex(), 0.45);
+  head.add(new Mesh(mergeGeometries([new CapsuleGeometry(0.0062, 0.021, 5, 12).rotateX(Math.PI / 2).translate(0.0985, -0.0215, 0), new CapsuleGeometry(0.004, 0.026, 4, 10).rotateX(Math.PI / 2).translate(0.1, -0.0125, 0)]), lip));
+
   if (look.glasses) {
-    const frame = (s: number) => {
-      const points = Array.from({ length: 20 }, (_, i) => {
-        const a = (i / 20) * Math.PI * 2;
-        const r = (v: number) => Math.sign(v) * Math.abs(v) ** 0.72;
-        return V(0.112 - 0.0042 * (r(Math.cos(a)) + 0.6) ** 2, 0.051 + r(Math.sin(a)) * 0.0195, s * (0.0375 + r(Math.cos(a)) * 0.0245));
-      });
-      return new TubeGeometry(new CatmullRomCurve3(points, true), 48, 0.0032, 6, true);
+    // thick geometric sunglasses: eight-sided outside, rounder round the lenses. Traced from the front, in thousandths of half their width
+    const wide = 0.0755;
+    const outer: [number, number][] = [[0, 152], [98, 152], [275, 256], [757, 256], [860, 223], [1000, 152], [1000, -68], [937, -190], [826, -300], [722, -347], [344, -347], [253, -308], [143, -150], [83, -20], [41, 18], [0, 20]];
+    const glass: [number, number][] = [[207, 165], [285, 191], [675, 191], [782, 162], [858, 97], [862, -124], [798, -220], [702, -295], [358, -300], [262, -262], [180, -124], [141, 69]];
+    const frame = new Shape([...outer, ...outer.slice(1, -1).reverse().map(([a, b]) => [-a, b] as [number, number])].map(([a, b]) => new Vector2(a, b).multiplyScalar(wide / 1000)));
+    const holes = [1, -1].map((s) => new Shape(new CatmullRomCurve3(glass.map(([a, b]) => V((s * a * wide) / 1000, (b * wide) / 1000, 0)), true, 'centripetal').getPoints(44).map((p) => new Vector2(p.x, p.y))));
+    frame.holes.push(...holes);
+    /** From flat to the curve of a face, and turned to look along +x. */
+    const worn = (g: BufferGeometry, off: number) => {
+      const at = g.attributes.position;
+      for (let i = 0; i < at.count; i++) {
+        const [a, b, c] = [at.getX(i), at.getY(i), at.getZ(i)];
+        at.setXYZ(i, 0.1165 + off + c - 3.6 * a * a, 0.0515 + b, -a);
+      }
+      g.computeVertexNormals();
+      return g;
     };
-    const wire = mergeGeometries([
-      frame(-1), frame(1),
-      limb(V(0.1125, 0.057, -0.0135), V(0.1125, 0.057, 0.0135), 0.0028),
-      ...[-1, 1].map((s) => limb(V(0.104, 0.057, s * 0.062), V(-0.002, 0.05, s * 0.0905), 0.0026)),
-    ].map((g) => g.toNonIndexed()));
-    head.add(new Mesh(wire, dress(look.glasses, 0.3)));
-    const panes = mergeGeometries([-1, 1].map((s) => new CircleGeometry(0.0215, 24).scale(1.1, 0.88, 1).rotateY(Math.PI / 2).translate(0.1105, 0.051, s * 0.0375)));
-    head.add(new Mesh(panes, new MeshPhysicalMaterial({ color: 0xffffff, transparent: true, opacity: 0.16, roughness: 0.02, envMap: shirt.envMap, envMapIntensity: 1.6, side: DoubleSide, depthWrite: false })));
+    const rims = worn(new ExtrudeGeometry(frame, { depth: 0.0055, bevelEnabled: true, bevelSize: 0.0011, bevelThickness: 0.0014, bevelSegments: 2, curveSegments: 12 }), 0);
+    const arms = [-1, 1].map((s) => limb(V(0.1, 0.0585, s * 0.0735), V(-0.004, 0.052, s * 0.0945), 0.0046));
+    head.add(new Mesh(mergeGeometries([rims, ...arms.map((g) => g.toNonIndexed())]), dress(look.glasses, 0.14)));
+    const panes = new MeshStandardMaterial({ color: 0x14161c, roughness: 0.06, metalness: 0.25, envMap: shirt.envMap, envMapIntensity: 1.5, side: DoubleSide });
+    head.add(new Mesh(mergeGeometries(holes.map((hole) => worn(new ShapeGeometry(hole, 12), 0.0022))), panes));
   }
   group.add(head);
 
@@ -718,6 +830,7 @@ function makeDriver(look: Driver, dress: (color: string | number, rough: number)
   return {
     group,
     head,
+    crown,
     /** Moves the hands to these two places on the wheel. */
     hold(hands: Vector3[]) {
       const upper: BufferGeometry[] = [];
@@ -902,27 +1015,126 @@ export function makePolo(look: Driver, env: Texture, size: number): Polo {
     }
     return other;
   };
-  // the roof spoiler: the roof's own line, carried on past the glass
-  const wing = new BoxGeometry(0.2, 0.03, 1.02, 4, 2, 20);
+  // the hatch's own lip carries the roof's line on past the glass
+  const wing = new BoxGeometry(0.12, 0.03, 1.0, 4, 2, 20);
   const at = wing.attributes.position;
   for (let i = 0; i < at.count; i++) {
-    const back = 0.5 - at.getX(i) / 0.2;
-    const z = at.getZ(i) / 0.51;
-    at.setY(i, at.getY(i) * (1 - back * 0.6) - 0.03 * z * z - 0.018 * back);
-    at.setX(i, at.getX(i) + 0.05 * z * z * back);
+    const back = 0.5 - at.getX(i) / 0.12;
+    const z = at.getZ(i) / 0.5;
+    at.setY(i, at.getY(i) - 0.03 * z * z - 0.008 * back);
+    at.setX(i, at.getX(i) + 0.03 * z * z * back);
   }
   wing.computeVertexNormals();
-  add(mergeGeometries([half, turned(half), wing.translate(-1.6, 1.392, 0).toNonIndexed()]), plain);
+  // and on that a gloss black spoiler: a blade with two ridges, scalloped behind like a bat's wing, and a fin down each side of the glass
+  const [deep, broad] = [10, 72];
+  const blade: number[] = [];
+  const faces: number[] = [];
+  for (let c = 0; c <= broad; c++) {
+    const z = (c / broad) * 2 - 1;
+    const a = Math.abs(z);
+    const scallop = a < 0.4 ? 0.028 * (1 - (z / 0.4) ** 2) : 0.045 * (1 - ((a - 0.7) / 0.3) ** 2);
+    const [from, to] = [-1.592 + 0.03 * z * z, -1.835 + scallop + 0.02 * z * z];
+    const ridge = 0.02 * Math.exp(-(((a - 0.4) / 0.05) ** 2)) + 0.016 * Math.exp(-(((a - 1) / 0.07) ** 2));
+    for (const under of [0, 1]) {
+      for (let d = 0; d <= deep; d++) {
+        const f = d / deep;
+        const y = 1.41 - 0.03 * z * z + 0.012 * f * f + ridge * f - under * (0.024 - 0.016 * f);
+        blade.push(from + (to - from) * f, y, z * 0.505);
+      }
+    }
+  }
+  const row = (deep + 1) * 2;
+  for (let c = 0; c < broad; c++) {
+    const p = c * row;
+    for (let d = 0; d < deep; d++) {
+      const [q, u] = [p + d, p + deep + 1 + d];
+      faces.push(q, q + row, q + 1, q + 1, q + row, q + row + 1, u, u + 1, u + row, u + 1, u + row + 1, u + row);
+    }
+    const [q, u] = [p + deep, p + deep + 1 + deep];
+    faces.push(q, q + row, u, u, q + row, u + row);
+  }
+  const winged = new BufferGeometry();
+  winged.setAttribute('position', new Float32BufferAttribute(blade, 3));
+  winged.setIndex(faces);
+  winged.computeVertexNormals();
+  const side = new Shape();
+  side.moveTo(-1.545, 1.385);
+  side.quadraticCurveTo(-1.6, 1.412, -1.838, 1.418);
+  side.quadraticCurveTo(-1.74, 1.375, -1.665, 1.278);
+  side.quadraticCurveTo(-1.63, 1.268, -1.6, 1.305);
+  const fin = new ExtrudeGeometry(side, { depth: 0.02, bevelEnabled: true, bevelSize: 0.008, bevelThickness: 0.01, bevelSegments: 3, curveSegments: 12 });
+  const fins = [-1, 1].map((s) => fin.clone().translate(0, 0, -0.01).applyMatrix4(new Matrix4().makeShear(0, 0, 0, 0, -s * 0.1, 0)).translate(0, 0, s * 0.34 + s * 0.15));
+  const lacquer = lit(0x050506, 0.09, 0, 1.5);
+  lacquer.side = DoubleSide;
+  add(winged, lacquer);
+  add(mergeGeometries(fins), lacquer);
+  add(mergeGeometries([half, turned(half), wing.translate(-1.555, 1.398, 0).toNonIndexed()]), plain);
   const rest = aside(dark);
-  add(mergeGeometries([rest, turned(rest), limb(V(-1.33, 1.43, 0), V(-1.39, 1.57, 0), 0.004).toNonIndexed(), ...[[0.06, 0.56], [-0.56, -0.02]].map(([a, b]) => limb(onScreen(a, 1.035, 0.016), onScreen(b, 1.05, 0.012), 0.006).toNonIndexed())]), trim);
+  add(mergeGeometries([rest, turned(rest), limb(V(-1.33, 1.44, 0), V(-1.43, 1.59, 0), 0.0055).toNonIndexed(), new CylinderGeometry(0.008, 0.022, 0.035, 14).rotateZ(0.5).translate(-1.327, 1.445, 0).toNonIndexed(), ...[[0.06, 0.56], [-0.56, -0.02]].map(([a, b]) => limb(onScreen(a, 1.035, 0.016), onScreen(b, 1.05, 0.012), 0.006).toNonIndexed())]), trim);
 
-  // the back: a wiper, a brake light under the spoiler, and two tailpipes on the left
+  // the back: a wiper, a brake light under the spoiler, and two big tailpipes on the left
   add(limb(V(-1.845, 1.105, 0), V(-1.778, 1.165, 0.33), 0.0065), trim);
-  add(box(0.012, 0.014, 0.3, -1.697, 1.376, 0), new MeshStandardMaterial({ color: 0x300204, emissive: 0xff1208, emissiveIntensity: 1.1, roughness: 0.3, envMap: env }));
-  const pipes = [-0.47, -0.395].map((z) => new CylinderGeometry(0.031, 0.031, 0.13, 28, 1, true).rotateZ(Math.PI / 2).translate(-1.93, 0.2, z));
-  const chrome = lit(0xdfe3e6, 0.16, 1, 1.4);
-  chrome.side = DoubleSide;
-  add(mergeGeometries(pipes), chrome);
+  add(box(0.012, 0.012, 0.3, -1.7, 1.376, 0), new MeshStandardMaterial({ color: 0x300204, emissive: 0xff1208, emissiveIntensity: 1.1, roughness: 0.3, envMap: env }));
+  // forged carbon outside: flakes at every angle, with the maker's mark on top. Steel inside
+  const flakes = document.createElement('canvas');
+  flakes.width = flakes.height = 512;
+  const ink = flakes.getContext('2d')!;
+  ink.fillStyle = '#0a0a0c';
+  ink.fillRect(0, 0, 512, 512);
+  let roll = 11;
+  const any = () => (roll = (roll * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 620; i++) {
+    const tone = 12 + any() ** 2 * 50;
+    ink.save();
+    ink.translate(any() * 512, any() * 512);
+    ink.rotate(any() * 7);
+    ink.fillStyle = `rgba(${tone},${tone},${tone + 5},.8)`;
+    ink.fillRect(-20, -7, 14 + any() * 34, 6 + any() * 13);
+    ink.restore();
+  }
+  // the sheet goes once round the pipe from its underside; across it is along the pipe
+  ink.save();
+  ink.translate(256, 92);
+  ink.rotate(Math.PI); // to be read from behind
+  ink.fillStyle = '#e3141b';
+  ink.font = '900 40px "Archivo Variable", Arial, sans-serif';
+  ink.textAlign = 'right';
+  ink.fillText('≋', -52, 0);
+  ink.fillStyle = '#f3f3f3';
+  ink.font = '800 23px "Archivo Variable", Arial, sans-serif';
+  ink.textAlign = 'left';
+  ink.fillText('AKRAPOVIČ', -46, -4);
+  ink.restore();
+  const carbon = new CanvasTexture(flakes);
+  carbon.wrapS = RepeatWrapping;
+  carbon.offset.x = 0.5; // the middle of the sheet goes on top
+  carbon.colorSpace = SRGBColorSpace;
+  carbon.anisotropy = 8;
+  /** Cut at a slant: the top reaches further back. */
+  const pipe = (r: number, from: number, to: number, z: number) => {
+    const tube = new CylinderGeometry(r, r, 1, 40, 1, true).rotateY(Math.PI / 2).rotateZ(Math.PI / 2);
+    const p = tube.attributes.position;
+    for (let i = 0; i < p.count; i++) {
+      const end = p.getX(i) < 0;
+      p.setXYZ(i, end ? to - p.getY(i) * 0.5 : from, p.getY(i) + 0.2, p.getZ(i) + z);
+    }
+    tube.computeVertexNormals();
+    return tube;
+  };
+  const places = [-0.505, -0.385];
+  /** Where the bumper is, that far to the side. */
+  const skirt = (z: number) => TUB.from.tail + (read(TUB.tail, 0.2) - TUB.from.tail) * (1 - (Math.abs(z) / read(TUB.half, 0.2)) ** TUB.square.tail) ** (1 / TUB.square.tail);
+  const wrap = lit(0xffffff, 0.3, 0, 0.8);
+  wrap.map = carbon;
+  add(mergeGeometries(places.map((z) => pipe(0.052, -1.8, -1.985, z))), wrap);
+  const liner = lit(0x9a9ca0, 0.28, 0.9, 1.2);
+  liner.side = DoubleSide;
+  add(mergeGeometries(places.flatMap((z) => [pipe(0.0405, -1.82, -1.972, z), pipe(0.0385, -1.82, -1.971, z)])), liner);
+  const edge = lit(0x1b1c1f, 0.4, 0, 1);
+  edge.side = DoubleSide;
+  add(mergeGeometries(places.map((z) => pipe(0.0495, -1.82, -1.984, z))), edge);
+  // the holes in the bumper they come through, and the dark inside them
+  add(mergeGeometries(places.flatMap((z) => [new CylinderGeometry(0.062, 0.062, 0.1, 40).rotateZ(Math.PI / 2).translate(skirt(z) + 0.046, 0.2, z), new CircleGeometry(0.04, 28).rotateY(-Math.PI / 2).translate(-1.89, 0.2, z)])), new MeshLambertMaterial({ color: 0x020202 }));
 
   // the bonnet's shut line, laid in a groove's place: the third row in from the edge
   const rows = tub.attributes.position.count / (COUNT + 1);
@@ -1017,10 +1229,44 @@ export function makePolo(look: Driver, env: Texture, size: number): Polo {
   stick(badge(0.12, 0.042, word('TDI')), read(TUB.tail, 0.8) - 0.004, 0.8, 0.38, -ahead - 0.05, 0.2, 0.9);
   stick(badge(0.5, 0.112, plate), read(TUB.tail, 0.575) - 0.014, 0.575, 0, -ahead, 0, 0);
 
+  // the fuel flap, on the right: D for diesel. Laid on the wing, so it follows its curve
+  const cover = badge(0.172, 0.172, (ctx, w) => {
+    ctx.translate(w / 2, w / 2);
+    ctx.beginPath();
+    ctx.arc(0, 0, w * 0.485, 0, 7);
+    ctx.fillStyle = '#d01016';
+    ctx.fill();
+    ctx.lineWidth = w * 0.022;
+    ctx.strokeStyle = '#3c0306';
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.arc(0, 0, w * 0.4, 0, 7);
+    ctx.lineWidth = w * 0.007;
+    ctx.strokeStyle = '#f1dcdc';
+    ctx.stroke();
+    ctx.fillStyle = '#f6f1f0';
+    ctx.font = `900 ${w * 0.5}px "Archivo Variable", Arial, sans-serif`;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('D', 0, w * 0.03);
+  });
+  const lid = new PlaneGeometry(0.172, 0.172, 12, 12);
+  const spot = lid.attributes.position;
+  for (let i = 0; i < spot.count; i++) {
+    const [x, y] = [-1.465 + spot.getX(i), 0.91 + spot.getY(i)];
+    const out = (x - TUB.from.tail) / (read(TUB.tail, y) - TUB.from.tail);
+    spot.setXYZ(i, x, y, read(TUB.half, y) * (1 - out ** TUB.square.tail) ** (1 / TUB.square.tail) + 0.011 * ease(-0.008, 0.008, read(CREASE, x) - y) + 0.004);
+  }
+  lid.computeVertexNormals();
+  add(lid, new MeshStandardMaterial({ map: cover.map, alphaTest: 0.4, roughness: 0.35, envMap: env, envMapIntensity: 0.8 }));
+
   /* the wheels */
-  const { tyre, rim, dark: barrel } = wheel();
+  const { tyre, rim, cap, dark: barrel, disc, caliper } = wheel();
   const rubber = lit(0x15120f, 0.92, 0, 0.6);
-  const alloy = lit(0xd4d8dc, 0.36, 0.75, 1.5);
+  const alloy = lit(0x09090b, 0.26, 0.1, 1.35);
+  const steel = lit(0xb9bec3, 0.3, 0.9, 1.3);
+  const iron = lit(0x55585c, 0.42, 0.8, 1);
+  const brake = lit(0xd21218, 0.38, 0, 1.2);
   const shade = lit(0x16161a, 0.6, 0.6, 0.5);
   const hubs: { hub: Group; spin: Group; front: boolean; side: number }[] = [];
   for (const [x, front] of [[AXLE.front, true], [AXLE.rear, false]] as const) {
@@ -1030,9 +1276,15 @@ export function makePolo(look: Driver, env: Texture, size: number): Polo {
       hub.position.set(x, AXLE.y, s * AXLE.track);
       const turnOut = new Group();
       if (s < 0) turnOut.rotation.y = Math.PI;
-      turnOut.add(new Mesh(tyre, rubber), new Mesh(rim, alloy), new Mesh(barrel, shade));
+      turnOut.add(new Mesh(tyre, rubber), new Mesh(rim, alloy), new Mesh(cap, steel), new Mesh(barrel, shade));
       spin.add(turnOut);
-      hub.add(spin);
+      // ahead of the front axle, behind the rear one
+      const still = new Group();
+      if (s < 0) still.rotation.y = Math.PI;
+      const grip = new Mesh(caliper, brake);
+      grip.rotation.z = s * (front ? 1 : -1) > 0 ? 0.35 : Math.PI - 0.35;
+      still.add(new Mesh(disc, iron), grip);
+      hub.add(spin, still);
       group.add(hub);
       hubs.push({ hub, spin, front, side: s });
     }
@@ -1073,7 +1325,7 @@ export function makePolo(look: Driver, env: Texture, size: number): Polo {
   const hands = [V(0, 0, 0), V(0, 0, 0)];
   return {
     group,
-    pose(steer, roll, lean, pitch) {
+    pose(steer, roll, lean, pitch, glance) {
       body.rotation.set(lean, 0, pitch);
       for (const { hub, spin, front } of hubs) {
         if (front) hub.rotation.y = -steer;
@@ -1082,7 +1334,8 @@ export function makePolo(look: Driver, env: Texture, size: number): Polo {
       // the wheel turns further than the hands can follow without crossing, so they slide round it
       const turn = clamp(steer * 2.1, -1.35, 1.35);
       steering.rotation.x = steer * 3.2;
-      driver.head.rotation.set(-lean * 0.8, -clamp(steer * 1.25, -0.8, 0.95), 0.04);
+      driver.head.rotation.set(-lean * 0.8, glance - clamp(steer * 1.25, -0.8, 0.95), 0.02 + 0.012 * Math.sin(roll * 0.21));
+      driver.crown.rotation.set(0.022 * Math.sin(roll * 0.17), 0, 0.02 * Math.sin(roll * 0.26)); // the road shakes it
       if (Math.abs(turn - held) < 0.004) return;
       held = turn;
       hands.forEach((hand, i) => {

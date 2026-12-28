@@ -47,19 +47,15 @@ async function list(shows: Booking[]) {
 }
 
 async function add() {
-  const { booking, problems, slug } = await readShow(
-    {
-      film: env('FILM'),
-      date: env('DATE'),
-      time: env('TIME'),
-      cinema: env('CINEMA'),
-      otherCinema: env('OTHER_CINEMA'),
-      tag: env('TAG'),
-    },
-    today,
-  );
-  if (booking && booking.date < today) problems.push(`Date ${booking.date} has already passed.`);
-  if (!booking || problems.length) fail(problems);
+  const { booking, problems, slug } = await readShow({
+    film: env('FILM'),
+    date: env('DATE'),
+    time: env('TIME'),
+    cinema: env('CINEMA'),
+    otherCinema: env('OTHER_CINEMA'),
+    tag: env('TAG'),
+  });
+  if (!booking) fail(problems);
 
   // Which film did that name find? Only to tell you: a miss still books the show (without a poster).
   let film = null;

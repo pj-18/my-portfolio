@@ -762,17 +762,50 @@ function paintwork(size: number) {
   // where the bumpers join the wings, and the bonnet's edge
   gap([front(0.752, 0.634), side(1.52, 0.622), side(1.44, 0.614), side(1.36, 0.596)]);
   gap([side(-1.62, 0.62), side(-1.7, 0.72), back(0.7, 0.735), back(0, 0.735)]);
-  gap([back(0.512, 0.79), back(0.52, 0.735)]);
+  gap([back(0.524, 0.785), back(0.53, 0.735)]);
 
-  /* the tail */
-  const tail: Spot[] = [back(0.47, 0.985), back(0.55, 1.03), side(-1.72, 1.04), side(-1.61, 1.03), side(-1.575, 0.97), side(-1.66, 0.81), back(0.7, 0.775), back(0.52, 0.775)];
-  fill(tail, '#5a0408', GLOSS, 0.004);
-  fill([back(0.53, 0.95), back(0.6, 0.985), back(0.72, 0.985), back(0.72, 0.86), back(0.55, 0.85)], '#a80d12', GLOSS);
-  // fine ribs in the red, and a dark line round the lamp
-  for (let y = 0.862; y < 0.93; y += 0.011) line([back(0.625, y), back(0.71, y)], '#7a070b', GLOSS, 0.003);
-  line([...tail, tail[0]], '#200204', PLASTIC, 0.005);
-  fill([back(0.54, 0.83), back(0.71, 0.835), back(0.71, 0.795), back(0.545, 0.795)], '#b9a9a6', GLOSS);
-  light([back(0.54, 0.945), back(0.61, 0.975), back(0.71, 0.975), back(0.71, 0.935), back(0.62, 0.935), back(0.61, 0.87), back(0.555, 0.865)], 'rgb(255,16,8)', 0.02);
+  /* the tail lamps, "Audi Q2 style": smoked black, with two bars that run out from a slot between them, one up and one down */
+  // `tail` finds a place in one: 0 at the edge by the badges to 1 round the corner, and how high it is
+  const WIDE = 0.36;
+  const tail = (s: number, y: number): Spot => {
+    const [from, to] = [back(0.475, y)[0], side(-1.59, y)[0]];
+    return [from + (to - from) * s, down('tub', y)];
+  };
+  /** An outline in one, its corners rounded by so many metres. */
+  const pane = (points: Spot[], round = 0.003) => rounded(points.map(([s, y]): Spot => [s * WIDE, y]), round).map(([a, y]) => tail(a / WIDE, y));
+  const run = (points: Spot[]) => points.map(([s, y]) => tail(s, y));
+
+  const shell = pane([[0.19, 1.006], [0.3, 1.032], [0.55, 1.043], [0.86, 1.042], [1.12, 1.03], [1.09, 0.94], [0.97, 0.79], [0.55, 0.777], [0.15, 0.777], [0.004, 0.836], [0.02, 0.872], [0.13, 0.965]], 0.014);
+  fill(shell, '#050506', GLOSS, 0.004);
+  // the smoked lens, a shade lighter than its frame
+  fill(pane([[0.23, 0.996], [0.33, 1.016], [0.6, 1.024], [0.78, 1.018], [0.82, 0.985], [0.82, 0.86], [0.77, 0.8], [0.18, 0.795], [0.05, 0.842], [0.07, 0.885], [0.17, 0.965]], 0.012), '#111215', GLOSS);
+  // round the corner: a grey reflector, and a red one under it
+  fill(pane([[0.92, 0.985], [1.03, 0.985], [1.025, 0.93], [0.96, 0.84], [0.925, 0.87]]), '#26282c', CHROME);
+  fill(pane([[0.84, 0.915], [0.9, 0.915], [0.915, 0.87], [0.885, 0.835], [0.85, 0.855]]), '#7d0a10', GLOSS);
+
+  // the chamber at the top, with five clear LEDs in it, and the bright corner beside them
+  fill(pane([[0.18, 0.986], [0.67, 0.986], [0.64, 0.95], [0.155, 0.95]]), '#1e2024', CHROME);
+  for (let i = 0; i < 5; i++) fill(pane([[0.27 + i * 0.075, 0.98], [0.332 + i * 0.075, 0.98], [0.332 + i * 0.075, 0.957], [0.27 + i * 0.075, 0.957]], 0.008), '#2b2e33', CHROME);
+  fill(pane([[0.18, 0.982], [0.235, 0.95], [0.135, 0.95]], 0.002), '#83898f', CHROME);
+  // the chamber in the middle: upright ribs, over a floor that rises towards the badges
+  fill(pane([[0.17, 0.899], [0.65, 0.899], [0.675, 0.857], [0.34, 0.857], [0.12, 0.878]]), '#1b1d20', CHROME);
+  for (let s = 0.2; s < 0.65; s += 0.022) line(run([[s, 0.895], [s + 0.004, Math.max(0.86, 0.878 - (s - 0.12) * 0.095)]]), '#4c5056', CHROME, 0.002);
+  // the indicator's strip follows that floor, and under it is the reversing lamp with its level ribs
+  line(run([[0.09, 0.864], [0.33, 0.84], [0.74, 0.835]]), '#4b4f55', GLOSS, 0.012);
+  for (let y = 0.803; y < 0.826; y += 0.0055) line(run([[0.13 + (0.826 - y), y], [0.74, y]]), '#2f3237', CHROME, 0.0018);
+
+  // what is lit: the upper bar with its upright, the lower one with a leaf that narrows downwards, and the end that joins them
+  const LIT = 'rgb(255,30,12)';
+  const lamps: Spot[][] = [
+    [[0.79, 0.994], [0.705, 0.994], [0.69, 0.9405], [0.15, 0.9405], [0.125, 0.905], [0.675, 0.905], [0.705, 0.858], [0.755, 0.856], [0.79, 0.88], [0.79, 0.92], [0.185, 0.92], [0.185, 0.9265], [0.79, 0.9265]],
+    [[0.692, 0.99], [0.655, 0.99], [0.65, 0.953], [0.205, 0.953], [0.205, 0.9445], [0.68, 0.9445]], // a thinner line inside the upper one
+  ];
+  // the chambers catch some of it
+  for (const chamber of [[[0.2, 0.985], [0.645, 0.985], [0.645, 0.955], [0.17, 0.955]], [[0.16, 0.899], [0.66, 0.899], [0.67, 0.86], [0.34, 0.86], [0.12, 0.879]]] satisfies Spot[][]) light(pane(chamber), 'rgb(74,3,3)', 0.008);
+  for (const lamp of lamps) {
+    fill(pane(lamp, 0.0015), '#c3141a', GLOSS);
+    light(pane(lamp, 0.0015), LIT, 0.012);
+  }
   // where the plate sits: pressed into the red, as at the front
   line([back(0, 0.641), back(0.27, 0.639), back(0.281, 0.629), back(0.281, 0.521), back(0.272, 0.511), back(0, 0.511)], '#7d060c', PAINT, 0.004);
   // a thin dark insert low on each corner

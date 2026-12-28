@@ -195,10 +195,10 @@ Trip pages are public, like the rest of the site, and say when you'll be away.
 
 ## Tests
 
-- **Unit tests** (`tests/*.test.ts`) use Node's own test runner.
+- **Unit tests** (`tests/*.test.ts`) use Node's own test runner: the diary's merging and import, the Letterboxd feed, booked shows (reading the form, and the countdown), matching songs between Last.fm and Apple Music, and the home page's timing.
 - **Browser tests** (`tests/e2e/`) use [Playwright](https://playwright.dev) on the built site, at desktop and phone size: the film and the plain page it falls back to, chapter links, the photo viewer, the rating graph, the trip map, every internal link, and WCAG 2.2 AA with [axe](https://github.com/dequelabs/axe-core). They run in Chromium only. Run `npx playwright install chromium` once before the first run. Add `-- --ui` to step through them, or `-- viewer` to run one file.
 - Nothing outside the site is contacted: posters are a single pixel, the map is blank, and no visit is counted (`fixtures.ts`). A test also fails if its page logs an error. The diary changes daily, so tests read what to expect from the page's own data.
-- The soundtrack and booked shows aren't covered: their data isn't in the repo, so the tested build leaves them out.
+- The browser tests don't cover the soundtrack or booked shows: their data isn't in the repo, so the tested build leaves them out.
 
 `.github/workflows/test.yml` runs all of it on every branch you push, and in every deploy. A failed run keeps its Playwright report, with screenshots and a recording of the retry, under **Artifacts** on the run's page. To stop a pull request being merged while tests fail, add **Types and unit tests**, **Browser tests (desktop)** and **Browser tests (phone)** as required status checks to the ruleset for `main` (**Settings → Rules → Rulesets**).
 

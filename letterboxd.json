@@ -2,8 +2,26 @@
   "username": "pj_18",
   "name": "Praveen Kumar",
   "profile": "https://letterboxd.com/pj_18/",
-  "fetchedAt": "2026-12-27T02:08:48.754Z",
+  "fetchedAt": "2026-12-28T02:33:29.078Z",
   "entries": [
+    {
+      "id": "letterboxd-review-1658382247",
+      "kind": "review",
+      "title": "O.M: Operation Mole",
+      "year": 2026,
+      "rating": 1.5,
+      "liked": false,
+      "rewatch": false,
+      "watched": "2026-12-27",
+      "published": "2026-12-27T11:29:54.000Z",
+      "url": "https://letterboxd.com/pj_18/film/om-operation-mole/",
+      "poster": "https://a.ltrbxd.com/resized/film-poster/1/2/6/9/7/6/7/1269767-om-operation-mole-0-600-0-900-crop.jpg?v=125e6831d3",
+      "review": [
+        "Don’t try single take shots when you can’t execute it perfectly. KS did it perfectly in Retro.\nAnyways, this is so lengthy and terribly written. Why would you tell your secret locations to a new gang member bruh 😭. Cute rod by Sai Abhyankar"
+      ],
+      "spoilers": false,
+      "tmdb": 1384528
+    },
     {
       "id": "letterboxd-review-1655486647",
       "kind": "review",

@@ -1,0 +1,63 @@
+name: Test
+
+# Types, unit tests and browser tests. Runs on every branch as you push it, so a pull request shows the
+# result, and again inside every deploy (deploy.yml), which stops if anything here fails.
+on:
+  push:
+    branches-ignore: [main, data] # main is tested by its deploy; data holds only the diary
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Types and unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      # The pages import the diary, so there are no types without it.
+      - run: npm run films:pull
+
+      - run: npm run check
+
+      - run: npm test
+
+  browser:
+    name: Browser tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      - run: npx playwright install --with-deps --only-shell chromium
+
+      - run: npm run films:pull
+
+      - run: npm run test:e2e
+
+      # Download it from the run's page and open index.html: failures come with a screenshot and a recording.
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: playwright-report
+          path: playwright-report
+          if-no-files-found: ignore
+          retention-days: 14

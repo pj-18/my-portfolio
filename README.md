@@ -57,6 +57,8 @@ npm run dev        # http://localhost:4321
 | `npm run build:offline` | Builds from the saved data without touching the network. |
 | `npm run preview` | Serves `dist/` locally. |
 | `npm run check` | Type-checks everything. |
+| `npm test` | Unit tests. |
+| `npm run test:e2e` | Builds the site and runs the browser tests on it (see [Tests](#tests)). |
 | `npm run photos:placeholders` | Repaints the placeholder photos (never overwrites existing files). |
 | `npm run tours:roads` | Looks up the driving route for each trip day that has none yet (`-- --all` redoes every day). |
 
@@ -191,13 +193,22 @@ The map is [MapLibre](https://maplibre.org) with [OpenFreeMap](https://openfreem
 
 Trip pages are public, like the rest of the site, and say when you'll be away.
 
+## Tests
+
+- **Unit tests** (`tests/*.test.ts`) use Node's own test runner.
+- **Browser tests** (`tests/e2e/`) use [Playwright](https://playwright.dev) on the built site, at desktop and phone size: the film and the plain page it falls back to, chapter links, the photo viewer, the rating graph, the trip map, every internal link, and WCAG 2.2 AA with [axe](https://github.com/dequelabs/axe-core). They run in Chromium only. Run `npx playwright install chromium` once before the first run. Add `-- --ui` to step through them, or `-- viewer` to run one file.
+- Nothing outside the site is contacted: posters are a single pixel, the map is blank, and no visit is counted (`fixtures.ts`). A test also fails if its page logs an error. The diary changes daily, so tests read what to expect from the page's own data.
+- The soundtrack and booked shows aren't covered: their data isn't in the repo, so the tested build leaves them out.
+
+`.github/workflows/test.yml` runs all of it on every branch you push, and in every deploy. A failed run keeps its Playwright report, with screenshots and a recording of the retry, under **Artifacts** on the run's page. To stop a pull request being merged while tests fail, add **Types and unit tests** and **Browser tests** as required status checks to the ruleset for `main` (**Settings → Rules → Rulesets**).
+
 ## Deploy
 
 The included workflow, `.github/workflows/deploy.yml`, publishes to GitHub Pages:
 
 1. Push to GitHub, then go to **Settings → Pages → Build and deployment** and set **Source** to **GitHub Actions**.
 2. Add your Last.fm key as the repository secret `LASTFM_API_KEY` (without it the deployed site has no soundtrack, because `src/data/music.json` isn't committed).
-3. Every push to `main` deploys. Two small workflows also redeploy on a schedule, so new data appears without a commit:
+3. Every push to `main` deploys once the [tests](#tests) pass; if they fail, the live site stays as it is. Two small workflows also redeploy on a schedule, so new data appears without a commit:
    - **Refresh films** (`refresh-films.yml`): once a day, at 4:30 AM India time, saves what's new in the Letterboxd diary to the `data` branch and fetches the franchise lists.
    - **Refresh music** (`refresh-music.yml`): at 4 AM and 4 PM India time, fetches the Last.fm charts.
 

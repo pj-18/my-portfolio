@@ -67,6 +67,7 @@ export interface Polo {
   /** Where the rear wheels touch the ground, and the lamps, in metres. */
   rear: Vector3[];
   lamps: Vector3[];
+  fogs: Vector3[];
   /** And the brake lights. */
   tails: Vector3[];
   /** Changes what the paint and the glass reflect. */
@@ -591,12 +592,21 @@ const OPENINGS = {
   vent: { depth: 0.03, edge: rounded([[0.375, 0.41], [0.47, 0.422], [0.62, 0.436], [0.715, 0.442], [0.745, 0.43], [0.76, 0.395], [0.757, 0.33], [0.738, 0.275], [0.71, 0.254], [0.592, 0.252], [0.465, 0.378], [0.43, 0.4]], 0.01) },
 } satisfies Record<string, { depth: number; edge: Spot[] }>;
 
+/** The fog lamp's black plate, over the honeycomb in each vent, and the two lamps in it: the fog lamp, and outside it the one for corners. */
+const FOG = {
+  plate: { depth: 0.012, edge: rounded([[0.5, 0.392], [0.535, 0.42], [0.62, 0.4295], [0.712, 0.4355], [0.738, 0.425], [0.75, 0.395], [0.748, 0.348], [0.522, 0.344]], 0.006) },
+  lamp: rounded([[0.529, 0.359], [0.546, 0.408], [0.558, 0.4135], [0.656, 0.4225], [0.642, 0.36]], 0.007),
+  corner: rounded([[0.66, 0.361], [0.68, 0.4235], [0.708, 0.4255], [0.725, 0.417], [0.733, 0.39], [0.73, 0.362]], 0.007),
+  bulb: [0.597, 0.39],
+} satisfies { plate: { depth: number; edge: Spot[] }; lamp: Spot[]; corner: Spot[]; bulb: Spot };
+
 /** What is in those openings, on a flat sheet of its own: 0.82 m across from the car's middle, and from 0.15 to 0.8 m up. */
 const FACE = { wide: 0.82, y0: 0.15, y1: 0.8 };
 const faceAt = (z: number, y: number): Spot => [z / FACE.wide, 1 - (y - FACE.y0) / (FACE.y1 - FACE.y0)];
 function facework(size: number) {
   const W = size / 2;
-  const { trace, fill, line, light, comb, disc, glow, wash, done } = easel(W, Math.round((W * (FACE.y1 - FACE.y0)) / FACE.wide), W / FACE.wide);
+  const sheet = { W, H: Math.round((W * (FACE.y1 - FACE.y0)) / FACE.wide) };
+  const { colour, finish, trace, fill, line, light, comb, disc, glow, wash, done } = easel(sheet.W, sheet.H, W / FACE.wide);
   const metre = W / FACE.wide;
   const at = faceAt;
   const spots = (points: Spot[]) => points.map(([z, y]) => at(z, y));
@@ -607,17 +617,44 @@ function facework(size: number) {
   line(spots([[0, 0.6525], [0.3, 0.6535], [0.42, 0.6575]]), '#c3101a', GLOSS, 0.0055);
   line(spots([[0, 0.6465], [0.3, 0.6475], [0.42, 0.6515]]), '#f1f3f5', CHROME, 0.0055);
 
-  /* the bumper: honeycomb across the mouth and low in each vent, with the fog lamp over it */
+  /* the bumper: honeycomb across the mouth and low in each vent, with the fog lamp's plate over it */
   comb(spots([[0, 0.42], [0.6, 0.42], [0.6, 0.22], [0, 0.22]]), at, [0, 0.236], [0.56, 0.4], 0.058);
   comb(spots([[0.5, 0.345], [0.8, 0.345], [0.8, 0.23], [0.5, 0.23]]), at, [0.52, 0.25], [0.77, 0.345], 0.04);
-  line(spots([[0.5, 0.345], [0.78, 0.345]]), '#0c0c0d', GLOSS, 0.006);
-  const fog: Spot[] = spots(rounded([[0.512, 0.4], [0.535, 0.42], [0.625, 0.43], [0.715, 0.434], [0.732, 0.415], [0.727, 0.372], [0.715, 0.36], [0.56, 0.36]], 0.008));
-  fill(fog, '#737a80', CHROME);
-  for (let z = 0.53; z < 0.73; z += 0.012) line(spots([[z, 0.362], [z + 0.004, 0.43]]), '#4a5056', CHROME, 0.002);
-  fill(disc(at, 0.64, 0.397, 0.025), '#b9c0c5', [1, 0.08, 1]);
-  fill(disc(at, 0.64, 0.397, 0.017), '#e4e9ec', [1, 0.05, 1]);
-  light(disc(at, 0.64, 0.397, 0.018), 'rgb(92,84,70)', 0.01);
-  line([...fog, fog[0]], '#0a0a0b', GLOSS, 0.005);
+  fill(spots(FOG.plate.edge), '#0b0b0d', GLOSS, 0.004);
+  const [bulbZ, bulbY] = FOG.bulb;
+  for (const cell of [FOG.lamp, FOG.corner]) {
+    const lit = cell === FOG.lamp;
+    const edge = spots(cell);
+    // the reflector: bright above and below, darker across the middle, pressed into upright flutes
+    const shine = colour.ctx.createLinearGradient(0, at(0, 0.424)[1] * sheet.H, 0, at(0, 0.359)[1] * sheet.H);
+    for (const [stop, tone] of [[0, '#dfe5ea'], [0.3, '#8d969e'], [0.55, '#59616a'], [0.75, '#a9b1b8'], [1, '#e8edf0']] as const) shine.addColorStop(stop, tone);
+    fill(edge, shine, CHROME);
+    for (const { ctx } of [colour, finish]) {
+      ctx.save();
+      trace(ctx, edge, true);
+      ctx.clip();
+    }
+    for (let z = 0.52, i = 0; z < 0.74; z += 0.0085, i++) {
+      line(spots([[z, 0.355], [z + 0.012, 0.43]]), i % 2 ? '#3d444b' : '#717a82', CHROME, 0.0022);
+      line(spots([[z + 0.0026, 0.355], [z + 0.0146, 0.43]]), '#f6f9fb', CHROME, 0.0013);
+    }
+    if (lit) {
+      fill(disc(at, bulbZ, bulbY, 0.0225), '#cfd6db', CHROME);
+      fill(disc(at, bulbZ, bulbY, 0.0165), '#fff6e2', [1, 0.05, 0.2]);
+    }
+    for (const { ctx } of [colour, finish]) ctx.restore();
+    line([...edge, edge[0]], '#030304', GLOSS, 0.0045);
+  }
+  // only the fog lamp is on: the bulb, and what the reflector makes of it
+  {
+    const { ctx } = glow;
+    const [u, v] = at(bulbZ, bulbY);
+    const warm = ctx.createRadialGradient(u * sheet.W, v * sheet.H, 0, u * sheet.W, v * sheet.H, 0.062 * metre);
+    for (const [stop, tone] of [[0, 'rgb(255,240,212)'], [0.26, 'rgb(255,232,196)'], [0.36, 'rgb(128,114,92)'], [1, 'rgb(40,35,28)']] as const) warm.addColorStop(stop, tone);
+    trace(ctx, spots(FOG.lamp), true);
+    ctx.fillStyle = warm;
+    ctx.fill();
+  }
 
   /* the headlamps, "Golf style": smoked black, two projectors, and round each a bright tick with a red line in it */
   // `lamp` finds a place in one: 0 at the grille to 1 at the outer corner, and how high it is
@@ -1156,7 +1193,8 @@ export function makePolo(look: Driver, env: Texture, size: number): Polo {
     return sheet;
   };
   const walls: number[] = [];
-  for (const { edge, depth } of Object.values(OPENINGS)) {
+  // the openings' own walls, and the sides of the fog lamp's plate, which stands forward of its vent's floor
+  for (const { edge, from, depth } of [...Object.values(OPENINGS).map((hole) => ({ ...hole, from: 0.0015 })), { edge: FOG.plate.edge, from: FOG.plate.depth, depth: OPENINGS.vent.depth }]) {
     const open = edge[0][0] === 0; // carries on into the other half
     edge.forEach(([z0, y0], i) => {
       if (open && i === edge.length - 1) return;
@@ -1167,7 +1205,7 @@ export function makePolo(look: Driver, env: Texture, size: number): Polo {
       const [dz, dy] = long ? [(-0.003 * (y1 - y0)) / long, (0.003 * (z1 - z0)) / long] : [0, 0];
       for (let k = 0; k < steps; k++) {
         const [a, b] = [k / steps, (k + 1) / steps].map((f): Spot => [Math.max(0, z0 + (z1 - z0) * f + dz), y0 + (y1 - y0) * f + dy]);
-        const [p, q, s, w] = [into(...a, 0.0015), into(...b, 0.0015), into(...a, depth + 0.004), into(...b, depth + 0.004)];
+        const [p, q, s, w] = [into(...a, from), into(...b, from), into(...a, depth + 0.004), into(...b, depth + 0.004)];
         walls.push(...p, ...s, ...q, ...q, ...s, ...w);
       }
     });
@@ -1178,7 +1216,7 @@ export function makePolo(look: Driver, env: Texture, size: number): Polo {
   const lining = lit(0x070708, 0.75, 0, 0.25);
   lining.side = DoubleSide;
   add(mergeGeometries([wall, wall.clone().scale(1, 1, -1)]), lining);
-  add(mergeGeometries(Object.values(OPENINGS).map((hole) => both(patch(hole, hole.depth, faceAt)))), nook);
+  add(mergeGeometries([...Object.values(OPENINGS), FOG.plate].map((hole) => both(patch(hole, hole.depth, faceAt)))), nook);
 
   /* the glass fills the holes. The driver's window is down */
   const pane = skin('cabin', (_, y) => y < 1.4);
@@ -1618,6 +1656,10 @@ export function makePolo(look: Driver, env: Texture, size: number): Polo {
     },
     rear: [V(AXLE.rear, 0.05, -AXLE.track), V(AXLE.rear, 0.05, AXLE.track)],
     lamps: [V(1.73, 0.705, -0.66), V(1.73, 0.705, 0.66)],
+    fogs: [-1, 1].map((s) => {
+      const [x, y, z] = into(...FOG.bulb, 0);
+      return V(x, y, z * s);
+    }),
     tails: [V(-1.93, 0.92, -0.66), V(-1.93, 0.92, 0.66)],
     mirror(next, strength) {
       shiny.forEach((shine, material) => {

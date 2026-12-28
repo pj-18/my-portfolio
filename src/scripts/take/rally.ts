@@ -524,10 +524,10 @@ export function makeRally(at: Vector3, look: Driver, quality: 0 | 1 | 2): Rally 
   const polo = makePolo(look, lights.day, quality === 2 ? 4096 : 2048);
   polo.group.scale.setScalar(SCALE);
   group.add(polo.group);
-  const lamps = polo.lamps.map((place) => {
-    const lamp = glow(0xdfe9ff, 2.6, 0.26);
+  /** A glow at a lamp on the nose. */
+  const beam = (place: Vector3, color: number, size: number, strength: number) => {
+    const lamp = glow(color, size, strength);
     lamp.position.copy(place).setX(place.x + 0.06);
-    lamp.scale.setScalar(1.7 / SCALE);
     // tested nearer than it is: the bodywork round the lamp would cut the glow off in a straight line
     lamp.material.onBeforeCompile = (shader) => {
       shader.vertexShader = shader.vertexShader.replace('gl_Position = projectionMatrix * mvPosition;', `gl_Position = projectionMatrix * mvPosition;
@@ -536,7 +536,10 @@ export function makeRally(at: Vector3, look: Driver, quality: 0 | 1 | 2): Rally 
     };
     polo.group.add(lamp);
     return lamp;
-  });
+  };
+  const lamps = polo.lamps.map((place) => beam(place, 0xdfe9ff, 1.7 / SCALE, 0.26));
+  // the fog lamps are warmer and smaller, and only glow in the rain
+  const fogs = polo.fogs.map((place) => beam(place, 0xffe2b4, 0.75 / SCALE, 0.4));
 
   const brakes = polo.tails.map((place) => {
     const lamp = glow(0xff2a12, 1.1 / SCALE, 0.5);
@@ -971,6 +974,7 @@ export function makeRally(at: Vector3, look: Driver, quality: 0 | 1 | 2): Rally 
     polo.group.updateMatrixWorld();
     [u.uLampL, u.uLampR].forEach((lamp, i) => lamp.value.copy(polo.lamps[i]).applyMatrix4(polo.group.matrixWorld));
     lamps.forEach((lamp) => lamp.scale.setScalar((m.front ? 2.7 : 1.5) / SCALE));
+    fogs.forEach((lamp) => (lamp.visible = wet));
     brakes.forEach((lamp) => (lamp.visible = !m.front));
     rain.visible = wet;
     lumps[0].visible = spray[0].visible = !wet && m.now > REST - 0.4;

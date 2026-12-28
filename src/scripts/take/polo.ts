@@ -44,6 +44,7 @@ import {
   type Texture,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { once } from './sets';
 
 /** How the driver looks: see `driver` in site.config.ts. */
 export interface Driver {
@@ -551,7 +552,7 @@ function easel(W: number, H: number, metre: number) {
   };
   const done = () => {
     const texture = ({ el }: { el: HTMLCanvasElement }, space: typeof SRGBColorSpace | typeof NoColorSpace) => {
-      const t = new CanvasTexture(el);
+      const t = once(new CanvasTexture(el));
       t.colorSpace = space;
       t.anisotropy = 8;
       return t;
@@ -783,7 +784,7 @@ function badge(width: number, height: number, draw: (ctx: CanvasRenderingContext
   el.width = 512;
   el.height = Math.round((512 * height) / width);
   draw(el.getContext('2d')!, el.width, el.height);
-  const map = new CanvasTexture(el);
+  const map = once(new CanvasTexture(el));
   map.colorSpace = SRGBColorSpace;
   map.anisotropy = 8;
   return { geometry: new PlaneGeometry(width, height), map };
@@ -1363,7 +1364,7 @@ export function makePolo(look: Driver, env: Texture, size: number): Polo {
   ink.textAlign = 'left';
   ink.fillText('AKRAPOVIČ', -46, -4);
   ink.restore();
-  const carbon = new CanvasTexture(flakes);
+  const carbon = once(new CanvasTexture(flakes));
   carbon.wrapS = RepeatWrapping;
   carbon.offset.x = 0.5; // the middle of the sheet goes on top
   carbon.colorSpace = SRGBColorSpace;

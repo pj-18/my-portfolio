@@ -48,12 +48,24 @@ export function random(seed: number) {
   };
 }
 
+/**
+ * Lets go of the canvas a texture was drawn on, once it is on the graphics card. Together they take some 60 MB, which a
+ * phone's browser counts towards the point where it kills the page.
+ */
+export function once<T extends CanvasTexture>(texture: T): T {
+  texture.onUpdate = () => {
+    const el = texture.image as HTMLCanvasElement;
+    el.width = el.height = 0;
+  };
+  return texture;
+}
+
 export function canvas(size: number, draw: (ctx: CanvasRenderingContext2D, size: number) => void) {
   const el = document.createElement('canvas');
   el.width = el.height = size;
   const ctx = el.getContext('2d');
   if (ctx) draw(ctx, size);
-  const texture = new CanvasTexture(el);
+  const texture = once(new CanvasTexture(el));
   texture.colorSpace = SRGBColorSpace;
   texture.anisotropy = 4;
   return texture;
@@ -70,6 +82,7 @@ export function glow(color: Color | number, size: number, strength = 1) {
     ctx.fillStyle = g;
     ctx.fillRect(0, 0, s, s);
   });
+  glowTexture.userData.shared = true; // it outlives the set it was made for: see strike() in world.ts
   const sprite = new Sprite(
     new SpriteMaterial({ map: glowTexture, color: new Color(color).multiplyScalar(strength), blending: AdditiveBlending, depthWrite: false, transparent: true, fog: false }),
   );

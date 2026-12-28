@@ -124,6 +124,26 @@ function words(u: number) {
 
 const scrollToMoment = (scene: number, p: number) => window.scrollTo({ top: tops[scene].top + tops[scene].height * p + 1, behavior: 'instant' });
 
+/**
+ * A phone that runs out of memory kills the page without a word and loads it again. While the film is on screen it counts
+ * as a crash, and leaving takes that back: what is still counted on arrival really was one. After one the film starts at its
+ * lightest, and after two the script in Base.astro leaves it out.
+ */
+function crashes(): number {
+  const KEY = 'pj:crashes';
+  try {
+    const before = Number(sessionStorage.getItem(KEY)) || 0;
+    const mark = () => sessionStorage.setItem(KEY, String(before + (document.hidden || !root.classList.contains('take') ? 0 : 1)));
+    mark();
+    document.addEventListener('visibilitychange', mark);
+    window.addEventListener('pagehide', () => sessionStorage.setItem(KEY, String(before)));
+    window.addEventListener('pageshow', mark);
+    return before;
+  } catch {
+    return 0; // no storage: nothing to go by
+  }
+}
+
 function film() {
   const canvas = one<HTMLCanvasElement>('[data-lens]');
   if (!canvas) return;
@@ -154,6 +174,7 @@ function film() {
   let height = 0;
   const pointer = { x: 0, y: 0, sx: 0, sy: 0 };
   const forced = new URLSearchParams(location.search).get('quality'); // ?quality=0|1|2 pins the level, for testing
+  const crashed = crashes() > 0;
   let stopped: number | null = null; // stopAt(2.5) in the console holds the opening at that second, while developing
   if (import.meta.env.DEV) Object.assign(window, { stopAt: (second: number | null) => (stopped = second) });
 
@@ -312,7 +333,7 @@ function film() {
       const [{ World }] = await Promise.all([arriving, painted, document.fonts?.load('600 25px "Archivo Variable"').catch(() => null), document.fonts?.load('italic 600 80px "Cormorant Garamond"').catch(() => null)]);
       const handheld = window.matchMedia('(pointer: coarse)').matches;
       const modest = handheld || (navigator.hardwareConcurrency ?? 8) <= 4;
-      const quality = (forced !== null ? clamp(Number(forced) || 0, 0, 2) : modest ? 1 : 2) as Quality;
+      const quality = (forced !== null ? clamp(Number(forced) || 0, 0, 2) : crashed ? 0 : modest ? 1 : 2) as Quality;
       const made = new World(canvas, script, quality, handheld, width / height);
       canvas.addEventListener('webglcontextlost', (e) => {
         e.preventDefault();

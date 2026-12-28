@@ -175,6 +175,7 @@ function film() {
   const pointer = { x: 0, y: 0, sx: 0, sy: 0 };
   const forced = new URLSearchParams(location.search).get('quality'); // ?quality=0|1|2 pins the level, for testing
   const crashed = crashes() > 0;
+  const refreshed = (performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined)?.type === 'reload';
   let stopped: number | null = null; // stopAt(2.5) in the console holds the opening at that second, while developing
   if (import.meta.env.DEV) Object.assign(window, { stopAt: (second: number | null) => (stopped = second) });
 
@@ -344,6 +345,16 @@ function film() {
       await drawn();
       const [w, h] = [width, height];
       made.resize(w, h, window.devicePixelRatio);
+      // a refresh in the opening starts it again. Nobody can scroll behind the loader, so it is the browser that put the page
+      // back there, and going on from that would hurry the opening along. Further in, the visitor keeps their place
+      if (refreshed && place() < 1 && !root.classList.contains('waived')) {
+        if (document.readyState !== 'complete') {
+          // until the page has loaded, the browser would put it back again
+          history.scrollRestoration = 'manual';
+          window.addEventListener('load', () => window.setTimeout(() => (history.scrollRestoration = 'auto')), { once: true });
+        }
+        window.scrollTo({ top: 0, behavior: 'instant' });
+      }
       const opening = place() < share * 0.5;
       await made.warm(opening, forced === null, window.devicePixelRatio, (part) => loaded(0.25 + part * 0.75));
 

@@ -28,6 +28,7 @@ import {
   MeshPhysicalMaterial,
   MeshStandardMaterial,
   NoColorSpace,
+  Path,
   PlaneGeometry,
   Quaternion,
   Raycaster,
@@ -1134,6 +1135,55 @@ function badge(width: number, height: number, draw: (ctx: CanvasRenderingContext
 
 /* ---------- the parts that aren't skin ---------- */
 
+/**
+ * The VW badge under a matte black cover: a moulded ring and letters, with the dark badge showing through the openings.
+ * Measured from a photo of the cover, as shares of its radius. It faces +z, with the back of the letters at 0.
+ */
+function emblem(radius: number) {
+  const RING = 0.862; // the ring's inner edge
+  const EDGE = 0.94; // where the letters' sheet ends, and the rounded rim takes over
+  const slope = 0.045; // how far the edges lean out, from the face down
+  const shape = new Shape().absarc(0, 0, EDGE, 0, Math.PI * 2, false);
+  /** An opening: straight from point to point, but round the ring from the last one back to the first. */
+  const opening = (...points: [number, number][]) => {
+    const hole = new Path(points.map(([x, y]) => new Vector2(x, y)));
+    const [from, to] = [points[points.length - 1], points[0]].map(([x, y]) => Math.atan2(y, x));
+    hole.absarc(0, 0, RING, from, to, Math.sin(to - from) < 0);
+    shape.holes.push(hole);
+  };
+  /** A point on the ring's inner edge, so far to the side. */
+  const rim = (x: number, up: 1 | -1): [number, number] => [x, up * Math.sqrt(RING ** 2 - x ** 2)];
+  opening(rim(-0.212, 1), [0, 0.409], rim(0.212, 1)); // in the V
+  opening(rim(0.214, -1), [0, -0.303], rim(-0.214, -1)); // under the W
+  for (const s of [-1, 1]) {
+    opening(rim(s * 0.41, 1), [s * 0.075, 0.05], [s * 0.288, -0.408], rim(s * 0.694, 1)); // between the V and the W
+    opening(rim(s * 0.832, 1), rim(s * 0.408, -1)); // outside the W
+  }
+  const [deep, high] = [0.03, 0.08];
+  const top = deep + high;
+  const round = Array.from({ length: 7 }, (_, i) => (i / 6) * (Math.PI / 2)).map((a) => new Vector2(0.965 + 0.035 * Math.sin(a), top - 0.05 * (1 - Math.cos(a))));
+  const face = mergeGeometries([
+    new ExtrudeGeometry(shape, { depth: deep, bevelSize: slope, bevelThickness: high, bevelSegments: 1, curveSegments: 40 }),
+    // a lathe turns round y: stood up to face +z. It overlaps the sheet, a hair above it, so no gap shows
+    new LatheGeometry([new Vector2(1, -high), ...round.reverse(), new Vector2(EDGE + 0.01, top), new Vector2(EDGE - 0.01, top)], 80).rotateX(Math.PI / 2).translate(0, 0, 0.006).toNonIndexed(),
+  ]);
+  // the face is very slightly domed: only its shading, so that light slides over it
+  const [at, normal] = [face.attributes.position, face.attributes.normal];
+  const n = new Vector3();
+  for (let i = 0; i < at.count; i++) {
+    n.fromBufferAttribute(normal, i);
+    if (n.z < 0.5) continue; // the openings' slopes
+    n.x += at.getX(i) * 0.3;
+    n.y += at.getY(i) * 0.3;
+    normal.setXYZ(i, ...n.normalize().toArray());
+  }
+  const back = mergeGeometries([
+    new CylinderGeometry(0.97, 0.97, 0.52, 48).rotateX(Math.PI / 2).translate(0, 0, -0.25), // deep enough to reach the grille
+    box(0.15, 0.024, 0.01, 0, 0.05, top - 0.002), // the seam between the V and the W
+  ]);
+  return { face: face.scale(radius, radius, radius), back: back.scale(radius, radius, radius) };
+}
+
 const box = (w: number, h: number, d: number, x: number, y: number, z: number) => new BoxGeometry(w, h, d).translate(x, y, z);
 const V = (x: number, y: number, z: number) => new Vector3(x, y, z);
 /** A limb: a capsule from one point to another. */
@@ -1813,25 +1863,6 @@ export function makePolo(look: Driver, env: Texture, size: number): Polo {
   add(mergeGeometries([cord, turned(cord)]), black);
 
   /* badges and plates */
-  const roundel = (ctx: CanvasRenderingContext2D, w: number) => {
-    ctx.translate(w / 2, w / 2);
-    ctx.fillStyle = '#060607'; // matte black: the letters only stand out by catching a little more light
-    ctx.beginPath();
-    ctx.arc(0, 0, w * 0.48, 0, 7);
-    ctx.fill();
-    ctx.strokeStyle = '#3d3f44';
-    ctx.lineWidth = w * 0.062;
-    ctx.lineJoin = 'miter';
-    ctx.beginPath();
-    ctx.arc(0, 0, w * 0.445, 0, 7);
-    ctx.stroke();
-    ctx.beginPath();
-    for (const [i, [x, y]] of ([[-0.165, -0.4], [0, -0.05], [0.165, -0.4]] as const).entries()) ctx[i ? 'lineTo' : 'moveTo'](x * w, y * w);
-    ctx.stroke();
-    ctx.beginPath();
-    for (const [i, [x, y]] of ([[-0.37, -0.23], [-0.175, 0.36], [0, 0.03], [0.175, 0.36], [0.37, -0.23]] as const).entries()) ctx[i ? 'lineTo' : 'moveTo'](x * w, y * w);
-    ctx.stroke();
-  };
   const word = (text: string) => (ctx: CanvasRenderingContext2D, w: number, h: number) => {
     ctx.font = `italic 800 ${h * 0.94}px "Archivo Variable", Arial, sans-serif`;
     ctx.textAlign = 'center';
@@ -1851,12 +1882,18 @@ export function makePolo(look: Driver, env: Texture, size: number): Polo {
     ctx.textBaseline = 'middle';
     ctx.fillText(look.plate, w / 2, h * 0.5, w * 0.88);
   };
-  const stick = (made: ReturnType<typeof badge>, x: number, y: number, z: number, turnBy: number, tilt: number, metal: number, matte = false) => {
-    const material = new MeshStandardMaterial({ map: made.map, transparent: true, alphaTest: 0.3, roughness: matte ? 0.85 : metal ? 0.22 : 0.55, metalness: metal, envMap: env, envMapIntensity: metal ? 1.4 : 1 });
+  const stick = (made: ReturnType<typeof badge>, x: number, y: number, z: number, turnBy: number, tilt: number, metal: number) => {
+    const material = new MeshStandardMaterial({ map: made.map, transparent: true, alphaTest: 0.3, roughness: metal ? 0.22 : 0.55, metalness: metal, envMap: env, envMapIntensity: metal ? 1.4 : 1 });
     add(made.geometry.rotateX(-tilt).rotateY(turnBy).translate(x, y, z), material);
   };
   const forward = Math.PI / 2;
-  stick(badge(0.138, 0.138, roundel), read(TUB.nose, 0.683) + 0.016, 0.683, 0, forward, 0.32, 0, true);
+  const moulding = lit(0x25272b, 0.4, 0, 1.3); // satin: matte, with a soft shine
+  /** The VW badge, with its back at x. */
+  const roundel = (radius: number, x: number, y: number, turnBy: number, tilt: number) => {
+    const { face, back } = emblem(radius);
+    for (const [part, material] of [[face, moulding], [back, trim]] as const) add(part.rotateX(-tilt).rotateY(turnBy).translate(x, y, 0), material);
+  };
+  roundel(0.067, read(TUB.nose, 0.683) + 0.004, 0.683, forward, 0.32);
   /** "GTI" in the slab letters of the real one. */
   const gti = (ctx: CanvasRenderingContext2D, w: number, h: number) => {
     const [top, foot] = [h * 0.1, h * 0.9];
@@ -1890,7 +1927,7 @@ export function makePolo(look: Driver, env: Texture, size: number): Polo {
   const eye = onNose(ahead(0.45, 0.475), 0.475, 0.0005);
   add(new TorusGeometry(0.027, 0.0014, 6, 32).rotateY(eye.turn).translate(eye.x, 0.475, eye.z), black);
   stick(badge(0.5, 0.112, plate), 2.018, 0.494, 0, forward, 0, 0);
-  stick(badge(0.115, 0.115, roundel), read(TUB.tail, 0.95) - 0.012, 0.95, 0, -forward, 0.36, 0, true);
+  roundel(0.056, read(TUB.tail, 0.95) - 0.001, 0.95, -forward, 0.36);
   stick(badge(0.1, 0.042, word('GT')), read(TUB.tail, 0.8) - 0.004, 0.8, -0.38, -forward + 0.05, 0.2, 0.9);
   stick(badge(0.12, 0.042, word('TDI')), read(TUB.tail, 0.8) - 0.004, 0.8, 0.38, -forward - 0.05, 0.2, 0.9);
   const sits = Math.min(...[0.495, 0.53, 0.562, 0.6, 0.628].map((y) => rearward(0, y)[0] - pressing(0, y))) + 0.004;

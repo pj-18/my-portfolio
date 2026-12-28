@@ -542,7 +542,7 @@ export function makeRally(at: Vector3, look: Driver, quality: 0 | 1 | 2): Rally 
   const fogs = polo.fogs.map((place) => beam(place, 0xffe2b4, 0.75 / SCALE, 0.4));
 
   const brakes = polo.tails.map((place) => {
-    const lamp = glow(0xff2a12, 1.1 / SCALE, 0.5);
+    const lamp = glow(0xff2a12, 1.1 / SCALE, 0.3); // any stronger and the black round the bars turns red
     lamp.position.copy(place);
     polo.group.add(lamp);
     return lamp;

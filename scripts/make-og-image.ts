@@ -25,7 +25,7 @@ const FONTS = new URL('../node_modules/@fontsource/instrument-serif/files/', imp
 const INK = '#0d0c0a';
 const PAPER = '#f3ead8';
 const PAPER_DIM = '#d6ccb6';
-const MAGENTA = '#ff4d8d';
+const AMBER = '#ffb627';
 
 async function loadFont(file: string) {
   const bytes = await readFile(new URL(file, FONTS));
@@ -91,8 +91,8 @@ const TEXT_W = W - TEXT_X - 70;
 const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}">
   <defs>
     <radialGradient id="glow" cx="300" cy="315" r="420" gradientUnits="userSpaceOnUse">
-      <stop offset="0" stop-color="${MAGENTA}" stop-opacity="0.26"/>
-      <stop offset="1" stop-color="${MAGENTA}" stop-opacity="0"/>
+      <stop offset="0" stop-color="${AMBER}" stop-opacity="0.26"/>
+      <stop offset="1" stop-color="${AMBER}" stop-opacity="0"/>
     </radialGradient>
   </defs>
   <rect width="${W}" height="${H}" fill="${INK}"/>
@@ -100,15 +100,15 @@ const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" 
 
   <!-- The logo from public/favicon.svg, enlarged. -->
   <g transform="translate(300 315) scale(44) translate(-4.35 -2.675)" fill="none" stroke-linecap="round">
-    <path stroke="${MAGENTA}" d="M3.5 2.5a1 1 0 0 0 0 2H7a1.2 1.2 0 0 0 1.2-1.2V.5"/>
+    <path stroke="${AMBER}" d="M3.5 2.5a1 1 0 0 0 0 2H7a1.2 1.2 0 0 0 1.2-1.2V.5"/>
     <path stroke="${PAPER}" d="M.5 4.85V1.7A1.2 1.2 0 0 1 1.7.5h3.5a1 1 0 0 1 0 2H3.5"/>
   </g>
 
   ${line(serif, site.name, TEXT_X, 292, 124, PAPER, TEXT_W)}
-  ${line(serifItalic, `${site.nickname} · ${site.role}`, TEXT_X, 366, 52, MAGENTA, TEXT_W)}
+  ${line(serifItalic, `${site.nickname} · ${site.role}`, TEXT_X, 366, 52, AMBER, TEXT_W)}
   ${line(serif, 'Code by day, cinema by night,', TEXT_X, 458, 42, PAPER_DIM, TEXT_W)}
   ${line(serif, 'frames in between.', TEXT_X, 510, 42, PAPER_DIM, TEXT_W)}
-  ${line(serifItalic, new URL(site.url).host, TEXT_X, 574, 34, MAGENTA, TEXT_W)}
+  ${line(serifItalic, new URL(site.url).host, TEXT_X, 574, 34, AMBER, TEXT_W)}
 </svg>`;
 
 const png = await sharp(Buffer.from(svg)).png({ compressionLevel: 9, palette: true, quality: 90 }).toBuffer();

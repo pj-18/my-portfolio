@@ -35,7 +35,7 @@ const {
 const canonical = new URL(Astro.url.pathname, Astro.site).href;
 // Link previews need an absolute URL. The image comes from `npm run og:image` (public/og.png).
 const preview = new URL(withBase('og.png'), Astro.site).href;
-const previewAlt = `${site.name} (${site.nickname}), ${site.role}: the PJ logo, one cream and pink line, beside the name.`;
+const previewAlt = `${site.name} (${site.nickname}), ${site.role}: the PJ logo, one cream and amber line, beside the name.`;
 // Only the live site counts visits: `npm run dev` and previews never do.
 const counter = import.meta.env.PROD && site.goatcounter ? `https://${site.goatcounter}.goatcounter.com/count` : null;
 ---

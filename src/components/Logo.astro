@@ -1,6 +1,6 @@
 ---
 /**
- * The PJ mark: one line that writes a P, then turns into a J. The J is magenta, so it doesn't read as "RJ".
+ * The PJ mark: one line that writes a P, then turns into a J. The J is amber, so it doesn't read as "RJ".
  * Every gap is as wide as the line, which keeps the letters open at favicon size.
  * public/favicon.svg and scripts/make-og-image.ts carry the same drawing: change all three together.
  */
@@ -21,7 +21,7 @@ const { class: className, title } = Astro.props;
 >
   {title && <title>{title}</title>}
   <g fill="none" stroke-linecap="round">
-    <path stroke="#ff4d8d" d="M3.5 2.5a1 1 0 0 0 0 2H7a1.2 1.2 0 0 0 1.2-1.2V.5" />
+    <path stroke="#ffb627" d="M3.5 2.5a1 1 0 0 0 0 2H7a1.2 1.2 0 0 0 1.2-1.2V.5" />
     <path stroke="#f3ead8" d="M.5 4.85V1.7A1.2 1.2 0 0 1 1.7.5h3.5a1 1 0 0 1 0 2H3.5" />
   </g>
 </svg>

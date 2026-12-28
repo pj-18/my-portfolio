@@ -16,8 +16,8 @@ export default defineConfig({
   forbidOnly: ci,
   // one more go on CI, recorded. A test that needed it is reported as flaky, not as passed
   retries: ci ? 1 : 0,
-  // one for each of a CI machine's processors: the film keeps one busy for most of the run, the rest share the others
-  workers: 4,
+  // drawing the film takes a processor or two to itself. Four were no faster on CI, and doubled the film's time
+  workers: 2,
   reporter: ci ? [['github'], ['list'], ['html', { open: 'never' }]] : [['list']],
   use: {
     baseURL: `http://localhost:${PORT}`,

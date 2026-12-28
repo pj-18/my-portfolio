@@ -1,10 +1,11 @@
 /**
  * The tools in `site.stack`, each with its logo (24×24): the classic page's ticker, and the signs and
- * labels in the day-job corridor. Brand marks come from Simple Icons (CC0). Playwright and VS Code aren't
- * in it any more, so those are drawn by hand; SQL, REST and CI/CD have no brand mark, so those get a small
+ * labels in the day-job corridor. Brand marks come from Simple Icons (CC0). C#, Playwright and VS Code aren't
+ * in it, so those are drawn by hand; SQL, REST and CI/CD have no brand mark, so those get a small
  * glyph in the section's green. A tool that isn't listed here shows its name alone.
  */
 import {
+  siAstro,
   siCss,
   siCucumber,
   siCursor,
@@ -15,7 +16,9 @@ import {
   siJavascript,
   siJira,
   siNodedotjs,
+  siOpenjdk,
   siPostman,
+  siPython,
   siReact,
   siSelenium,
   siTypescript,
@@ -29,6 +32,15 @@ const logos: Record<string, Logo> = {
   react: brand(siReact),
   javascript: brand(siJavascript),
   typescript: brand(siTypescript),
+  // OpenJDK's mark is black too: Java's orange reads better
+  java: { ...brand(siOpenjdk), color: '#ED8B00' },
+  // C#'s mark: the letters cut out of a purple hexagon
+  'c#': {
+    color: '#9B4F96',
+    body: '<path fill-rule="evenodd" d="M12 0l10.39 6v12L12 24 1.61 18V6zM13.1 9.2a4.6 4.6 0 1 0 0 5.6l-1.7-1.3a2.45 2.45 0 1 1 0-3zM15.1 8.6l-.2 1.9h-1.1v1.1h1l-.1.8h-.9v1.1h.8l-.2 1.9h1.1l.2-1.9h1l-.2 1.9h1.1l.2-1.9h1.1v-1.1h-1l.1-.8h.9v-1.1h-.8l.2-1.9h-1.1l-.2 1.9h-1l.2-1.9zm.8 3h1l-.1.8h-1z"/>',
+  },
+  python: brand(siPython),
+  astro: brand(siAstro),
   cypress: brand(siCypress),
   postman: brand(siPostman),
   'node.js': brand(siNodedotjs),

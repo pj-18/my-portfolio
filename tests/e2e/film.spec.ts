@@ -16,47 +16,49 @@ async function expectPlain(page: Page) {
 }
 
 test.describe('the film', () => {
-  // one at a time, each with the processor to itself
-  test.describe.configure({ mode: 'default', timeout: 120_000 });
   // the same page and layout, drawn with a quarter of the pixels or fewer: CI is too slow for all of them
   test.use({ deviceScaleFactor: 0.5 });
 
-  test.beforeEach(async ({ page }) => {
-    await page.goto('/?quality=0');
-    await expect(root(page)).toHaveClass(/\brolling\b/, { timeout: 60_000 });
-  });
+  // One test, because starting the film is most of the work. The chapter link comes before the scrolling, while the page is still at the opening.
+  test('starts, cuts to a chapter and follows the scroll', async ({ page, isMobile }) => {
+    test.setTimeout(120_000);
 
-  test('starts, and lifts the loading screen', async ({ page }) => {
-    await expect(page.locator('[data-loader]')).toBeHidden();
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
-  });
+    await test.step('starts, and lifts the loading screen', async () => {
+      await page.goto('/?quality=0');
+      await expect(root(page)).toHaveClass(/\brolling\b/, { timeout: 60_000 });
+      await expect(page.locator('[data-loader]')).toBeHidden();
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    });
 
-  test('a chapter link cuts to its chapter', async ({ page, isMobile }) => {
-    if (isMobile) await page.getByRole('button', { name: 'Chapters' }).click();
-    const link = page.getByRole('navigation', { name: 'Chapters' }).getByRole('link', { name: 'The day job' });
-    await link.click();
-    await expect(page).toHaveURL(/#work$/);
-    await expect(page.locator('[data-chapter="work"]')).toHaveAttribute('aria-current', 'true'); // on a phone the menu has closed over it
-    const heading = page.getByRole('heading', { name: 'The day job' });
-    await expect(heading).toBeFocused();
-    await expect(heading).toBeVisible();
-    if (isMobile) await expect(page.getByRole('button', { name: 'Chapters' })).toHaveAttribute('aria-expanded', 'false');
-  });
+    await test.step('a chapter link cuts to its chapter', async () => {
+      const chapter = page.locator('[data-chapter="work"]');
+      const menu = page.getByRole('button', { name: 'Chapters' });
+      await expect(chapter).not.toHaveAttribute('aria-current');
+      if (isMobile) await menu.click();
+      await page.getByRole('navigation', { name: 'Chapters' }).getByRole('link', { name: 'The day job' }).click();
+      await expect(page).toHaveURL(/#work$/);
+      await expect(chapter).toHaveAttribute('aria-current', 'true'); // on a phone the menu has closed over it
+      const heading = page.getByRole('heading', { name: 'The day job' });
+      await expect(heading).toBeFocused();
+      await expect(heading).toBeVisible();
+      if (isMobile) await expect(menu).toHaveAttribute('aria-expanded', 'false');
+    });
 
-  test('scrolling through the day job passes its tests one by one', async ({ page }) => {
-    const passed = page.locator('[data-run] li.passed');
-    const scrollTo = (share: number) =>
-      page.evaluate((p) => {
-        const work = document.getElementById('work')!;
-        window.scrollTo({ top: work.offsetTop + work.offsetHeight * p, behavior: 'instant' });
-      }, share);
-    await scrollTo(0.46);
-    await expect(page.locator('[data-run]')).toHaveClass(/\bon\b/);
-    await expect(passed).toHaveCount(0);
-    await scrollTo(0.75);
-    await expect(passed).toHaveCount(site.tests.length);
-    await scrollTo(0.46);
-    await expect(passed).toHaveCount(0);
+    await test.step('scrolling through the day job passes its tests, and back takes them away', async () => {
+      const passed = page.locator('[data-run] li.passed');
+      const scrollTo = (share: number) =>
+        page.evaluate((p) => {
+          const work = document.getElementById('work')!;
+          window.scrollTo({ top: work.offsetTop + work.offsetHeight * p, behavior: 'instant' });
+        }, share);
+      await scrollTo(0.46);
+      await expect(page.locator('[data-run]')).toHaveClass(/\bon\b/);
+      await expect(passed).toHaveCount(0);
+      await scrollTo(0.75);
+      await expect(passed).toHaveCount(site.tests.length);
+      await scrollTo(0.46);
+      await expect(passed).toHaveCount(0);
+    });
   });
 });
 

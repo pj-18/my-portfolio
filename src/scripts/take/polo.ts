@@ -44,6 +44,7 @@ import {
   type Texture,
 } from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { once } from './sets';
 
 /** How the driver looks: see `driver` in site.config.ts. */
 export interface Driver {
@@ -254,6 +255,60 @@ const spotter = (part: 'tub' | 'cabin') => {
 };
 const TUB_AT = spotter('tub');
 const CABIN_AT = spotter('cabin');
+
+/**
+ * An edge of the windscreen's pillar, from one place seen from the side (x, y) up to another. The body is round there,
+ * so a line drawn on the sheet would come out bent. This is where a flat cut through both ends meets the skin, made
+ * the way you look at a car from its front corner.
+ */
+function pillar(foot: [number, number], head: [number, number], steps = 24): Spot[] {
+  const skinAt = (t: number, y: number) => {
+    const [x, z] = outline(CABIN, t, y);
+    return new Vector3(x, y, z);
+  };
+  /** Halves its way to where `past` turns true, between the middle of the windscreen and the doors. */
+  const seek = (past: (t: number) => boolean) => {
+    let [from, to] = [0, 1];
+    for (let i = 0; i < 30; i++) {
+      const middle = (from + to) / 2;
+      if (past(middle)) to = middle;
+      else from = middle;
+    }
+    return (from + to) / 2;
+  };
+  const [a, b] = [foot, head].map(([x, y]) => skinAt(seek((t) => outline(CABIN, t, y)[0] < x), y));
+  const normal = new Vector3().crossVectors(b.clone().sub(a), new Vector3(0.8, 0, 0.6));
+  const side = Math.sign(normal.dot(skinAt(1, a.y).sub(a)));
+  return Array.from({ length: steps + 1 }, (_, i): Spot => {
+    const y = a.y + ((b.y - a.y) * i) / steps;
+    return [across('cabin', seek((t) => normal.dot(skinAt(t, y).sub(a)) * side > 0)), down('cabin', y)];
+  });
+}
+
+/** Rounds a corner of an outline on the cabin's sheet, from `before` metres ahead of it to `after` metres past it. */
+function soften(spots: Spot[], corner: number, before: number, after: number): Spot[] {
+  const long = ([u0, v0]: Spot, [u1, v1]: Spot) => Math.hypot((u1 - u0) * 3.66, (v1 - v0) * 1.4); // the sheet's size in metres
+  /** The place so far along the outline from the corner, and the next point beyond it. */
+  const walk = (step: 1 | -1, reach: number): [Spot, number] => {
+    let i = corner;
+    for (let left = reach; spots[i + step]; i += step) {
+      const [a, b] = [spots[i], spots[i + step]];
+      const far = long(a, b);
+      if (far > left) return [[a[0] + ((b[0] - a[0]) * left) / far, a[1] + ((b[1] - a[1]) * left) / far], i + step];
+      left -= far;
+    }
+    return [spots[i], i + step];
+  };
+  const [from, last] = walk(-1, before);
+  const [to, next] = walk(1, after);
+  const at = spots[corner];
+  const arc = Array.from({ length: 17 }, (_, i): Spot => {
+    const f = i / 16;
+    const mix = (k: 0 | 1) => (1 - f) ** 2 * from[k] + 2 * f * (1 - f) * at[k] + f * f * to[k];
+    return [mix(0), mix(1)];
+  });
+  return [...spots.slice(0, last + 1), ...arc, ...spots.slice(next)];
+}
 
 /** The right half of a hull and the lid on top of it, as one skin. `keep` can leave pieces out. */
 function skin(part: 'tub' | 'cabin', keep: (x: number, y: number, z: number, t: number, lid: boolean) => boolean = () => true): BufferGeometry {
@@ -497,7 +552,7 @@ function easel(W: number, H: number, metre: number) {
   };
   const done = () => {
     const texture = ({ el }: { el: HTMLCanvasElement }, space: typeof SRGBColorSpace | typeof NoColorSpace) => {
-      const t = new CanvasTexture(el);
+      const t = once(new CanvasTexture(el));
       t.colorSpace = space;
       t.anisotropy = 8;
       return t;
@@ -696,21 +751,28 @@ function paintwork(size: number) {
 
   /* the cabin: black round the glass, then holes where the glass goes */
   const glassSide = CABIN_AT.side;
-  const windows: Spot[] = [
-    [0.79, 0.972], [0.64, 1.075], [0.45, 1.2], [0.28, 1.29], [0.05, 1.352], [-0.3, 1.39], [-0.7, 1.392], [-1.03, 1.37],
+  /** The edges under the roof, as curves: few points would show as corners. */
+  const under = (curve: Curve, from: number, to: number): [number, number][] =>
+    Array.from({ length: 21 }, (_, i) => from + ((to - from) * i) / 20).map((v) => [v, read(curve, v)]);
+  const rail: Spot[] = [
+    ...under([[-1.03, 1.37], [-0.7, 1.392], [-0.3, 1.39], [0.05, 1.352]], 0.05, -1.03),
     [-1.14, 1.29], [-1.3, 1.175], [-1.24, 1.115], [-1.16, 1.074], [-0.7, 1.036], [-0.3, 1.012], [0.4, 0.978],
   ].map(([x, y]) => glassSide(x, y));
+  // `pillar` ends at the corner under the roof, its 25th point
+  const windows = soften([...pillar([0.79, 0.972], [0.255, 1.314]), ...rail], 24, 0.1, 0.26);
   fill(windows, '#070708', GLOSS, 0.012);
-  const screen: Spot[] = [[0, 1.354], [0.2, 1.345], [0.4, 1.318], [0.49, 1.3], [0.55, 1.21], [0.61, 1.08], [0.65, 0.95], [0.655, 0.87], [0, 0.87]].map(([z, y]) => CABIN_AT.front(z, y));
+  // both edges of the red pillar are straight, and as far apart at the roof as at the bonnet
+  const facing = (list: [number, number][]) => list.map(([z, y]) => CABIN_AT.front(z, y));
+  const screen = soften([...facing(under([[-0.2, 1.347], [0, 1.354], [0.2, 1.347], [0.4, 1.327]], 0, 0.4)), ...pillar([0.995, 0.87], [0.35, 1.303]).reverse(), ...facing([[0, 0.87]])], 21, 0.13, 0.055);
   fill(screen, '#070708', GLOSS, 0.008);
   const rear: Spot[] = [CABIN_AT.back(0, 1.375), CABIN_AT.back(0.42, 1.37), CABIN_AT.back(0.5, 1.34), CABIN_AT.back(0.6, 1.13), CABIN_AT.back(0.58, 1.095), CABIN_AT.back(0, 1.085)];
   fill(rear, '#070708', GLOSS, 0.008);
   const at = (list: [number, number][]) => list.map(([x, y]) => glassSide(x, y));
   // front door, rear door, and the small fixed pane behind it
-  cut(at([[0.69, 0.998], [0.6, 1.068], [0.41, 1.19], [0.23, 1.278], [0, 1.338], [-0.24, 1.37], [-0.235, 1.025], [0.35, 0.998]]));
+  cut(soften([...pillar([0.69, 0.998], [0.21, 1.295]), ...at([...under([[-0.24, 1.37], [0, 1.338], [0.21, 1.295]], 0, -0.24), [-0.235, 1.025], [0.35, 0.998]])], 24, 0.09, 0.2));
   cut(at([[-0.345, 1.372], [-0.7, 1.372], [-0.985, 1.352], [-1.08, 1.27], [-1.125, 1.105], [-0.75, 1.06], [-0.345, 1.032]]));
   cut(at([[-1.125, 1.265], [-1.262, 1.172], [-1.215, 1.125], [-1.16, 1.112]]));
-  cut([[0, 1.33], [0.2, 1.321], [0.39, 1.294], [0.462, 1.275], [0.522, 1.19], [0.58, 1.075], [0.618, 0.975], [0, 0.972]].map(([z, y]) => CABIN_AT.front(z, y)));
+  cut(soften([...facing(under([[-0.2, 1.323], [0, 1.33], [0.2, 1.323], [0.39, 1.303]], 0, 0.39)), ...pillar([0.872, 0.975], [0.405, 1.283]).reverse(), ...facing([[0, 0.972]])], 21, 0.11, 0.045));
   cut([CABIN_AT.back(0, 1.345), CABIN_AT.back(0.4, 1.34), CABIN_AT.back(0.46, 1.32), CABIN_AT.back(0.555, 1.14), CABIN_AT.back(0, 1.115)]);
 
   return done();
@@ -722,7 +784,7 @@ function badge(width: number, height: number, draw: (ctx: CanvasRenderingContext
   el.width = 512;
   el.height = Math.round((512 * height) / width);
   draw(el.getContext('2d')!, el.width, el.height);
-  const map = new CanvasTexture(el);
+  const map = once(new CanvasTexture(el));
   map.colorSpace = SRGBColorSpace;
   map.anisotropy = 8;
   return { geometry: new PlaneGeometry(width, height), map };
@@ -1302,7 +1364,7 @@ export function makePolo(look: Driver, env: Texture, size: number): Polo {
   ink.textAlign = 'left';
   ink.fillText('AKRAPOVIČ', -46, -4);
   ink.restore();
-  const carbon = new CanvasTexture(flakes);
+  const carbon = once(new CanvasTexture(flakes));
   carbon.wrapS = RepeatWrapping;
   carbon.offset.x = 0.5; // the middle of the sheet goes on top
   carbon.colorSpace = SRGBColorSpace;

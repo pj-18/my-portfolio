@@ -54,6 +54,8 @@ export interface Rally {
   reflect(renderer: WebGLRenderer, stage: Stage, camera: PerspectiveCamera, m: Moment, time: number, tall: boolean): void;
   /** How many device pixels a thing one unit big takes, one unit away: what flies through the air is sized to match. */
   size(pixels: number): void;
+  /** Gives back what the scene's own objects don't show: the drop's pictures, and what the paint reflects. */
+  dispose(): void;
 }
 
 const clamp = (v: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, v));
@@ -868,7 +870,8 @@ export function makeRally(at: Vector3, look: Driver, quality: 0 | 1 | 2): Rally 
 
   /* ---- the drop: a lens that shows the car upside down, and then somewhere else ---- */
   const small = [256, 448, 768][quality];
-  const film = () => new WebGLRenderTarget(small, small, { type: HalfFloatType, samples: quality ? 4 : 0 });
+  // smooth edges only at the best quality: through the bent water nobody sees them, and they are most of what these weigh
+  const film = () => new WebGLRenderTarget(small, small, { type: HalfFloatType, samples: quality === 2 ? 4 : 0 });
   const pictures = [film(), film()];
   const eye = new PerspectiveCamera(74, 1, 0.3, 160);
   const inside = { uHere: { value: pictures[0].texture }, uThere: { value: pictures[1].texture }, uOver: { value: 0 }, uFilled: { value: 0 }, uWide: { value: 1 } };
@@ -981,6 +984,9 @@ export function makeRally(at: Vector3, look: Driver, quality: 0 | 1 | 2): Rally 
   return {
     group,
     size: (pixels) => void (u.uScale.value = pixels),
+    dispose() {
+      for (const thing of [...pictures, ...Object.values(lights)]) thing.dispose();
+    },
     tick(m, time, stage) {
       apply(m, time, stage);
       lens.visible = m.scene === 'dry' && m.blur > 0;

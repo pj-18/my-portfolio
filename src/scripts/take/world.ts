@@ -15,6 +15,7 @@ import {
   PMREMGenerator,
   Quaternion,
   Scene,
+  Sprite,
   SRGBColorSpace,
   Vector2,
   Vector3,
@@ -50,6 +51,7 @@ import {
   makeIris,
   makeRecord,
   makeSigns,
+  once,
   random,
 } from './sets';
 import { moment } from './slide';
@@ -174,7 +176,8 @@ export class World {
   ) {
     const quality = best;
     this.quality = quality;
-    this.renderer = new WebGLRenderer({ canvas, antialias: quality < 2, powerPreference: 'high-performance', stencil: false });
+    // the canvas itself only ever gets the last pass, one flat sheet: smooth edges or depth there would be memory for nothing
+    this.renderer = new WebGLRenderer({ canvas, antialias: false, depth: false, powerPreference: 'high-performance', stencil: false });
     this.renderer.debug.checkShaderErrors = import.meta.env.DEV; // reading a shader's log waits for it to compile
     this.renderer.toneMapping = ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.05;
@@ -487,6 +490,7 @@ export class World {
     this.parts = [];
     this.later = [];
     this.live = [];
+    this.rally?.dispose();
     this.rally = null;
     this.build(aspect);
     // everything is compiled by now, so the sets can all come back at once. While still filling, `fill()` picks up the new ones
@@ -496,8 +500,10 @@ export class World {
   private strike(object: Object3D) {
     this.scene.remove(object);
     object.traverse((o) => {
-      if (o instanceof Mesh) o.geometry.dispose();
+      if (!(o instanceof Sprite)) (o as Mesh).geometry?.dispose(); // sprites all share one
     });
+    // the materials stay, and with them the compiled shaders, which the next set of the same kind uses again
+    for (const texture of drawnOn(object)) if (!texture.userData.shared) texture.dispose();
   }
 
   private compose(width: number, height: number) {
@@ -516,9 +522,12 @@ export class World {
     }
     // a phone's thin lines need smoothing as much as a big screen's do, and it has few enough pixels to afford it
     const samples = this.quality === 2 || (this.handheld && width * height < 500_000) ? 4 : 0;
-    for (const target of [this.composer.renderTarget1, this.composer.renderTarget2]) {
-      if (target.samples === samples) continue;
-      target.samples = samples;
+    const { renderTarget1, renderTarget2 } = this.composer;
+    // the scene is drawn to the second (see frame()). The first only gets what is near the lens, once the rest is out of
+    // focus, and a handheld does without smooth edges there: they take 47 MB
+    for (const [target, count] of [[renderTarget1, this.handheld ? 0 : samples], [renderTarget2, samples]] as const) {
+      if (target.samples === count) continue;
+      target.samples = count;
       target.dispose(); // it is made again when it is next drawn to
     }
     this.composer.setPixelRatio(ratio);
@@ -630,6 +639,9 @@ export class World {
       }
       if (this.soft && driving) this.soft.much = driving.blur;
       if (this.bloom) this.bloom.strength = driving ? 0.13 : 0.36; // by daylight the sky would wash over everything
+      // an odd number of passes leaves the two the other way round, and only one of them has smooth edges
+      this.composer.writeBuffer = this.composer.renderTarget1;
+      this.composer.readBuffer = this.composer.renderTarget2;
       this.composer.render();
     }
   }
@@ -756,7 +768,8 @@ export class World {
   async fill(logos: Sheet | null, stopped: () => boolean) {
     await this.furnish();
     if (logos) {
-      const texture = new CanvasTexture(logos.canvas);
+      const texture = once(new CanvasTexture(logos.canvas));
+      texture.userData.shared = true;
       texture.colorSpace = SRGBColorSpace;
       texture.anisotropy = 4;
       this.logos = { sheet: logos, texture };
@@ -789,19 +802,24 @@ export class World {
 
   /** Sends a set's textures to the graphics card, one at a time: left until they are first seen, they would all go at once. */
   private async upload(object: Object3D, hurry: boolean) {
-    const found = new Set<Texture>();
-    object.traverse((o) => {
-      const material = (o as Mesh).material as (Material & { uniforms?: Record<string, { value: unknown }> }) | undefined;
-      if (!material) return;
-      for (const value of [...Object.values(material), ...Object.values(material.uniforms ?? {}).map((uniform) => uniform.value)]) {
-        if (value instanceof CanvasTexture) found.add(value);
-      }
-    });
-    for (const texture of found) {
+    for (const texture of drawnOn(object)) {
       this.renderer.initTexture(texture);
       if (!hurry) await breath();
     }
   }
+}
+
+/** Every canvas texture that a set shows. */
+function drawnOn(object: Object3D): Set<Texture> {
+  const found = new Set<Texture>();
+  object.traverse((o) => {
+    const material = (o as Mesh).material as (Material & { uniforms?: Record<string, { value: unknown }> }) | undefined;
+    if (!material) return;
+    for (const value of [...Object.values(material), ...Object.values(material.uniforms ?? {}).map((uniform) => uniform.value)]) {
+      if (value instanceof CanvasTexture) found.add(value);
+    }
+  });
+  return found;
 }
 
 /** Lets the browser draw and answer the visitor before the next piece of work. */

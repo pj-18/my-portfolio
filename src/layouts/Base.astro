@@ -76,7 +76,10 @@ const counter = import.meta.env.PROD && site.goatcounter ? `https://${site.goatc
         root.classList.add('js');
         try {
           var calm = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-          if ('take' in root.dataset && !calm && !(navigator.connection && navigator.connection.saveData) && window.WebGL2RenderingContext) root.classList.add('take');
+          // twice the browser gave up on the film (see crashes() in main.ts): the plain page it is
+          var crashes = 0;
+          try { crashes = Number(sessionStorage.getItem('pj:crashes')) || 0; } catch (e) {}
+          if ('take' in root.dataset && !calm && crashes < 2 && !(navigator.connection && navigator.connection.saveData) && window.WebGL2RenderingContext) root.classList.add('take');
         } catch (e) {}
       })(document.documentElement);
     </script>

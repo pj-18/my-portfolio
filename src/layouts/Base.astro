@@ -6,7 +6,7 @@ import '@fontsource-variable/jetbrains-mono/wght.css';
 import archivoLatin from '@fontsource-variable/archivo/files/archivo-latin-wdth-normal.woff2?url';
 import '../styles/global.css';
 import { site } from '../site.config';
-import { withBase } from '../lib/util';
+import { stamped } from '../lib/stamp';
 
 interface Props {
   title?: string;
@@ -34,7 +34,7 @@ const {
 } = Astro.props;
 const canonical = new URL(Astro.url.pathname, Astro.site).href;
 // Link previews need an absolute URL. The image comes from `npm run og:image` (public/og.png).
-const preview = new URL(withBase('og.png'), Astro.site).href;
+const preview = new URL(stamped('og.png'), Astro.site).href;
 const previewAlt = `${site.name} (${site.nickname}), ${site.role}: the PJ logo, one cream and amber line, beside the name.`;
 // Only the live site counts visits: `npm run dev` and previews never do.
 const counter = import.meta.env.PROD && site.goatcounter ? `https://${site.goatcounter}.goatcounter.com/count` : null;
@@ -51,9 +51,9 @@ const counter = import.meta.env.PROD && site.goatcounter ? `https://${site.goatc
     <meta name="color-scheme" content="dark" />
     {noindex ? <meta name="robots" content="noindex" /> : <link rel="canonical" href={canonical} />}
     <!-- favicon.ico and apple-touch-icon.png come from `npm run icons` (scripts/make-icons.ts). -->
-    <link rel="icon" href={withBase('favicon.ico')} sizes="32x32" />
-    <link rel="icon" href={withBase('favicon.svg')} type="image/svg+xml" />
-    <link rel="apple-touch-icon" href={withBase('apple-touch-icon.png')} />
+    <link rel="icon" href={stamped('favicon.ico')} sizes="32x32" />
+    <link rel="icon" href={stamped('favicon.svg')} type="image/svg+xml" />
+    <link rel="apple-touch-icon" href={stamped('apple-touch-icon.png')} />
     <link rel="preload" href={archivoLatin} as="font" type="font/woff2" crossorigin />
     <meta property="og:type" content="website" />
     <meta property="og:title" content={title} />

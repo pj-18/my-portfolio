@@ -166,7 +166,10 @@ const BONNET: Curve = [[0.6, 0.97], [0.9, 0.985], [1.02, 0.988], [1.15, 0.985], 
 const FOLD: Curve = [[0.6, 0.72], [0.97, 0.65], [1.87, 0.436], [2, 0.42]];
 /** And its shut line, outside that: straight ahead from the windscreen to the top of the lamp. */
 const SHUT: Curve = [[0.9, 0.66], [1.0, 0.68], [1.3, 0.684], [1.55, 0.682], [1.66, 0.655]];
-const ROOF: Curve = [[-1.6, 1.4], [-1.3, 1.437], [-0.9, 1.462], [-0.5, 1.469], [-0.15, 1.455], [0.1, 1.42], [0.3, 1.372]];
+/** Down the middle of the roof: nearly flat over the seats, bending down only at the windscreen. */
+const ROOF: Curve = [[-1.6, 1.4], [-1.3, 1.437], [-0.9, 1.46], [-0.5, 1.469], [-0.15, 1.463], [0.1, 1.441], [0.3, 1.398]];
+/** And across it: almost level, a little lower at the rails. */
+const roof = (x: number, z: number) => read(ROOF, x) - 0.028 * (Math.abs(z) / 0.53) ** 2.2;
 /** The body's upper edge: the bonnet's side, then the foot of the windows. */
 const EDGE: Curve = [[-1.8, 1.088], [-1.1, 1.066], [-0.3, 1.006], [0.5, 0.968], [0.85, 0.947], [1.2, 0.888], [1.4, 0.838], [1.5, 0.814], [1.6, 0.794], [1.73, 0.774], [1.83, 0.755], [1.9, 0.736], [1.96, 0.735]];
 /** The line pressed into the flanks, from the headlamps to the tail lamps. */
@@ -323,8 +326,10 @@ function skin(part: 'tub' | 'cabin', keep: (x: number, y: number, z: number, t: 
   list.forEach((t, c) => {
     const [ax] = outline(hull, t, tub ? 0.7 : 1.4);
     // where this column starts and ends, with a row on each side of the crease so that it stays sharp
-    const top = tub ? read(EDGE, ax) : read(ROOF, ax) - 0.05 * ease(0, 0.4, outline(hull, t, 1.4)[1]);
-    const round = tub ? 0.045 - 0.033 * ease(1.45, 1.75, ax) : 0.05;
+    const round = tub ? 0.045 - 0.033 * ease(1.45, 1.75, ax) : 0.035;
+    let top = read(EDGE, ax);
+    // the sides lean in as they rise, so where they meet the roof takes a few goes to find
+    if (!tub) for (let i = 0; i < 8; i++) top = roof(...outline(hull, t, i ? top : 1.4, round));
     // a row at each fold of the bumper
     const stops: [number, number][] = tub
       ? [[0.15, 0], [0.163, 1], [0.192, 2], [0.206, 1], [0.222, 1], [0.4, 5], [0.412, 1], [0.424, 1], [0.5, 2], [0.56, 2], [0.577, 1], [0.612, 2], [0.632, 1], [read(CREASE, ax) - 0.008, 5], [read(CREASE, ax) + 0.008, 1], [top - round, 4], [top, 5]]
@@ -395,11 +400,11 @@ function skin(part: 'tub' | 'cabin', keep: (x: number, y: number, z: number, t: 
       }
       cross = Math.max(0.12, cross);
     }
-    const lift = front ? bonnet(ex, ez) - ey : read(tub ? BONNET : ROOF, ex) - ey;
+    const lift = front ? bonnet(ex, ez) - ey : 0;
     for (let k = 1; k <= LID; k++) {
       const f = !front ? k / LID : k <= 6 ? (cross - 0.012) * (k / 6) : cross + 0.012 + (1 - cross - 0.012) * ((k - 7) / (LID - 7));
       const [x, z] = along(f);
-      const y = front ? bonnet(x, z) - lift * (1 - f) ** 4 : tub ? ey : read(ROOF, x) - lift * (1 - f) ** 2.4;
+      const y = front ? bonnet(x, z) - lift * (1 - f) ** 4 : tub ? ey : roof(x, z);
       const at = c * rows + rows - LID + k - 1;
       [position[at * 3], position[at * 3 + 1], position[at * 3 + 2]] = [x, y, z];
       [uv[at * 2], uv[at * 2 + 1]] = [c / COUNT, 1 - down(part, (front ? Math.max(ey, 0.8) : ey) + 0.055 * f)];
@@ -755,24 +760,24 @@ function paintwork(size: number) {
   const under = (curve: Curve, from: number, to: number): [number, number][] =>
     Array.from({ length: 21 }, (_, i) => from + ((to - from) * i) / 20).map((v) => [v, read(curve, v)]);
   const rail: Spot[] = [
-    ...under([[-1.03, 1.37], [-0.7, 1.392], [-0.3, 1.39], [0.05, 1.352]], 0.05, -1.03),
+    ...under([[-1.03, 1.382], [-0.7, 1.405], [-0.3, 1.404], [0.05, 1.37]], 0.05, -1.03),
     [-1.14, 1.29], [-1.3, 1.175], [-1.24, 1.115], [-1.16, 1.074], [-0.7, 1.036], [-0.3, 1.012], [0.4, 0.978],
   ].map(([x, y]) => glassSide(x, y));
   // `pillar` ends at the corner under the roof, its 25th point
-  const windows = soften([...pillar([0.79, 0.972], [0.255, 1.314]), ...rail], 24, 0.1, 0.26);
+  const windows = soften([...pillar([0.79, 0.972], [0.227, 1.332]), ...rail], 24, 0.1, 0.26);
   fill(windows, '#070708', GLOSS, 0.012);
   // both edges of the red pillar are straight, and as far apart at the roof as at the bonnet
   const facing = (list: [number, number][]) => list.map(([z, y]) => CABIN_AT.front(z, y));
-  const screen = soften([...facing(under([[-0.2, 1.347], [0, 1.354], [0.2, 1.347], [0.4, 1.327]], 0, 0.4)), ...pillar([0.995, 0.87], [0.35, 1.303]).reverse(), ...facing([[0, 0.87]])], 21, 0.13, 0.055);
+  const screen = soften([...facing(under([[-0.2, 1.389], [0, 1.392], [0.2, 1.389], [0.43, 1.374]], 0, 0.43)), ...pillar([0.995, 0.87], [0.284, 1.347]).reverse(), ...facing([[0, 0.87]])], 21, 0.1, 0.045);
   fill(screen, '#070708', GLOSS, 0.008);
   const rear: Spot[] = [CABIN_AT.back(0, 1.375), CABIN_AT.back(0.42, 1.37), CABIN_AT.back(0.5, 1.34), CABIN_AT.back(0.6, 1.13), CABIN_AT.back(0.58, 1.095), CABIN_AT.back(0, 1.085)];
   fill(rear, '#070708', GLOSS, 0.008);
   const at = (list: [number, number][]) => list.map(([x, y]) => glassSide(x, y));
   // front door, rear door, and the small fixed pane behind it
-  cut(soften([...pillar([0.69, 0.998], [0.21, 1.295]), ...at([...under([[-0.24, 1.37], [0, 1.338], [0.21, 1.295]], 0, -0.24), [-0.235, 1.025], [0.35, 0.998]])], 24, 0.09, 0.2));
-  cut(at([[-0.345, 1.372], [-0.7, 1.372], [-0.985, 1.352], [-1.08, 1.27], [-1.125, 1.105], [-0.75, 1.06], [-0.345, 1.032]]));
+  cut(soften([...pillar([0.69, 0.998], [0.182, 1.313]), ...at([...under([[-0.24, 1.384], [0, 1.354], [0.182, 1.313]], 0, -0.24), [-0.235, 1.025], [0.35, 0.998]])], 24, 0.09, 0.2));
+  cut(at([[-0.345, 1.386], [-0.7, 1.385], [-0.985, 1.363], [-1.08, 1.27], [-1.125, 1.105], [-0.75, 1.06], [-0.345, 1.032]]));
   cut(at([[-1.125, 1.265], [-1.262, 1.172], [-1.215, 1.125], [-1.16, 1.112]]));
-  cut(soften([...facing(under([[-0.2, 1.323], [0, 1.33], [0.2, 1.323], [0.39, 1.303]], 0, 0.39)), ...pillar([0.872, 0.975], [0.405, 1.283]).reverse(), ...facing([[0, 0.972]])], 21, 0.11, 0.045));
+  cut(soften([...facing(under([[-0.2, 1.365], [0, 1.368], [0.2, 1.365], [0.42, 1.35]], 0, 0.42)), ...pillar([0.872, 0.975], [0.339, 1.327]).reverse(), ...facing([[0, 0.972]])], 21, 0.085, 0.036));
   cut([CABIN_AT.back(0, 1.345), CABIN_AT.back(0.4, 1.34), CABIN_AT.back(0.46, 1.32), CABIN_AT.back(0.555, 1.14), CABIN_AT.back(0, 1.115)]);
 
   return done();
@@ -1210,6 +1215,10 @@ export function makePolo(look: Driver, env: Texture, size: number): Polo {
     new CapsuleGeometry(0.06, 0.05, 5, 12).scale(0.7, 1, 1.9).rotateZ(0.2).translate(x - 0.16, 1.07, z),
     box(0.46, 0.13, 0.46, x + 0.2, 0.47, z),
   ];
+  // the roof's lining ahead of the rear window: without it the hatch's red lip shows through the windscreen
+  const header = new BoxGeometry(0.02, 0.057, 0.98, 1, 1, 16).translate(-1.4, 1.387, 0);
+  const hem = header.attributes.position;
+  for (let i = 0; i < hem.count; i++) hem.setY(i, hem.getY(i) - 0.036 * (hem.getZ(i) / 0.5) ** 2);
   const fittings: BufferGeometry[] = [
     box(3.3, 0.06, 1.05, -0.05, 0.2, 0),
     box(2.0, 0.05, 1.45, -0.2, 0.22, 0),
@@ -1217,7 +1226,8 @@ export function makePolo(look: Driver, env: Texture, size: number): Polo {
     ...seat(0.36),
     // the mirror, the back seat and the dashboard
     new CapsuleGeometry(0.029, 0.17, 6, 14).rotateX(Math.PI / 2).scale(0.55, 1, 1).translate(0.2, 1.292, 0),
-    limb(V(0.2, 1.3, 0), V(0.24, 1.35, 0), 0.008),
+    limb(V(0.2, 1.3, 0), V(0.25, 1.368, 0), 0.008),
+    header,
     new CapsuleGeometry(0.13, 0.96, 5, 12).rotateX(Math.PI / 2).scale(0.7, 2, 1).translate(-1.12, 0.76, 0),
     box(0.4, 0.3, 1.3, 0.62, 0.79, 0),
     box(0.14, 0.05, 0.32, 0.5, 0.955, 0.36),

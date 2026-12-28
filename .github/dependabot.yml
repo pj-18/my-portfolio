@@ -1,0 +1,29 @@
+# Once a month, pull requests that bring npm packages and GitHub Actions up to date. They have to pass the
+# same tests as any other (test.yml). Small updates come together in one; each new major version gets its own.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+      fonts:
+        patterns: ['@fontsource*']
+        update-types: [major]
+    ignore:
+      # follows the Node version in .nvmrc
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
+      # @astrojs/check doesn't take TypeScript 7 yet
+      - dependency-name: typescript
+        update-types: ['version-update:semver-major']
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ['*']

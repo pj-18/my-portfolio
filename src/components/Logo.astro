@@ -1,7 +1,7 @@
 ---
 /**
- * The PJ mark: the J hooks under the P's bowl so the two lock into one block, and the hole in the
- * P is a play button. One gap (5 units) runs between the letters all the way round.
+ * The PJ mark: the J is a tick. PJ for the name, a passed test for the day job, and both letters
+ * lean forward at the same 18 degrees. --paper for the P, --green (the "code" accent) for the tick.
  * Drawn with paths (no <text>) so it looks the same without fonts and at favicon size.
  * public/favicon.svg carries the same drawing: change both together. Then run `npm run icons` and
  * `npm run og:image`, which both draw from that file.
@@ -16,14 +16,14 @@ const { class: className, title } = Astro.props;
 
 <svg
   class:list={['logo', className]}
-  viewBox="0 0 57 64"
+  viewBox="0 0 81.3 64.0"
   role={title ? 'img' : undefined}
   aria-hidden={title ? undefined : 'true'}
   focusable="false"
 >
   {title && <title>{title}</title>}
-  <path fill="#f3ead8" fill-rule="evenodd" d="M0 0H21a19 19 0 0 1 0 38H12V64H0ZM12 9V29L29.5 19Z" />
-  <path fill="none" stroke="#ff4d8d" stroke-width="12" d="M51 0V44a14 14 0 0 1-28 0V43" />
+  <path fill="#f3ead8" d="M20.79 0L44.8 0C54.19 0 59.32 7.61 56.27 16.99L56.27 17.01C53.22 26.39 43.14 34 33.76 34L24.75 34L15 64L0 64ZM32.38 10.5L28.16 23.5L32.67 23.5C36.25 23.5 40.1 20.59 41.27 17.01L41.27 16.99C42.44 13.41 40.48 10.5 36.89 10.5Z" />
+  <path fill="#5fdc8f" d="M66.29 0L81.29 0L63.42 55.01C60.6 63.68 49.96 66.84 42.88 61.1L30.56 51.13L39.54 40.04L48.73 47.48C49.54 48.14 50.77 47.78 51.1 46.77Z" />
 </svg>
 
 <style>

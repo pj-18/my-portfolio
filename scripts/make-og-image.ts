@@ -85,6 +85,10 @@ function line(font: opentype.Font, text: string, x: number, y: number, size: num
   return `<g fill="${fill}">${shapes.join('')}</g>`;
 }
 
+/** The logo's paths, without the favicon's background tile. */
+const mark = (await readFile(new URL('../public/favicon.svg', import.meta.url), 'utf8')).match(/<g[^>]*>([\s\S]*)<\/g>/)?.[1];
+if (!mark) throw new Error('favicon.svg: expected the logo inside a <g>');
+
 const TEXT_X = 560;
 const TEXT_W = W - TEXT_X - 70;
 
@@ -98,16 +102,8 @@ const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" 
   <rect width="${W}" height="${H}" fill="${INK}"/>
   <rect width="${W}" height="${H}" fill="url(#glow)"/>
 
-  <!-- The logo ticket from public/favicon.svg, enlarged. -->
-  <g transform="translate(300 315) rotate(-8) scale(7.6) translate(-28 -18)">
-    <path fill="${MAGENTA}" d="M4 2H52a2 2 0 0 1 2 2V14a4 4 0 0 0 0 8V32a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V22a4 4 0 0 0 0-8V4a2 2 0 0 1 2-2Z"/>
-    <g fill="none" stroke="${INK}" stroke-width="4.4">
-      <path d="M11 28.3V7.6M9 9.8H15.5a5.2 5.2 0 0 1 0 10.4H11"/>
-      <path d="M29.5 9.8H36V21.5a4.4 4.4 0 0 1-8.8 0V20"/>
-    </g>
-    <path stroke="${INK}" stroke-width="1.4" stroke-dasharray="2.4 2.2" d="M41 4.6V31.4"/>
-    <path fill="${INK}" d="M45.2 13.6 51.4 18l-6.2 4.4Z"/>
-  </g>
+  <!-- The logo from public/favicon.svg, enlarged. -->
+  <g transform="translate(300 315) scale(5) translate(-28.5 -32)">${mark}</g>
 
   ${line(serif, site.name, TEXT_X, 292, 124, PAPER, TEXT_W)}
   ${line(serifItalic, `${site.nickname} · ${site.role}`, TEXT_X, 366, 52, MAGENTA, TEXT_W)}

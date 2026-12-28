@@ -488,8 +488,8 @@ body:has(.reel-one)[data-scene='darkroom'],
 }
 
 .bar__mark .logo {
-  width: 42px;
-  rotate: -8deg;
+  width: auto;
+  height: 32px;
 }
 
 .bar__time {

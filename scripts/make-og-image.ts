@@ -101,7 +101,8 @@ const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" 
   <!-- The logo from public/favicon.svg, enlarged. -->
   <g transform="translate(300 315) scale(44) translate(-4.35 -2.675)" fill="none" stroke-linecap="round">
     <path stroke="${AMBER}" d="M3.5 2.5a1 1 0 0 0 0 2H7a1.2 1.2 0 0 0 1.2-1.2V.5"/>
-    <path stroke="${PAPER}" d="M.5 4.85V1.7A1.2 1.2 0 0 1 1.7.5h3.5a1 1 0 0 1 0 2H3.5"/>
+    <path stroke="${PAPER}" stroke-linecap="butt" d="M.5 4.85V1.7A1.2 1.2 0 0 1 1.7.5h3.5a1 1 0 0 1 0 2H3.5"/>
+    <circle cx=".5" cy="4.85" r=".5" fill="${PAPER}"/>
   </g>
 
   ${line(serif, site.name, TEXT_X, 292, 124, PAPER, TEXT_W)}

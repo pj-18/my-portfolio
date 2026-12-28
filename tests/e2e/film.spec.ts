@@ -1,6 +1,9 @@
 import { site } from '../../src/site.config.ts';
-import { calm, expect, test } from './fixtures.ts';
+import { calm, expect as quick, test } from './fixtures.ts';
 import type { Page } from '@playwright/test';
+
+/** The page reacts once a frame, and a machine without a graphics card can need a second or more for one. */
+const expect = quick.configure({ timeout: 20_000 });
 
 /** The home page's one take (src/scripts/take/), and the plain page it falls back to. */
 const root = (page: Page) => page.locator('html');
@@ -13,8 +16,10 @@ async function expectPlain(page: Page) {
 }
 
 test.describe('the film', () => {
-  // drawn without a graphics card, so it is slow
-  test.describe.configure({ timeout: 90_000 });
+  // one at a time, each with the processor to itself
+  test.describe.configure({ mode: 'default', timeout: 120_000 });
+  // the same page and layout, drawn with a quarter of the pixels or fewer: CI is too slow for all of them
+  test.use({ deviceScaleFactor: 0.5 });
 
   test.beforeEach(async ({ page }) => {
     await page.goto('/?quality=0');
@@ -23,7 +28,7 @@ test.describe('the film', () => {
 
   test('starts, and lifts the loading screen', async ({ page }) => {
     await expect(page.locator('[data-loader]')).toBeHidden();
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible({ timeout: 20_000 });
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
   });
 
   test('a chapter link cuts to its chapter', async ({ page, isMobile }) => {

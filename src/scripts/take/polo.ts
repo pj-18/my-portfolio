@@ -1140,9 +1140,10 @@ function badge(width: number, height: number, draw: (ctx: CanvasRenderingContext
  * Measured from a photo of the cover, as shares of its radius. It faces +z, with the back of the letters at 0.
  */
 function emblem(radius: number) {
-  const RING = 0.878; // the ring's inner edge
+  const RING = 0.862; // the ring's inner edge
+  const EDGE = 0.94; // where the letters' sheet ends, and the rounded rim takes over
   const slope = 0.045; // how far the edges lean out, from the face down
-  const shape = new Shape().absarc(0, 0, 1 - slope, 0, Math.PI * 2, false);
+  const shape = new Shape().absarc(0, 0, EDGE, 0, Math.PI * 2, false);
   /** An opening: straight from point to point, but round the ring from the last one back to the first. */
   const opening = (...points: [number, number][]) => {
     const hole = new Path(points.map(([x, y]) => new Vector2(x, y)));
@@ -1159,10 +1160,26 @@ function emblem(radius: number) {
     opening(rim(s * 0.832, 1), rim(s * 0.408, -1)); // outside the W
   }
   const [deep, high] = [0.03, 0.08];
-  const face = new ExtrudeGeometry(shape, { depth: deep, bevelSize: slope, bevelThickness: high, bevelSegments: 1, curveSegments: 40 });
+  const top = deep + high;
+  const round = Array.from({ length: 7 }, (_, i) => (i / 6) * (Math.PI / 2)).map((a) => new Vector2(0.965 + 0.035 * Math.sin(a), top - 0.05 * (1 - Math.cos(a))));
+  const face = mergeGeometries([
+    new ExtrudeGeometry(shape, { depth: deep, bevelSize: slope, bevelThickness: high, bevelSegments: 1, curveSegments: 40 }),
+    // a lathe turns round y: stood up to face +z. It overlaps the sheet, a hair above it, so no gap shows
+    new LatheGeometry([new Vector2(1, -high), ...round.reverse(), new Vector2(EDGE + 0.01, top), new Vector2(EDGE - 0.01, top)], 80).rotateX(Math.PI / 2).translate(0, 0, 0.006).toNonIndexed(),
+  ]);
+  // the face is very slightly domed: only its shading, so that light slides over it
+  const [at, normal] = [face.attributes.position, face.attributes.normal];
+  const n = new Vector3();
+  for (let i = 0; i < at.count; i++) {
+    n.fromBufferAttribute(normal, i);
+    if (n.z < 0.5) continue; // the openings' slopes
+    n.x += at.getX(i) * 0.3;
+    n.y += at.getY(i) * 0.3;
+    normal.setXYZ(i, ...n.normalize().toArray());
+  }
   const back = mergeGeometries([
     new CylinderGeometry(0.97, 0.97, 0.52, 48).rotateX(Math.PI / 2).translate(0, 0, -0.25), // deep enough to reach the grille
-    box(0.15, 0.024, 0.01, 0, 0.05, deep + high - 0.003), // the seam between the V and the W
+    box(0.15, 0.024, 0.01, 0, 0.05, top - 0.002), // the seam between the V and the W
   ]);
   return { face: face.scale(radius, radius, radius), back: back.scale(radius, radius, radius) };
 }
@@ -1870,7 +1887,7 @@ export function makePolo(look: Driver, env: Texture, size: number): Polo {
     add(made.geometry.rotateX(-tilt).rotateY(turnBy).translate(x, y, z), material);
   };
   const forward = Math.PI / 2;
-  const moulding = lit(0x2a2c30, 0.62);
+  const moulding = lit(0x25272b, 0.4, 0, 1.3); // satin: matte, with a soft shine
   /** The VW badge, with its back at x. */
   const roundel = (radius: number, x: number, y: number, turnBy: number, tilt: number) => {
     const { face, back } = emblem(radius);

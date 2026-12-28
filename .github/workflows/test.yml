@@ -1,0 +1,68 @@
+name: Test
+
+# Types, unit tests and browser tests. Runs on every branch as you push it, so a pull request shows the
+# result, and again inside every deploy (deploy.yml), which stops if anything here fails.
+on:
+  push:
+    branches-ignore: [main, data] # main is tested by its deploy; data holds only the diary
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Types and unit tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      # The pages import the diary, so there are no types without it.
+      - run: npm run films:pull
+
+      - run: npm run check
+
+      - run: npm test
+
+  browser:
+    name: Browser tests (${{ matrix.screen }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        screen: [desktop, phone] # the projects in playwright.config.ts
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      # Without --with-deps: the machine has Chrome, so the libraries are there, and fetching them can take minutes.
+      - run: npx playwright install --only-shell chromium
+
+      - run: npm run films:pull
+
+      - run: npm run test:e2e -- --project=${{ matrix.screen }}
+
+      # Download it from the run's page and open index.html: failures come with a screenshot and a recording.
+      - if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@v6
+        with:
+          name: playwright-report-${{ matrix.screen }}
+          path: playwright-report
+          if-no-files-found: ignore
+          retention-days: 14

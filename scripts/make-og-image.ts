@@ -98,15 +98,10 @@ const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}" 
   <rect width="${W}" height="${H}" fill="${INK}"/>
   <rect width="${W}" height="${H}" fill="url(#glow)"/>
 
-  <!-- The logo ticket from public/favicon.svg, enlarged. -->
-  <g transform="translate(300 315) rotate(-8) scale(7.6) translate(-28 -18)">
-    <path fill="${MAGENTA}" d="M4 2H52a2 2 0 0 1 2 2V14a4 4 0 0 0 0 8V32a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V22a4 4 0 0 0 0-8V4a2 2 0 0 1 2-2Z"/>
-    <g fill="none" stroke="${INK}" stroke-width="4.4">
-      <path d="M11 28.3V7.6M9 9.8H15.5a5.2 5.2 0 0 1 0 10.4H11"/>
-      <path d="M29.5 9.8H36V21.5a4.4 4.4 0 0 1-8.8 0V20"/>
-    </g>
-    <path stroke="${INK}" stroke-width="1.4" stroke-dasharray="2.4 2.2" d="M41 4.6V31.4"/>
-    <path fill="${INK}" d="M45.2 13.6 51.4 18l-6.2 4.4Z"/>
+  <!-- The logo from public/favicon.svg, enlarged. -->
+  <g transform="translate(300 315) scale(44) translate(-4.35 -2.675)" fill="none" stroke-linecap="round">
+    <path stroke="${MAGENTA}" d="M3.5 2.5a1 1 0 0 0 0 2H7a1.2 1.2 0 0 0 1.2-1.2V.5"/>
+    <path stroke="${PAPER}" d="M.5 4.85V1.7A1.2 1.2 0 0 1 1.7.5h3.5a1 1 0 0 1 0 2H3.5"/>
   </g>
 
   ${line(serif, site.name, TEXT_X, 292, 124, PAPER, TEXT_W)}

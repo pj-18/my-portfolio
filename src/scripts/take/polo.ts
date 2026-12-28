@@ -289,6 +289,77 @@ function pillar(foot: [number, number], head: [number, number], steps = 24): Spo
   });
 }
 
+/**
+ * The rear bumper, the one of the 2014 Polo GTI ("Type 3"). Places on it are seen from behind: (z, y), one half.
+ * Measured from photos of one on a white Polo, laid back onto this body, and from photos of the bumper by itself.
+ */
+const BUMPER = {
+  /** It ends here, and the tailgate starts there. */
+  y0: 0.262,
+  y1: 0.7365,
+  /** The pressed-in panel round the number plate: how far out its edge is, at each height. */
+  wing: [[0.47, 0.515], [0.5, 0.492], [0.55, 0.452], [0.59, 0.415], [0.615, 0.375], [0.632, 0.32]] as Curve,
+  /** The diffuser's gloss black frame, and the opening in it. */
+  frame: [[0, 0.437], [0.49, 0.437], [0.515, 0.433], [0.535, 0.42], [0.585, 0.335], [0.605, 0.308], [0.64, 0.292], [0.7, 0.287]] as [number, number][],
+  hole: { from: -0.008, depth: 0.06, edge: [[0, 0.4], [0.465, 0.4], [0.485, 0.396], [0.502, 0.384], [0.552, 0.3], [0.566, 0.255], [0, 0.255]] as [number, number][] },
+  /** The slanting edges, first of the frame and then of the panel, going up. The skin's columns follow them, or they would come out jagged. */
+  slant: [[0.262, 0.65], [0.3, 0.612], [0.335, 0.585], [0.42, 0.535], [0.45, 0.518], [0.47, 0.515], [0.5, 0.492], [0.55, 0.452], [0.59, 0.415], [0.615, 0.375], [0.632, 0.32], [0.7365, 0.32]] as Curve,
+  /** Where the fins are. */
+  fins: [0.095, 0.285],
+};
+/** A place on the back, so far in from the skin. */
+function rearward(z: number, y: number, deep = 0): [number, number, number] {
+  const share = clamp(z / read(TUB.half, y)) ** (TUB.square.tail / 2);
+  const [x, out] = outline(TUB, 3 - Math.asin(share) / (Math.PI / 2), y, deep);
+  return [x, y, out];
+}
+/** How far the bumper stands out from the plain hull there. */
+function pressing(z: number, y: number): number {
+  const round = ease(0.8, 0.62, z);
+  // the ledge under the tailgate, with a sharp edge that catches the light
+  let out = 0.021 * ease(0.56, 0.664, y) * ease(0.692, 0.669, y) * (0.35 + 0.65 * round);
+  // the panel round the plate stands upright while the bumper leans out over it
+  const rim = read(BUMPER.wing, y);
+  out -= 0.034 * ease(rim + 0.011, rim - 0.011, z) * ease(0.64, 0.624, y) * clamp((y - 0.468) / 0.15);
+  // tucked in under the fold below that, then out again for the diffuser's frame
+  out -= 0.014 * ease(0.478, 0.442, y) * round;
+  out += 0.02 * ease(0.444, 0.434, y) * ease(0.64, 0.56, z);
+  // the reflectors' slots
+  const slot = 0.41 - 0.1 * (z - 0.56);
+  out -= 0.006 * ease(0.545, 0.556, z) * ease(0.742, 0.728, z) * ease(0.024, 0.016, Math.abs(y - slot));
+  // and the lip that runs on to the wheel
+  return out + 0.012 * ease(0.3, 0.286, y) * ease(0.56, 0.66, z);
+}
+/** All of it as one skin, much finer than the rest of the body: the edges in it are only millimetres wide. */
+function bumper(): BufferGeometry {
+  const rows = [BUMPER.y0];
+  for (const [to, steps] of [[0.284, 3], [0.302, 4], [0.38, 5], [0.43, 8], [0.446, 5], [0.48, 7], [0.61, 11], [0.645, 8], [0.662, 3], [0.7, 9], [BUMPER.y1, 3]]) {
+    const from = rows[rows.length - 1];
+    for (let i = 1; i <= steps; i++) rows.push(from + ((to - from) * i) / steps);
+  }
+  const [inner, over, outer] = [52, 8, 56];
+  const wide = inner + over + outer;
+  const start = TUB_AT.side(-1.632, 0.45)[0];
+  const sheet = new PlaneGeometry(1, 1, wide, rows.length - 1);
+  const [p, uv] = [sheet.attributes.position, sheet.attributes.uv];
+  for (let i = 0; i < p.count; i++) {
+    const y = rows[rows.length - 1 - Math.floor(i / (wide + 1))];
+    const k0 = i % (wide + 1);
+    const slant = read(BUMPER.slant, y);
+    const [near, far] = [TUB_AT.back(slant - 0.014, y)[0], TUB_AT.back(slant + 0.014, y)[0]];
+    const u = k0 <= inner ? 1 + ((near - 1) * k0) / inner : k0 <= inner + over ? near + ((far - near) * (k0 - inner)) / over : far + ((start - far) * (k0 - inner - over)) / outer;
+    const c = u * COUNT;
+    const k = Math.min(COUNT - 1, Math.floor(c));
+    const t = COLUMNS.tub[k] + (COLUMNS.tub[k + 1] - COLUMNS.tub[k]) * (c - k);
+    const [ax, z] = outline(TUB, t, y);
+    const [x, out] = outline(TUB, t, y, -0.0008 - pressing(z, y) * ease(-1.636, -1.7, ax)); // a hair proud, where it overlaps the rest
+    p.setXYZ(i, x, y, u === 1 ? 0 : flanks(x, y, out));
+    uv.setXY(i, u, 1 - down('tub', y));
+  }
+  sheet.computeVertexNormals();
+  return sheet;
+}
+
 /** Rounds a corner of an outline on the cabin's sheet, from `before` metres ahead of it to `after` metres past it. */
 function soften(spots: Spot[], corner: number, before: number, after: number): Spot[] {
   const long = ([u0, v0]: Spot, [u1, v1]: Spot) => Math.hypot((u1 - u0) * 3.66, (v1 - v0) * 1.4); // the sheet's size in metres
@@ -989,13 +1060,26 @@ function paintwork(size: number) {
   });
   line([...same, same[0]], '#060607', GLOSS, 0.006);
   cut(same);
-  // where the plate sits: pressed into the red, as at the front
-  line([back(0, 0.641), back(0.27, 0.639), back(0.281, 0.629), back(0.281, 0.521), back(0.272, 0.511), back(0, 0.511)], '#7d060c', PAINT, 0.004);
-  // a thin dark insert low on each corner
-  fill([back(0.5, 0.268), back(0.7, 0.285), side(-1.67, 0.305), side(-1.67, 0.29), back(0.7, 0.262), back(0.5, 0.25)], '#24060a', GLOSS);
-  // the bumper's folds
-  line([back(0, 0.462), back(0.45, 0.462), back(0.66, 0.475)], '#8d070d', PAINT, 0.005);
-  line([back(0, 0.36), back(0.45, 0.36), back(0.7, 0.385)], '#8d070d', PAINT, 0.004);
+
+  /* the rear bumper: the shape itself is in `bumper` */
+  const { frame, hole } = BUMPER;
+  const onBack = (spots: [number, number][]) => spots.map(([z, y]) => back(z, y));
+  // the diffuser's frame, and the lip that runs from it to the wheel
+  fill([...onBack(frame), side(-1.7, 0.286), side(-1.6, 0.286), side(-1.6, 0.24), back(0, 0.24)], '#08080a', GLOSS);
+  line([...onBack(frame), side(-1.7, 0.286), side(-1.6, 0.286)], GAP, PLASTIC, 0.004);
+  // slim red reflectors, in black slots
+  const reflector = rounded([[0.553, 0.428], [0.728, 0.411], [0.738, 0.4], [0.722, 0.376], [0.572, 0.391]], 0.005);
+  fill(onBack(reflector), '#b00d16', [1, 0.16, 0.1]);
+  for (let y = 0.374; y < 0.43; y += 0.0075) line(onBack([[0.57, y + 0.008], [0.72, y - 0.006]]), '#d3212b', [1, 0.16, 0.1], 0.0016);
+  line([...onBack(reflector), back(...reflector[0])], '#0a0506', GLOSS, 0.0055);
+  // parking sensors
+  for (const [z, y] of [[0.25, 0.65], [0.61, 0.632]]) {
+    const ring = Array.from({ length: 25 }, (_, k): Spot => back(z + Math.cos((k / 12) * Math.PI) * 0.0115, y + Math.sin((k / 12) * Math.PI) * 0.0115));
+    line(ring, '#6d060b', PAINT, 0.0028);
+  }
+  // the diffuser is an opening
+  const mouth = onBack(hole.edge);
+  cut([[1.01, mouth[0][1]], ...mouth, [1.01, mouth[mouth.length - 1][1]]]);
 
   /* the wheel arches are holes */
   for (const axle of [AXLE.front, AXLE.rear]) {
@@ -1370,7 +1454,8 @@ export function makePolo(look: Driver, env: Texture, size: number): Polo {
   };
 
   // the tub's lid is the bonnet: behind the windscreen it is cut away
-  const tub = skin('tub', (_x, _y, _z, t, lid) => !lid || t < 0.962);
+  const shut = skin('tub', (x, y, _z, t, lid) => (lid ? t < 0.962 : !(x < -1.655 && y < 0.694) && !(x < -1.5 && y < 0.265)));
+  const tub = mergeGeometries([shut, bumper()]); // the rear bumper has a skin of its own
   const shell = mergeGeometries([both(tub), both(skin('cabin'))]);
   add(shell, paint);
   add(shell, inside);
@@ -1429,7 +1514,7 @@ export function makePolo(look: Driver, env: Texture, size: number): Polo {
 
   const walls: number[] = [];
   // the openings' own walls, and the sides of the fog lamp's plate, which stands forward of its vent's floor
-  for (const { edge, from, depth, place } of [...Object.values(OPENINGS).map((hole) => ({ ...hole, from: 0.0015, place: into })), { edge: FOG.plate.edge, from: FOG.plate.depth, depth: OPENINGS.vent.depth, place: into }, { ...REAR, from: 0.0015 }]) {
+  for (const { edge, from, depth, place } of [...Object.values(OPENINGS).map((hole) => ({ ...hole, from: 0.0015, place: into })), { edge: FOG.plate.edge, from: FOG.plate.depth, depth: OPENINGS.vent.depth, place: into }, { ...REAR, from: 0.0015 }, { ...BUMPER.hole, place: rearward }]) {
     const open = edge[0][0] === 0; // carries on into the other half
     // a hair outside the hole and under the skin, so that no light gets through where they meet
     const rim = edge.map(([z, y], i): Spot => {
@@ -1503,7 +1588,7 @@ export function makePolo(look: Driver, env: Texture, size: number): Polo {
   const hem = header.attributes.position;
   for (let i = 0; i < hem.count; i++) hem.setY(i, hem.getY(i) - 0.036 * (hem.getZ(i) / 0.5) ** 2);
   const fittings: BufferGeometry[] = [
-    box(3.3, 0.06, 1.05, -0.05, 0.2, 0),
+    box(2.8, 0.06, 1.05, 0.2, 0.2, 0), // it ends ahead of the rear axle: the bumper there is higher than it
     box(2.0, 0.05, 1.45, -0.2, 0.22, 0),
     ...seat(-0.36),
     ...seat(0.36),
@@ -1525,7 +1610,7 @@ export function makePolo(look: Driver, env: Texture, size: number): Polo {
   add(mergeGeometries(hanging), lit('#d9a227', 0.25, 0.85, 3));
   // what is behind the wheels
   for (const axle of [AXLE.front, AXLE.rear]) {
-    for (const s of [-1, 1]) fittings.push(box(0.9, 0.52, 0.32, axle, 0.43, s * 0.4));
+    for (const s of [-1, 1]) fittings.push(axle > 0 ? box(0.9, 0.52, 0.32, axle, 0.43, s * 0.4) : box(0.9, 0.38, 0.32, axle, 0.5, s * 0.4));
   }
   add(mergeGeometries(fittings.map((g) => g.toNonIndexed())), trim);
   const wells: BufferGeometry[] = [];
@@ -1668,29 +1753,56 @@ export function makePolo(look: Driver, env: Texture, size: number): Polo {
     const p = tube.attributes.position;
     for (let i = 0; i < p.count; i++) {
       const end = p.getX(i) < 0;
-      p.setXYZ(i, end ? to - p.getY(i) * 0.5 : from, p.getY(i) + 0.2, p.getZ(i) + z);
+      p.setXYZ(i, end ? to - p.getY(i) * 0.35 : from, p.getY(i) + 0.316, p.getZ(i) + z);
     }
     tube.computeVertexNormals();
     return tube;
   };
-  const places = [-0.505, -0.385];
-  /** Where the bumper is, that far to the side. */
-  const skirt = (z: number) => TUB.from.tail + (read(TUB.tail, 0.2) - TUB.from.tail) * (1 - (Math.abs(z) / read(TUB.half, 0.2)) ** TUB.square.tail) ** (1 / TUB.square.tail);
+  const places = [-0.475, -0.36];
   const wrap = lit(0xffffff, 0.3, 0, 0.8);
   wrap.map = carbon;
-  add(mergeGeometries(places.map((z) => pipe(0.052, -1.8, -1.985, z))), wrap);
-  const liner = lit(0x9a9ca0, 0.28, 0.9, 1.2);
+  add(mergeGeometries(places.map((z) => pipe(0.05, -1.8, -1.978, z))), wrap);
+  const liner = lit(0x74767a, 0.42, 0.9, 1);
   liner.side = DoubleSide;
-  add(mergeGeometries(places.flatMap((z) => [pipe(0.0405, -1.82, -1.972, z), pipe(0.0385, -1.82, -1.971, z)])), liner);
+  add(mergeGeometries(places.flatMap((z) => [pipe(0.0405, -1.82, -1.965, z), pipe(0.0385, -1.82, -1.964, z)])), liner);
   const edge = lit(0x1b1c1f, 0.4, 0, 1);
   edge.side = DoubleSide;
-  add(mergeGeometries(places.map((z) => pipe(0.0495, -1.82, -1.984, z))), edge);
-  // the holes in the bumper they come through, and the dark inside them
-  add(mergeGeometries(places.flatMap((z) => [new CylinderGeometry(0.062, 0.062, 0.1, 40).rotateZ(Math.PI / 2).translate(skirt(z) + 0.046, 0.2, z), new CircleGeometry(0.04, 28).rotateY(-Math.PI / 2).translate(-1.89, 0.2, z)])), new MeshLambertMaterial({ color: 0x020202 }));
+  add(mergeGeometries(places.map((z) => pipe(0.0475, -1.82, -1.977, z))), edge);
+  add(mergeGeometries(places.map((z) => new CircleGeometry(0.04, 28).rotateY(-Math.PI / 2).translate(-1.86, 0.316, z))), new MeshLambertMaterial({ color: 0x020202 }));
+
+  /* the diffuser: a panel set back in the bumper, two bars across it, and upright fins */
+  /** A strip across the back, from the middle outwards. Its lower edge can be further in than its upper one.
+   * On the left it can stop short, at `left`. */
+  const strip = (wide: number, y0: number, y1: number, low: number, high: number, left = wide) => {
+    const half = (wide: number) => {
+      const sheet = new PlaneGeometry(1, 1, 24, 2);
+      const p = sheet.attributes.position;
+      for (let i = 0; i < p.count; i++) {
+        const f = p.getY(i) + 0.5;
+        p.setXYZ(i, ...rearward(wide * (p.getX(i) + 0.5), y0 + (y1 - y0) * f, low + (high - low) * f));
+      }
+      sheet.computeVertexNormals();
+      return sheet.toNonIndexed();
+    };
+    return mergeGeometries([half(wide), turned(half(left))]);
+  };
+  const gloss = new MeshPhysicalMaterial({ color: 0x0a0a0c, roughness: 0.34, clearcoat: 1, clearcoatRoughness: 0.1, envMap: env, envMapIntensity: 0.9 });
+  add(strip(0.575, 0.25, 0.405, 0.075, 0.05), lit(0x08080a, 0.6, 0, 0.6));
+  // the bars stop at the last fin on the left: the tailpipes have the space beyond it
+  const bay = BUMPER.fins[1];
+  add(mergeGeometries([strip(0.56, 0.262, 0.277, 0.006, 0.002, bay), strip(0.56, 0.277, 0.281, 0.002, 0.03, bay), strip(0.552, 0.312, 0.321, 0.034, 0.03, bay), strip(0.552, 0.321, 0.324, 0.03, 0.05, bay)]), lit(0x09090b, 0.62, 0, 0.35));
+  const blades = BUMPER.fins.map((z) => {
+    const [x] = rearward(z, 0.36);
+    const side = new Shape([[0.06, 0.4], [0.004, 0.4], [-0.018, 0.388], [-0.03, 0.36], [-0.026, 0.262], [-0.014, 0.236], [0.004, 0.232], [0.06, 0.25]].map(([dx, y]) => new Vector2(x + dx, y)));
+    return new ExtrudeGeometry(side, { depth: 0.008, bevelEnabled: true, bevelSize: 0.0012, bevelThickness: 0.0012, bevelSegments: 1, curveSegments: 1 }).translate(0, 0, z - 0.004);
+  });
+  add(mergeGeometries([...blades, ...blades.map((blade) => turned(blade))]), gloss);
+  // the floor above the road, or you could see through under the bumper
+  add(box(0.8, 0.03, 1, -1.42, 0.345, 0), trim);
 
   // the bonnet's shut lines, one down each side: laid on the skin, wherever it is there
   const above = new Raycaster();
-  const skinned = new Mesh(tub, new MeshBasicMaterial({ side: DoubleSide }));
+  const skinned = new Mesh(shut, new MeshBasicMaterial({ side: DoubleSide }));
   const seam: Vector3[] = [];
   for (let x = 0.93; x < 1.67; x += 0.03) {
     above.set(V(x, 2, read(SHUT, x)), V(0, -1, 0));
@@ -1781,7 +1893,9 @@ export function makePolo(look: Driver, env: Texture, size: number): Polo {
   stick(badge(0.115, 0.115, roundel), read(TUB.tail, 0.95) - 0.012, 0.95, 0, -forward, 0.36, 0, true);
   stick(badge(0.1, 0.042, word('GT')), read(TUB.tail, 0.8) - 0.004, 0.8, -0.38, -forward + 0.05, 0.2, 0.9);
   stick(badge(0.12, 0.042, word('TDI')), read(TUB.tail, 0.8) - 0.004, 0.8, 0.38, -forward - 0.05, 0.2, 0.9);
-  stick(badge(0.5, 0.112, plate), read(TUB.tail, 0.575) - 0.014, 0.575, 0, -forward, 0, 0);
+  const sits = Math.min(...[0.495, 0.53, 0.562, 0.6, 0.628].map((y) => rearward(0, y)[0] - pressing(0, y))) + 0.004;
+  add(box(0.016, 0.136, 0.526, sits - 0.004, 0.562, 0), gloss); // in a black holder
+  stick(badge(0.5, 0.112, plate), sits - 0.0135, 0.564, 0, -forward, 0, 0);
 
   // the fuel flap, on the right: D for diesel. Laid on the wing, so it follows its curve
   const cover = badge(0.172, 0.172, (ctx, w) => {

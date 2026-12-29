@@ -99,7 +99,7 @@ export const site = {
    * Letterboxd. The shows are kept in the UP_NEXT_SHOWS repository variable, not in the repo.
    */
   upNext: {
-    repo: 'pj-18/my-portfolio',
+    repo: 'pj-18/urstrulypj',
     /** Show times are the cinema's local time: its UTC offset ('+05:30' is India). */
     utcOffset: '+05:30',
   },

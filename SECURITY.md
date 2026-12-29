@@ -4,6 +4,6 @@ This is a personal portfolio: a static site at [urstrulypj.in](https://urstrulyp
 
 ## Reporting a vulnerability
 
-Please report it privately, not in a public issue: open the [**Security** tab](https://github.com/pj-18/my-portfolio/security/advisories/new) and fill in **Report a vulnerability**. Say what you found, where, and how to see it for yourself.
+Please report it privately, not in a public issue: open the [**Security** tab](https://github.com/pj-18/urstrulypj/security/advisories/new) and fill in **Report a vulnerability**. Say what you found, where, and how to see it for yourself.
 
 I look after this in my spare time, so a reply can take a few days. If it's confirmed, I'll fix it and credit you if you'd like.

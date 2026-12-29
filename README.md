@@ -118,7 +118,7 @@ On a fresh clone, run `npm run films:pull` to get the full diary into `src/data/
 
 To add films the feed has already dropped, export your data (Letterboxd → Settings → Data), unzip it into `export/` and run `npm run films:pull`, then `npm run films:import -- export`. Commit the resulting `src/data/letterboxd.json` to the `data` branch as `letterboxd.json`, then run **Refresh films** with **Find missing posters** ticked. `export/` is ignored by git: it has your name and email in it, so keep it that way.
 
-The diary strip opens on your latest 10 films. The numbers and rating graph open on the current year (last year's, until you log the first film of the new one), with a button for each earlier year; a new year gets its button by itself. Tapping a bar shows that year's films with that rating, loaded from `/films/<year>/` when needed.
+The diary strip opens on your latest 10 films, and ends with a card for [NextWatch](https://nextwatch.urstrulypj.in), which picks from your 250 highest-rated films; the home page gives it a poster after the films. Its address is `nextwatch` in `src/site.config.ts`. The numbers and rating graph open on the current year (last year's, until you log the first film of the new one), with a button for each earlier year; a new year gets its button by itself. Tapping a bar shows that year's films with that rating, loaded from `/films/<year>/` when needed.
 
 ### Marathons: franchise lists
 

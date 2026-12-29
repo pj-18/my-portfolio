@@ -1432,7 +1432,23 @@ html:not(.take) .tags {
 .end__links {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.2rem 1.4rem;
+  gap: 0.9rem;
+}
+
+/* logos keep their own colours, on a paper-white disc so the dark ones (GitHub) still show */
+.end__links a {
+  display: grid;
+  place-items: center;
+  width: 3.5rem;
+  height: 3.5rem;
+  border-radius: 50%;
+  background: var(--paper);
+  font-size: 0.75rem;
+  transition: transform 0.2s;
+}
+
+.end__links a:hover {
+  transform: translateY(-2px);
 }
 
 .end a {
@@ -1443,7 +1459,6 @@ html:not(.take) .tags {
   color: var(--tint);
 }
 
-.end__links a,
 .end__credits a,
 .end__base a {
   display: inline-block;

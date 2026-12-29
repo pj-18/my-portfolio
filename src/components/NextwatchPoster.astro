@@ -1,0 +1,116 @@
+---
+/**
+ * The poster of NextWatch, which picks from PJ's 250 highest-rated films: its reel of posters, over an offer.
+ * The reel holds the diary's best films, so a new five-star film joins by itself.
+ * Decoration only: whatever it sits in says what it is.
+ */
+import { entries, poster } from '../lib/films';
+
+interface Props {
+  /** How wide the middle film is drawn: about half of the poster. */
+  sizes: string;
+}
+const { sizes } = Astro.props;
+
+/** Which side of the middle each film is on, best first. Any further out would be past the poster's edge. */
+const SIDES = [0, -1, 1];
+const best = entries
+  .filter((e) => e.poster && e.rating)
+  .sort((a, b) => b.rating! - a.rating! || Number(b.liked) - Number(a.liked) || b.watched.localeCompare(a.watched))
+  .filter((e, i, all) => all.findIndex((other) => other.title === e.title && other.year === e.year) === i)
+  .slice(0, SIDES.length);
+---
+
+<span class="nextwatch" aria-hidden="true">
+  <span class="reel">
+    {
+      best.map((film, i) => {
+        const art = poster(film.poster, [150, 230, 300, 460]);
+        return (
+          <span class="card" style={`--side:${SIDES[i]};--away:${Math.abs(SIDES[i])}`}>
+            <img src={art?.src} srcset={art?.srcset} sizes={sizes} width="230" height="345" alt="" loading="lazy" decoding="async" />
+          </span>
+        );
+      })
+    }
+  </span>
+  <span class="words">Let me pick<br /><em>for you</em></span>
+</span>
+
+<style>
+  /* Everything is sized from the poster's own width (cqw), so it is the same picture on a ticket and in the aisle. */
+  .nextwatch {
+    display: block;
+    position: relative;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    container-type: inline-size;
+    background:
+      radial-gradient(90% 46% at 50% 104%, rgb(255 182 39 / 0.42), transparent),
+      radial-gradient(100% 60% at 50% 38%, rgb(255 182 39 / 0.26), transparent),
+      #1c1610;
+  }
+
+  .reel {
+    position: absolute;
+    inset: 15cqw 0 auto;
+    height: 78cqw;
+    perspective: 190cqw;
+  }
+
+  /* the same curve as the reel on NextWatch: the sides turn in, and sit further back */
+  .card {
+    position: absolute;
+    top: 0;
+    left: calc(50% - 26cqw);
+    z-index: calc(1 - var(--away));
+    width: 52cqw;
+    height: 78cqw;
+    overflow: hidden;
+    border-radius: 2.4cqw;
+    background: #1a1013;
+    /* the line keeps a black poster apart from the dark behind it */
+    box-shadow:
+      0 0 0 1px rgb(255 214 160 / 0.22),
+      0 3cqw 9cqw rgb(0 0 0 / 0.7);
+    transform: translate3d(calc(var(--side) * (34cqw + var(--fan, 0cqw))), 0, calc(var(--away) * -18cqw))
+      rotateY(calc(var(--side) * -44deg));
+  }
+
+  .card img {
+    display: block;
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    opacity: calc(1 - var(--away) * 0.34);
+  }
+
+  .words {
+    position: absolute;
+    inset: auto 0 9cqw;
+    color: var(--paper);
+    font-family: var(--f-display);
+    font-size: 19cqw;
+    font-stretch: 62%;
+    font-weight: 800;
+    line-height: 0.96;
+    text-align: center;
+    text-transform: uppercase;
+  }
+
+  .words em {
+    color: var(--amber);
+    font-style: normal;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    .card {
+      transition: transform 0.5s var(--ease-spring);
+    }
+
+    :global(a:is(:hover, :focus-visible)) .card {
+      --fan: 5cqw;
+    }
+  }
+</style>

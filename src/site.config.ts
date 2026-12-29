@@ -69,6 +69,9 @@ export const site = {
   /** Your Letterboxd username. `npm run films` pulls its public RSS feed. */
   letterboxd: 'pj_18',
 
+  /** NextWatch, the randomizer for your 250 highest-rated films: a site of its own. Has a card after the diary's films, and a line in the credits. */
+  nextwatch: 'https://nextwatch.urstrulypj.in',
+
   /**
    * /marathons shows your public Letterboxd lists tagged "marathon", each with every film of a
    * franchise, seen or not. New ones are found by themselves. Naming a list here (the name in its

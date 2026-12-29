@@ -1,4 +1,5 @@
 ---
+import BrandLogo from '../BrandLogo.astro';
 import { site } from '../../site.config';
 import { credits } from '../../lib/credits';
 import { diary } from '../../lib/films';
@@ -26,9 +27,11 @@ const year = new Date().getFullYear();
     </p>
     <ul class="end__links">
       {
-        site.links.map((l) => (
+        site.links.map((l, i) => (
           <li>
-            <a href={l.url} target="_blank" rel="me noopener noreferrer">{l.label}</a>
+            <a href={l.url} target="_blank" rel="me noopener noreferrer" aria-label={l.label} title={`${l.label}: ${l.handle}`}>
+              <BrandLogo brand={('brand' in l ? l.brand : l.label) as string} id={`end-grad-${i}`} />
+            </a>
           </li>
         ))
       }

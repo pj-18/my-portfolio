@@ -1,7 +1,8 @@
 ---
 import Icon from './Icon.astro';
 import { site } from '../site.config';
-import { brands, brandFills } from '../lib/brands';
+import BrandLogo from './BrandLogo.astro';
+import { brands } from '../lib/brands';
 import { diary } from '../lib/films';
 import { dayMonthYear, withBase } from '../lib/util';
 import { credits } from '../lib/credits';
@@ -40,11 +41,7 @@ const contacts: { label: string; brand: string; url: string; mail?: boolean }[] 
 
   <div class="wrap contact">
     {
-      contacts.map((item, i) => {
-        const fill = brandFills[item.brand];
-        const gid = `grad-${i}`;
-        const gradient = typeof fill === 'object' ? fill : undefined;
-        return (
+      contacts.map((item, i) => (
         <a
           class:list={['pill', brands[item.brand] && 'pill--logo']}
           href={item.url}
@@ -57,33 +54,14 @@ const contacts: { label: string; brand: string; url: string; mail?: boolean }[] 
           data-mail-domain={item.mail ? domain : undefined}
         >
           {brands[item.brand] ? (
-            <svg class="pill__logo" viewBox="0 0 24 24" width="2.5em" height="2.5em" aria-hidden="true" focusable="false">
-              {gradient && (
-                <defs>
-                  <linearGradient
-                    id={gid}
-                    gradientUnits="userSpaceOnUse"
-                    x1={gradient.angle === 'across' ? 0 : 2}
-                    y1={gradient.angle === 'across' ? 0 : 24}
-                    x2={gradient.angle === 'across' ? 24 : 22}
-                    y2={gradient.angle === 'across' ? 0 : 0}
-                  >
-                    {gradient.stops.map(([offset, color]) => (
-                      <stop offset={`${offset}%`} stop-color={color} />
-                    ))}
-                  </linearGradient>
-                </defs>
-              )}
-              <path d={brands[item.brand]}fill={gradient ? `url(#${gid})` : (fill as string)} />
-            </svg>
+            <BrandLogo class="pill__logo" brand={item.brand} id={`grad-${i}`} />
           ) : (
             <>
               {item.label} <Icon name="arrow" />
             </>
           )}
         </a>
-        );
-      })
+      ))
     }
   </div>
 
@@ -170,7 +148,7 @@ const contacts: { label: string; brand: string; url: string; mail?: boolean }[] 
     transform: translateY(-2px);
   }
 
-  .pill__logo {
+  .pill :global(.pill__logo) {
     flex: none;
   }
 

@@ -1,0 +1,36 @@
+---
+/** A contact's logo in its brand's own colours (lib/brands.ts), for the two footers. */
+import { brands, brandFills } from '../lib/brands';
+
+interface Props {
+  brand: string;
+  /** Names the gradient, where the brand has one: unique on the page. */
+  id: string;
+  class?: string;
+}
+const { brand, id, class: className } = Astro.props;
+const fill = brandFills[brand];
+const gradient = typeof fill === 'object' ? fill : undefined;
+---
+
+<svg class={className} viewBox="0 0 24 24" width="2.5em" height="2.5em" aria-hidden="true" focusable="false">
+  {
+    gradient && (
+      <defs>
+        <linearGradient
+          id={id}
+          gradientUnits="userSpaceOnUse"
+          x1={gradient.angle === 'across' ? 0 : 2}
+          y1={gradient.angle === 'across' ? 0 : 24}
+          x2={gradient.angle === 'across' ? 24 : 22}
+          y2={gradient.angle === 'across' ? 0 : 0}
+        >
+          {gradient.stops.map(([offset, color]) => (
+            <stop offset={`${offset}%`} stop-color={color} />
+          ))}
+        </linearGradient>
+      </defs>
+    )
+  }
+  <path d={brands[brand]} fill={gradient ? `url(#${id})` : (fill as string)} />
+</svg>

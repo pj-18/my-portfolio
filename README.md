@@ -214,7 +214,7 @@ The included workflow, `.github/workflows/deploy.yml`, publishes to GitHub Pages
 
    Each one only refreshes its own source; the other keeps its last saved copy (the diary on the `data` branch, the rest in the Actions cache). To refresh on demand, open the **Actions** tab, pick **Refresh films** or **Refresh music** and press **Run workflow**. **Deploy to GitHub Pages** has the same button with a tick box for each source. GitHub can start scheduled runs a few minutes late. To change the times, edit the `cron` lines in those two files (they are in UTC, India is UTC+05:30).
 
-The project site path (`/my-portfolio/`) and a custom domain are both handled automatically. Any other static host works too: run `npm run build` and serve `dist/`, setting `SITE_URL` (and `BASE_PATH` if it isn't served from the root).
+The project site path (`/urstrulypj/`) and a custom domain are both handled automatically. Any other static host works too: run `npm run build` and serve `dist/`, setting `SITE_URL` (and `BASE_PATH` if it isn't served from the root).
 
 ## Where things live
 

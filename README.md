@@ -58,6 +58,8 @@ npm run dev        # http://localhost:4321
 | `npm run preview` | Serves `dist/` locally. |
 | `npm run check` | Type-checks everything. |
 | `npm run photos:add` | Makes the site's copies of the photos in `originals/` (see [Photos](#photos-srcphotos)). |
+| `npm test` | Unit tests. |
+| `npm run test:e2e` | Builds the site and runs the browser tests on it (see [Tests](#tests)). |
 | `npm run photos:placeholders` | Repaints the placeholder photos (never overwrites existing files). |
 | `npm run tours:roads` | Looks up the driving route for each trip day that has none yet (`-- --all` redoes every day). |
 
@@ -66,7 +68,7 @@ npm run dev        # http://localhost:4321
 - **It's a normal document first.** Each chapter in `src/components/take/` is ordinary HTML. With reduced motion, data saver, no WebGL 2 or no JavaScript, that's what you get: a plain, stacked page with the same content. If the film fails to start, or the graphics context is lost, the page falls back to it.
 - **Timing is in the markup.** `data-beat="0.18 0.42"` shows a passage between 18% and 42% of its chapter; `--len` is the chapter's length in screens. The number of posters and photos sets the rest.
 - **The film is in `src/scripts/take/`**: `track.ts` is the camera's path, `thread.ts` the line of light, `sets.ts` the places, `rally.ts` the opening's forest with the car in it (`polo.ts` the car and its driver, `slide.ts` what happens when), `world.ts` puts them together, and `main.ts` connects them to the page. It uses [three.js](https://threejs.org) (about 730 kB with the film), fetched behind the loader.
-- **The opening starts by itself, then scrolling takes over.** The first four seconds play on their own. From the resting frame on, the camera follows the scroll, and it all runs backwards when you scroll up; in the rain the road keeps moving. `moment()` in `slide.ts` turns "seconds played" and "how far scrolled" into every number the picture needs, so the timing is in one place, and tested. The car stays put and the road streams past it. While developing, `stopAt(2.5)` in the browser's console holds the opening at that second (`stopAt(null)` lets it go).
+- **The opening starts by itself, then scrolling takes over.** The first four seconds play on their own. From the resting frame on, the camera follows the scroll, and it all runs backwards when you scroll up; in the rain the road keeps moving. Refreshing during the opening plays it again from the start; refreshing further in keeps your place. `moment()` in `slide.ts` turns "seconds played" and "how far scrolled" into every number the picture needs, so the timing is in one place, and tested. The car stays put and the road streams past it. While developing, `stopAt(2.5)` in the browser's console holds the opening at that second (`stopAt(null)` lets it go).
 - **Credit:** the opening's shots, their order and their timing follow [a three.js clip by Tushar](https://x.com/threejs/status/2136617940510548213). The scene itself is made here, and nothing is taken from it: the car is modelled in code, from a Polo's measurements and photos of PJ's own, and there is no model file.
 - **It starts with a rev counter** (`Loader.astro`). It is drawn after the cluster in BMW's curved display, and its bars follow the real steps: the film's code, the car and forest, the shaders, the first picture. Whatever happens, it lifts after 12 seconds: the words then show on a dark page, and the film joins them when it is ready. Only the opening is built behind it; `fill()` in `world.ts` makes the other sets one by one once it has played.
 - **Posters and photos are real links and buttons**, laid into the scene with CSS transforms, so they can be tabbed to, clicked and read out. Tabbing to one rolls the film to it.
@@ -200,19 +202,28 @@ The map is [MapLibre](https://maplibre.org) with [OpenFreeMap](https://openfreem
 
 Trip pages are public, like the rest of the site, and say when you'll be away.
 
+## Tests
+
+- **Unit tests** (`tests/*.test.ts`) use Node's own test runner: the diary's merging and import, the Letterboxd feed, booked shows (reading the form, and the countdown), matching songs between Last.fm and Apple Music, and the home page's timing.
+- **Browser tests** (`tests/e2e/`) use [Playwright](https://playwright.dev) on the built site, at desktop and phone size: the film and the plain page it falls back to, chapter links, the photo viewer, the rating graph, the trip map, every internal link, and WCAG 2.2 AA with [axe](https://github.com/dequelabs/axe-core). They run in Chromium only. Run `npx playwright install chromium` once before the first run. Add `-- --ui` to step through them, or `-- viewer` to run one file.
+- Nothing outside the site is contacted: posters are a single pixel, the map is blank, and no visit is counted (`fixtures.ts`). A test also fails if its page logs an error. The diary changes daily, so tests read what to expect from the page's own data.
+- The browser tests don't cover the soundtrack or booked shows: their data isn't in the repo, so the tested build leaves them out.
+
+`.github/workflows/test.yml` runs all of it on every branch you push, and in every deploy. A failed run keeps its Playwright report, with screenshots and a recording of the retry, under **Artifacts** on the run's page. To stop a pull request being merged while tests fail, add **Types and unit tests**, **Browser tests (desktop)** and **Browser tests (phone)** as required status checks to the ruleset for `main` (**Settings → Rules → Rulesets**).
+
 ## Deploy
 
 The included workflow, `.github/workflows/deploy.yml`, publishes to GitHub Pages:
 
 1. Push to GitHub, then go to **Settings → Pages → Build and deployment** and set **Source** to **GitHub Actions**.
 2. Add your Last.fm key as the repository secret `LASTFM_API_KEY` (without it the deployed site has no soundtrack, because `src/data/music.json` isn't committed).
-3. Every push to `main` deploys. Two small workflows also redeploy on a schedule, so new data appears without a commit:
+3. Every push to `main` deploys once the [tests](#tests) pass; if they fail, the live site stays as it is. Two small workflows also redeploy on a schedule, so new data appears without a commit:
    - **Refresh films** (`refresh-films.yml`): once a day, at 4:30 AM India time, saves what's new in the Letterboxd diary to the `data` branch and fetches the franchise lists.
    - **Refresh music** (`refresh-music.yml`): at 4 AM and 4 PM India time, fetches the Last.fm charts.
 
    Each one only refreshes its own source; the other keeps its last saved copy (the diary on the `data` branch, the rest in the Actions cache). To refresh on demand, open the **Actions** tab, pick **Refresh films** or **Refresh music** and press **Run workflow**. **Deploy to GitHub Pages** has the same button with a tick box for each source. GitHub can start scheduled runs a few minutes late. To change the times, edit the `cron` lines in those two files (they are in UTC, India is UTC+05:30).
 
-The project site path (`/my-portfolio/`) and a custom domain are both handled automatically. Any other static host works too: run `npm run build` and serve `dist/`, setting `SITE_URL` (and `BASE_PATH` if it isn't served from the root).
+The project site path (`/urstrulypj/`) and a custom domain are both handled automatically. Any other static host works too: run `npm run build` and serve `dist/`, setting `SITE_URL` (and `BASE_PATH` if it isn't served from the root).
 
 ## Where things live
 

@@ -99,7 +99,7 @@ export const site = {
    * Letterboxd. The shows are kept in the UP_NEXT_SHOWS repository variable, not in the repo.
    */
   upNext: {
-    repo: 'pj-18/my-portfolio',
+    repo: 'pj-18/urstrulypj',
     /** Show times are the cinema's local time: its UTC offset ('+05:30' is India). */
     utcOffset: '+05:30',
   },
@@ -158,5 +158,5 @@ export const site = {
   ] satisfies TestCase[],
 
   /** Rolls past in the work section. Trim or extend freely. */
-  stack: ['React', 'JavaScript', 'Playwright', 'Cypress', 'Selenium', 'Cucumber', 'Postman', 'SQL', 'Node.js', 'TypeScript', 'HTML', 'CSS', 'REST APIs', 'Git', 'GitHub Actions', 'CI/CD', 'Jira', 'VS Code', 'Cursor'],
+  stack: ['React', 'Astro', 'JavaScript', 'Playwright', 'Cypress', 'Selenium', 'Cucumber', 'Postman', 'SQL', 'Node.js', 'TypeScript', 'Java', 'C#', 'Python', 'HTML', 'CSS', 'REST APIs', 'Git', 'GitHub Actions', 'CI/CD', 'Jira', 'VS Code', 'Cursor'],
 };

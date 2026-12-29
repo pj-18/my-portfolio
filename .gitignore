@@ -2,6 +2,10 @@
 dist/
 .astro/
 
+# browser test results
+test-results/
+playwright-report/
+
 # dependencies
 node_modules/
 

@@ -26,15 +26,15 @@ jobs:
   refresh:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       # letterboxd.json there is the full diary: the feed only holds the 10 latest entries.
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
         with:
           ref: data
           path: stored
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
 

@@ -1,6 +1,6 @@
 name: Deploy to GitHub Pages
 
-# Every push to main deploys. The scheduled refreshes live in their own workflows
+# Every push to main deploys, if the tests pass (test.yml). The scheduled refreshes live in their own workflows
 # (refresh-films.yml once a day, refresh-music.yml at 4 AM and 4 PM IST) and start this one.
 on:
   push:
@@ -27,12 +27,18 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Runs beside the build. On scheduled refreshes too: otherwise the next one would put out a commit that failed here.
+  test:
+    uses: ./.github/workflows/test.yml
+    permissions:
+      contents: read
+
   build:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
           cache: npm
@@ -100,7 +106,7 @@ jobs:
           path: dist
 
   deploy:
-    needs: build
+    needs: [test, build]
     runs-on: ubuntu-latest
     environment:
       name: github-pages

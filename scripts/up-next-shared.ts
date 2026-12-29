@@ -3,7 +3,7 @@
  * keeping the list of shows in a repository variable, and looking films up on Letterboxd.
  */
 import { site, type Booking } from '../src/site.config.ts';
-import { filmSlug, type LetterboxdFilm } from '../src/lib/up-next.ts';
+import { filmSlug, offsetMinutes, type LetterboxdFilm } from '../src/lib/up-next.ts';
 
 /* ---------- where the shows live ---------- */
 
@@ -11,7 +11,11 @@ export const REPO = process.env.GITHUB_REPOSITORY || site.upNext.repo;
 /** The repository variable holding the booked shows, as JSON. Deploys read it; the show workflows write it. */
 export const VARIABLE = 'UP_NEXT_SHOWS';
 
+/** For dropping shows that are over: in India this date changes at 5:30 AM, after the latest show has ended. */
 export const todayUtc = () => new Date().toISOString().slice(0, 10);
+/** For reading a date that was typed: the date on the cinema's calendar. */
+export const todayAtCinema = () =>
+  new Date(Date.now() + offsetMinutes(site.upNext.utcOffset) * 60_000).toISOString().slice(0, 10);
 
 /** A GitHub REST call. `token` defaults to GITHUB_TOKEN; reading and writing the variable needs UP_NEXT_TOKEN (see the README). */
 export async function github<T = unknown>(
@@ -91,7 +95,7 @@ const MONTHS = ['jan', 'feb', 'mar', 'apr', 'may', 'jun', 'jul', 'aug', 'sep', '
  * Forgiving, because it's typed on a phone: '2026-12-18', '18/12/2026' (day first), '18 Dec',
  * 'Wed 18 December 2026', 'Dec 18'. Without a year it's the next 18 Dec to come.
  */
-export function readDate(text: string, today = todayUtc()): string | null {
+export function readDate(text: string, today = todayAtCinema()): string | null {
   const t = text
     .toLowerCase()
     .replace(/(\d)(st|nd|rd|th)\b/g, '$1')
@@ -123,7 +127,8 @@ export function readDate(text: string, today = todayUtc()): string | null {
   if (year) return iso(year);
   const thisYear = Number(today.slice(0, 4));
   const guess = iso(thisYear);
-  return guess && guess < today ? iso(thisYear + 1) : guess;
+  // 29 Feb may not be in this year at all
+  return guess && guess >= today ? guess : iso(thisYear + 1);
 }
 
 /** 24-hour only, so there's never a guess about morning or evening: '20:50', '9:05', '20.50' → 'HH:MM'. */
@@ -152,7 +157,7 @@ async function letterboxdFilm(link: string): Promise<string | null> {
 }
 
 /** The form's answers as a booking, or what's wrong with them. */
-export async function readShow(input: ShowInput, today = todayUtc()) {
+export async function readShow(input: ShowInput, today = todayAtCinema()) {
   const problems: string[] = [];
   const film = input.film.trim().replace(/\s+/g, ' ');
   const dateText = input.date.trim();
@@ -172,6 +177,7 @@ export async function readShow(input: ShowInput, today = todayUtc()) {
 
   const date = readDate(dateText, today);
   if (!date) problems.push(`Date "${dateText}" isn't a date I can read. Try 2026-12-18 or 18 Dec.`);
+  else if (date < today) problems.push(`Date ${date} has already passed.`);
   const time = timeText ? readTime(timeText) : undefined;
   if (time === null) problems.push(`Time "${timeText}" isn't a 24-hour time. Write it like 20:50.`);
 

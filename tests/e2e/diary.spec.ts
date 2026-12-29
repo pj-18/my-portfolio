@@ -46,7 +46,7 @@ test("a bar shows that year's films with that rating, and back again", async ({ 
 
 test('the strip ends with a card for NextWatch, which a bar puts away', async ({ page }) => {
   const card = page.locator(`[data-diary] a[href="${site.nextwatch}"]`);
-  await expect(cards(page).last().getByRole('link', { name: 'Pick your next watch' })).toHaveAttribute('href', site.nextwatch);
+  await expect(cards(page).last().getByRole('link', { name: 'Let me pick for you' })).toHaveAttribute('href', site.nextwatch);
   const [view] = await yearViews(page);
   await bar(page, fullestBar(view).rating).click();
   await expect(card).toHaveCount(0);

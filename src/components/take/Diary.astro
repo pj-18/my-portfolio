@@ -46,7 +46,7 @@ const next = booked[0];
       {reel.length === 0 && (
         <Fragment>
           <p class="line"><a class="more" href={diary.profile} target="_blank" rel="noopener noreferrer">Read it on Letterboxd</a></p>
-          <p class="line"><a class="more" href={site.nextwatch} target="_blank" rel="noopener noreferrer">Pick your next watch</a></p>
+          <p class="line"><a class="more" href={site.nextwatch} target="_blank" rel="noopener noreferrer">Let me pick your next film</a></p>
         </Fragment>
       )}
     </div>
@@ -75,13 +75,13 @@ const next = booked[0];
         reel.length > 0 && (
           <li data-film={at(reel.length).toFixed(4)}>
             <a class="poster" href={site.nextwatch} target="_blank" rel="noopener noreferrer">
-              <NextwatchPoster />
-              <span class="sr-only">Pick a film from my top 250 on NextWatch</span>
+              <NextwatchPoster sizes="(min-width: 48rem) 16rem, 42vw" />
+              <span class="sr-only">Let me pick for you: a film from my top 250, on NextWatch</span>
             </a>
             <div class="beat label" data-beat={span(reel.length)}>
               <p class="label__meta">Can’t pick tonight’s film?</p>
-              <h3 class="label__name">Your next watch</h3>
-              <p class="label__take">Spin the 250 films I rate highest. Mark one watched and it never comes round again.</p>
+              <h3 class="label__name">My top 250</h3>
+              <p class="label__take">Spin the films I rate highest. Mark one watched and it never comes round again.</p>
             </div>
           </li>
         )

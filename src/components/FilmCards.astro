@@ -139,7 +139,7 @@ const { entries, nextwatch } = Astro.props;
     <li class="stub">
       <a class="stub__btn" href={nextwatch} target="_blank" rel="noopener noreferrer">
         <span class="stub__poster" aria-hidden="true">
-          <NextwatchPoster />
+          <NextwatchPoster sizes="7rem" />
           <span class="stub__flags">
             <span class="stub__flag">
               <Icon name="arrow" stroke={2.2} />
@@ -147,13 +147,13 @@ const { entries, nextwatch } = Astro.props;
           </span>
         </span>
         <span class="stub__ticket" aria-hidden="true">
-          <span class="stub__title">Pick your next watch</span>
+          <span class="stub__title">My top 250 films</span>
           <span class="stub__meta">
-            <span>My top 250</span>
+            <span>Random pick</span>
             <span>Spin</span>
           </span>
         </span>
-        <span class="sr-only">Pick your next watch: spin my top 250 films on NextWatch. Opens in a new tab.</span>
+        <span class="sr-only">Let me pick for you: spin my top 250 films on NextWatch. Opens in a new tab.</span>
       </a>
     </li>
   )

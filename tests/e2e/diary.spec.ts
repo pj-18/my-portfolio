@@ -1,4 +1,5 @@
 import type { YearView } from '../../src/lib/films.ts';
+import { site } from '../../src/site.config.ts';
 import { calm, expect, test } from './fixtures.ts';
 import type { Page } from '@playwright/test';
 
@@ -41,6 +42,16 @@ test("a bar shows that year's films with that rating, and back again", async ({ 
     await page.getByRole('button', { name: 'Back to latest' }).click();
     await expect(cards(page)).toHaveCount(latest);
   }
+});
+
+test('the strip ends with a card for NextWatch, which a bar puts away', async ({ page }) => {
+  const card = page.locator(`[data-diary] a[href="${site.nextwatch}"]`);
+  await expect(cards(page).last().getByRole('link', { name: 'Pick your next watch' })).toHaveAttribute('href', site.nextwatch);
+  const [view] = await yearViews(page);
+  await bar(page, fullestBar(view).rating).click();
+  await expect(card).toHaveCount(0);
+  await page.getByRole('button', { name: 'Back to latest' }).click();
+  await expect(card).toHaveCount(1);
 });
 
 test("a year that won't load says so, and the next tap tries again", async ({ page, errors }) => {

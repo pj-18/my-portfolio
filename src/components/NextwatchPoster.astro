@@ -1,0 +1,92 @@
+---
+/**
+ * The poster of NextWatch, which picks from PJ's 250 highest-rated films: its spin wheel, in this site's colours.
+ * Drawn here, so there is no picture to load. Decoration only: whatever it sits in says what it is.
+ */
+const SLICES = 12;
+const [cx, cy, r] = [150, 176, 118];
+const rim = (turn: number) => {
+  const angle = turn * 2 * Math.PI - Math.PI / 2;
+  return `${(cx + r * Math.cos(angle)).toFixed(2)} ${(cy + r * Math.sin(angle)).toFixed(2)}`;
+};
+// half a slice round, so the pointer is in the middle of one
+const slices = Array.from({ length: SLICES }, (_, i) => `M${cx} ${cy}L${rim((i - 0.5) / SLICES)}A${r} ${r} 0 0 1 ${rim((i + 0.5) / SLICES)}Z`);
+---
+
+<svg class="nextwatch" viewBox="0 0 300 450" preserveAspectRatio="xMidYMid slice" aria-hidden="true" focusable="false">
+  <rect class="ground" width="300" height="450"></rect>
+  {slices.map((d, i) => <path class:list={['slice', ['slice--amber', 'slice--dark', 'slice--red'][i % 3]]} d={d} />)}
+  <circle class="rim" cx={cx} cy={cy} r={r}></circle>
+  <circle class="hub" cx={cx} cy={cy} r="43"></circle>
+  <text class="count" x={cx} y={cy + 12}>250</text>
+  <path class="pointer" d="M150 82 134 46h32Z"></path>
+  <text class="words" x={cx} y="369">Pick</text>
+  <text class="words" x={cx} y="430">a film</text>
+</svg>
+
+<style>
+  .nextwatch {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  .ground {
+    fill: #241b16;
+  }
+
+  .slice {
+    stroke: #241b16;
+    stroke-width: 2.5;
+  }
+
+  .slice--amber {
+    fill: var(--amber);
+  }
+
+  .slice--dark {
+    fill: #4a3d31;
+  }
+
+  .slice--red {
+    fill: var(--red);
+  }
+
+  .rim {
+    fill: none;
+    stroke: var(--ticket);
+    stroke-width: 4;
+  }
+
+  .hub {
+    fill: var(--ticket);
+    stroke: #241b16;
+    stroke-width: 6;
+  }
+
+  .pointer {
+    fill: var(--ticket);
+    stroke: #241b16;
+    stroke-width: 5;
+    stroke-linejoin: round;
+  }
+
+  .count,
+  .words {
+    font-family: var(--f-display);
+    font-stretch: 62%;
+    font-weight: 800;
+    text-anchor: middle;
+    text-transform: uppercase;
+  }
+
+  .count {
+    fill: var(--ticket-ink);
+    font-size: 36px;
+  }
+
+  .words {
+    fill: var(--paper);
+    font-size: 72px;
+  }
+</style>

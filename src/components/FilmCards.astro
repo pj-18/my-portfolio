@@ -5,6 +5,7 @@
  * so it all has to work as loose <li>s dropped into the strip by src/scripts/films.ts.
  */
 import Icon from './Icon.astro';
+import NextwatchPoster from './NextwatchPoster.astro';
 import Stars from './Stars.astro';
 import { filmUrl, poster, type DiaryEntry } from '../lib/films';
 import { starsMarkup } from '../lib/stars';
@@ -12,8 +13,10 @@ import { longDate, ratingLabel, shortDate } from '../lib/util';
 
 interface Props {
   entries: DiaryEntry[];
+  /** Where NextWatch is: ends the strip with a card for it. */
+  nextwatch?: string;
 }
-const { entries } = Astro.props;
+const { entries, nextwatch } = Astro.props;
 ---
 
 {
@@ -131,6 +134,31 @@ const { entries } = Astro.props;
   })
 }
 
+{
+  nextwatch && (
+    <li class="stub">
+      <a class="stub__btn" href={nextwatch} target="_blank" rel="noopener noreferrer">
+        <span class="stub__poster" aria-hidden="true">
+          <NextwatchPoster />
+          <span class="stub__flags">
+            <span class="stub__flag">
+              <Icon name="arrow" stroke={2.2} />
+            </span>
+          </span>
+        </span>
+        <span class="stub__ticket" aria-hidden="true">
+          <span class="stub__title">Pick your next watch</span>
+          <span class="stub__meta">
+            <span>My top 250</span>
+            <span>Spin</span>
+          </span>
+        </span>
+        <span class="sr-only">Pick your next watch: spin my top 250 films on NextWatch. Opens in a new tab.</span>
+      </a>
+    </li>
+  )
+}
+
 <style>
   .stub {
     scroll-snap-align: start;
@@ -143,7 +171,9 @@ const { entries } = Astro.props;
   .stub__btn {
     display: block;
     width: 100%;
+    color: inherit;
     text-align: left;
+    text-decoration: none;
     transition: transform 0.35s var(--ease-spring);
   }
 

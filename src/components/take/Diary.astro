@@ -1,8 +1,10 @@
 ---
+import NextwatchPoster from '../NextwatchPoster.astro';
 import Stars from '../Stars.astro';
 import { booked, showOffset, whenText } from '../../lib/booked';
 import { diary, entries, lists, poster, stats, verdict, year } from '../../lib/films';
 import { dayMonthYear, withBase } from '../../lib/util';
+import { site } from '../../site.config';
 
 /** The newest entry of each film, as posters down the aisle. */
 const SHOWN = 8;
@@ -10,16 +12,17 @@ const reel = entries
   .filter((e, i) => e.poster && entries.findIndex((other) => other.title === e.title && other.year === e.year) === i)
   .slice(0, SHOWN);
 
-// The posters share this stretch of the chapter, one after another.
+// The posters share this stretch of the chapter, one after another. The last is NextWatch's: what to watch next.
+const posters = reel.length && reel.length + 1;
 const FROM = 0.16;
 const TO = 0.82;
-const step = reel.length ? (TO - FROM) / reel.length : 0;
+const step = posters ? (TO - FROM) / posters : 0;
 const at = (i: number) => FROM + (i + 0.5) * step;
 const span = (i: number) => `${(FROM + i * step).toFixed(4)} ${(FROM + (i + 0.94) * step).toFixed(4)}`;
 const next = booked[0];
 ---
 
-<section class="ch" id="films" data-scene="films" style={`--len:${(2.4 + reel.length * 0.62).toFixed(2)}`} aria-labelledby="films-title">
+<section class="ch" id="films" data-scene="films" style={`--len:${(2.4 + posters * 0.62).toFixed(2)}`} aria-labelledby="films-title">
   <div class="ch__stage">
     <div class="beat" data-beat={reel.length ? '0 0.14' : '0 0.75'}>
       <h2 class="title" id="films-title">The film diary</h2>
@@ -41,7 +44,10 @@ const next = booked[0];
         )
       }
       {reel.length === 0 && (
-        <p class="line"><a class="more" href={diary.profile} target="_blank" rel="noopener noreferrer">Read it on Letterboxd</a></p>
+        <Fragment>
+          <p class="line"><a class="more" href={diary.profile} target="_blank" rel="noopener noreferrer">Read it on Letterboxd</a></p>
+          <p class="line"><a class="more" href={site.nextwatch} target="_blank" rel="noopener noreferrer">Pick your next watch</a></p>
+        </Fragment>
       )}
     </div>
 
@@ -64,6 +70,21 @@ const next = booked[0];
             </li>
           );
         })
+      }
+      {
+        reel.length > 0 && (
+          <li data-film={at(reel.length).toFixed(4)}>
+            <a class="poster" href={site.nextwatch} target="_blank" rel="noopener noreferrer">
+              <NextwatchPoster />
+              <span class="sr-only">Pick a film from my top 250 on NextWatch</span>
+            </a>
+            <div class="beat label" data-beat={span(reel.length)}>
+              <p class="label__meta">Can’t pick tonight’s film?</p>
+              <h3 class="label__name">Your next watch</h3>
+              <p class="label__take">Spin the 250 films I rate highest. Mark one watched and it never comes round again.</p>
+            </div>
+          </li>
+        )
       }
     </ol>
 

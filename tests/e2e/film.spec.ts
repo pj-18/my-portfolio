@@ -106,6 +106,16 @@ test.describe('the film', () => {
   });
 });
 
+test('the loading screen says what it is waiting for, and fits the screen', async ({ page }) => {
+  await page.route(/\/world\.[^/]*\.js/, () => {}); // the film's code never arrives
+  await page.goto('/', { waitUntil: 'commit' });
+  const loader = page.getByRole('progressbar', { name: 'Loading the opening' });
+  await expect(loader).toBeVisible();
+  await expect(loader).toHaveAttribute('aria-valuenow', '0');
+  await expect(loader.locator('[data-step]')).toHaveText('Starting the engine');
+  await expect(loader.locator('.loader__dial')).toBeInViewport({ ratio: 1 });
+});
+
 test.describe('the plain page, instead of the film', () => {
   test('for reduced motion', async ({ page }) => {
     await calm(page);

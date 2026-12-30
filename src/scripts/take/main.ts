@@ -332,12 +332,17 @@ function film() {
   /* A rev counter covers the page (Loader.astro) while three.js is fetched and the opening is built. Then the opening
      plays, and the rest of the film is built once it has. */
   const loader = one('[data-loader]');
-  const loaded = (part: number) => {
+  /** What is being worked on once this much is loaded. The shares are those of `warm()` in world.ts, plus the code's quarter. */
+  const STEPS: [number, string][] = [[0.25, 'Starting the engine'], [0.47, 'Building the Polo'], [0.85, 'Lighting the forest'], [1, 'Test drive']];
+  const loaded = (part: number, doing = STEPS.find(([until]) => part < until)?.[1] ?? 'Ready') => {
     loader?.style.setProperty('--loaded', String(part));
     const percent = Math.round(part * 100);
     loader?.setAttribute('aria-valuenow', String(percent));
     const text = loader?.querySelector('[data-percent]');
     if (text) text.textContent = `${percent}%`;
+    const step = loader?.querySelector('[data-step]');
+    if (step) step.textContent = doing;
+    loader?.classList.toggle('is-ready', part >= 1);
   };
   const arriving = import('./world');
   arriving.then(() => loaded(0.25)).catch(() => {});
@@ -377,7 +382,7 @@ function film() {
         window.scrollTo({ top: 0, behavior: 'instant' });
       }
       const opening = place() < share * 0.5;
-      await made.warm(opening, forced === null, window.devicePixelRatio, (part) => loaded(0.25 + part * 0.75));
+      await made.warm(opening, forced === null, window.devicePixelRatio, (part) => loaded(0.25 + part * 0.75, opening ? undefined : 'Finding your place'));
 
       const fill = async () => {
         // the corridor's signs are a bonus: without them the film still runs
@@ -394,7 +399,7 @@ function film() {
       if (!opening || root.classList.contains('waived')) played = PLAY;
       made.frame(u, 0, time, played);
       loaded(1);
-      await new Promise((resolve) => window.setTimeout(resolve, 260)); // the bars get there
+      await new Promise((resolve) => window.setTimeout(resolve, 420)); // the revs reach the redline
       if (lost) return;
       before = performance.now();
       world = made;

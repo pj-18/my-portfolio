@@ -15,15 +15,40 @@ async function expectPlain(page: Page) {
   for (const name of headings) await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
 }
 
+/** Counts what the page asks the graphics card to draw. */
+const countDraws = (page: Page) =>
+  page.addInitScript(() => {
+    const counter = Object.assign(window, { draws: 0 });
+    const gl = WebGL2RenderingContext.prototype;
+    for (const name of ['drawArrays', 'drawElements', 'drawArraysInstanced', 'drawElementsInstanced'] as const) {
+      const draw = gl[name] as (...args: unknown[]) => void;
+      Object.assign(gl, {
+        [name](this: WebGL2RenderingContext, ...args: unknown[]) {
+          counter.draws++;
+          draw.apply(this, args);
+        },
+      });
+    }
+  });
+/** How much is drawn in the next second and a half. */
+const drawing = (page: Page) =>
+  page.evaluate(async () => {
+    const counter = window as unknown as { draws: number };
+    const before = counter.draws;
+    await new Promise((resolve) => setTimeout(resolve, 1500));
+    return counter.draws - before;
+  });
+
 test.describe('the film', () => {
   // the same page and layout, drawn with a quarter of the pixels or fewer: CI is too slow for all of them
   test.use({ deviceScaleFactor: 0.5 });
 
   // One test, because starting the film is most of the work. The chapter link comes before the scrolling, while the page is still at the opening.
-  test('starts, cuts to a chapter and follows the scroll', async ({ page, isMobile }) => {
+  test('starts, cuts to a chapter, follows the scroll and rests', async ({ page, isMobile }) => {
     test.setTimeout(120_000);
 
     await test.step('starts, and lifts the loading screen', async () => {
+      await countDraws(page);
       await page.goto('/?quality=0');
       await expect(root(page)).toHaveClass(/\brolling\b/, { timeout: 60_000 });
       await expect(page.locator('[data-loader]')).toBeHidden();
@@ -58,6 +83,25 @@ test.describe('the film', () => {
       await expect(passed).toHaveCount(site.tests.length);
       await scrollTo(0.46);
       await expect(passed).toHaveCount(0);
+    });
+
+    await test.step('stops drawing once it is left alone, and a scroll sets it going', async () => {
+      expect(await drawing(page)).toBeGreaterThan(0);
+      await expect.poll(() => drawing(page), { timeout: 40_000 }).toBe(0);
+      await page.evaluate(() => window.scrollBy({ top: 40, behavior: 'instant' }));
+      await expect.poll(() => drawing(page)).toBeGreaterThan(0);
+    });
+
+    await test.step('stops drawing behind an open photo, and goes on once it is closed', async () => {
+      const viewer = page.getByRole('dialog', { name: 'Photo viewer' });
+      // a click on the element itself: the film may still be moving it
+      await page.locator('#darkroom [data-open]').first().evaluate((photo: HTMLElement) => photo.click());
+      await expect(viewer).toBeVisible();
+      // at once, so well before it would rest by itself
+      await expect.poll(() => drawing(page), { timeout: 8_000 }).toBe(0);
+      await page.keyboard.press('Escape');
+      await expect(viewer).toBeHidden();
+      await expect.poll(() => drawing(page)).toBeGreaterThan(0);
     });
   });
 });

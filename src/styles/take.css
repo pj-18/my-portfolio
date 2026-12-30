@@ -714,7 +714,7 @@ html:not(.take) .tags {
 
 .loader__dial {
   position: relative;
-  width: min(94vw, 118vh);
+  width: min(28rem, 78vw, 118vh); /* the hexagon is nearly as wide as this */
 }
 
 .loader svg {

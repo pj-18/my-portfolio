@@ -169,7 +169,7 @@ function film() {
   let u = place();
   let speed = 0;
   let before = performance.now();
-  const started = before;
+  let time = 0; // seconds on the film's own clock: rain, dust, the record. It stands still while the film rests
   let width = 0;
   let height = 0;
   const pointer = { x: 0, y: 0, sx: 0, sy: 0 };
@@ -179,6 +179,17 @@ function film() {
   let stopped: number | null = null; // stopAt(2.5) in the console holds the opening at that second, while developing
   if (import.meta.env.DEV) Object.assign(window, { stopAt: (second: number | null) => (stopped = second) });
 
+  /* Left alone for a while, the film slows to a stop and is no longer drawn, which spares the battery. A scroll, a touch,
+     a key or the mouse sets it going again. */
+  const LINGER = 10_000;
+  const viewer = one<HTMLDialogElement>('[data-viewfinder]');
+  let stirred = before; // when the visitor last did something
+  let pace = 1; // how fast the clock runs, 0 to 1
+  let scrolled = window.scrollY;
+  const stir = () => (stirred = performance.now());
+  for (const type of ['pointermove', 'pointerdown', 'keydown', 'focusin']) window.addEventListener(type, stir, { passive: true });
+  document.addEventListener('visibilitychange', stir);
+
   /** The canvas ignores the few pixels a phone's address bar takes and gives back. */
   const fit = () => {
     measure();
@@ -187,6 +198,7 @@ function film() {
     if (w === width && Math.abs(h - height) < 2) return;
     width = w;
     height = h;
+    stir(); // a new size clears the canvas
     world?.resize(w, h, window.devicePixelRatio);
   };
 
@@ -253,11 +265,20 @@ function film() {
     const ms = now - before;
     before = now;
     const dt = Math.min(0.1, ms / 1000);
+    // an open photo covers the whole page, so there is nothing to draw
+    if (world && viewer?.open) return void stir();
+    // it also keeps going until everything is built and the opening has played, and while a song does
+    if (!whole || played < PLAY || playing || stopped !== null || window.scrollY !== scrolled) stir();
+    scrolled = window.scrollY;
+    const resting = now - stirred > LINGER;
+    if (world && resting && pace === 0) return;
+    pace = clamp(pace + (resting ? -ms / 2000 : ms / 500));
+    time += dt * pace;
     let target = place();
     if (world) {
       // the opening plays by itself up to its resting frame. A visitor who scrolls sooner sees the rest of it quickly, then goes on from there
       if (target >= share) played = Math.max(played, PLAY);
-      played += dt * (played < PLAY && target > 0.004 ? 2.5 : 1);
+      played += dt * (played >= PLAY ? pace : target > 0.004 ? 2.5 : 1);
       if (stopped !== null) played = stopped;
       if (played < PLAY) target = 0;
     }
@@ -274,7 +295,7 @@ function film() {
     if (world) {
       watch(ms); // before drawing: a change of resolution clears the canvas
       world.point(pointer.sx, pointer.sy);
-      world.frame(u, speed, (now - started) / 1000, played);
+      world.frame(u, speed, time, played);
       pins(Math.floor(u));
     }
     words(page); // after the posters are placed: their labels go by what is in the picture
@@ -371,7 +392,7 @@ function film() {
       // the first frame is a slow one, so it is drawn before the fade starts
       // already past the opening, or already reading: the loader gives up after a while (Loader.astro)
       if (!opening || root.classList.contains('waived')) played = PLAY;
-      made.frame(u, 0, (performance.now() - started) / 1000, played);
+      made.frame(u, 0, time, played);
       loaded(1);
       await new Promise((resolve) => window.setTimeout(resolve, 260)); // the bars get there
       if (lost) return;

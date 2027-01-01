@@ -5,8 +5,8 @@
  *
  *   npm run photos:placeholders
  *
- * Existing files are never overwritten. Delete the 0X-*.jpg placeholders (and
- * their entries in src/photos/photos.json) once your own photos are in.
+ * Existing files are never overwritten. In src/photos/photos.json they are marked
+ * "placeholder": the site shows them only when there is no real photo to show.
  */
 import sharp from 'sharp';
 import { access, mkdir, readFile, writeFile } from 'node:fs/promises';
@@ -568,7 +568,7 @@ for (const shot of SHOTS) {
     await writeFile(target, await render(shot));
     console.log(`[photos] painted ${shot.file}`);
   }
-  sidecar[shot.file] ??= { title: shot.title, place: shot.place, alt: shot.alt };
+  sidecar[shot.file] ??= { title: shot.title, place: shot.place, alt: shot.alt, placeholder: true };
 }
 
 await writeFile(sidecarUrl, JSON.stringify(sidecar, null, 2) + '\n', 'utf8');

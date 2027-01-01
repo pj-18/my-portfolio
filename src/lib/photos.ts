@@ -12,8 +12,7 @@ import exifr from 'exifr';
 import sharp from 'sharp';
 import path from 'node:path';
 import captions from '../photos/photos.json';
-
-type Caption = { title?: string; place?: string; alt?: string; date?: string; hidden?: boolean };
+import { pickPhotos, type Caption } from './photo-pick';
 
 export interface Photo {
   id: string;
@@ -81,16 +80,8 @@ async function tone(file: string): Promise<string> {
 
 async function load(): Promise<Photo[]> {
   const notes = captions as Record<string, Caption>;
-  const order = Object.keys(notes);
-  const files = Object.entries(modules)
-    .map(([key, mod]) => ({ name: path.basename(key), image: mod.default }))
-    .filter(({ name }) => !notes[name]?.hidden)
-    .sort((a, b) => {
-      const ia = order.indexOf(a.name);
-      const ib = order.indexOf(b.name);
-      if (ia !== -1 || ib !== -1) return (ia === -1 ? Infinity : ia) - (ib === -1 ? Infinity : ib);
-      return a.name.localeCompare(b.name);
-    });
+  const images = new Map(Object.entries(modules).map(([key, mod]) => [path.basename(key), mod.default]));
+  const files = pickPhotos([...images.keys()], notes).map((name) => ({ name, image: images.get(name)! }));
 
   return Promise.all(
     files.map(async ({ name, image }) => {

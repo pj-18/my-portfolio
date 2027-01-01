@@ -28,6 +28,7 @@
     "test:e2e": "playwright test",
     "og:image": "node scripts/make-og-image.ts",
     "icons": "node scripts/make-icons.ts",
+    "photos:placeholders": "node scripts/make-placeholder-photos.ts",
     "tours:roads": "node scripts/fetch-tour-roads.ts"
   },
   "dependencies": {

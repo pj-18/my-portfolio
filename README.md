@@ -59,6 +59,7 @@ npm run dev        # http://localhost:4321
 | `npm run check` | Type-checks everything. |
 | `npm test` | Unit tests. |
 | `npm run test:e2e` | Builds the site and runs the browser tests on it (see [Tests](#tests)). |
+| `npm run photos:placeholders` | Repaints the placeholder photos (never overwrites existing files). |
 | `npm run tours:roads` | Looks up the driving route for each trip day that has none yet (`-- --all` redoes every day). |
 
 ## The one-take page
@@ -105,6 +106,8 @@ To override any of that, or to set the order, edit `src/photos/photos.json`. It'
 Add `"hidden": true` to keep a file out without deleting it.
 
 Keep full-size originals in `originals/`, which git ignores: they are large and can hold private data such as GPS coordinates. Everything in `src/photos/` is public in the repository, so put only resized copies there, with just the camera settings and date left in.
+
+After the real photos come ten painted ones, `01-last-light.jpg` to `10-red-door.jpg`, made by `scripts/make-placeholder-photos.ts`. To drop one, delete it and its entry in `photos.json`.
 
 ### Films: Letterboxd
 
@@ -243,6 +246,7 @@ scripts/
   sync-up-next.ts       booked films → Letterboxd posters
   sync-marathons.ts     franchise lists → watched status and posters
   fetch-tour-roads.ts   trip days → driving routes (OSRM)
+  make-placeholder-photos.ts
 ```
 
 Typefaces: Archivo (variable width), Instrument Serif and JetBrains Mono, all self-hosted through Fontsource. On the home page, the opening's intro and the day job are in Courier Prime, and the film diary in Bodoni Moda, League Gothic and Instrument Sans.

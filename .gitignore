@@ -33,3 +33,6 @@ src/data/marathons.json
 
 # your Letterboxd export (has account details), read by scripts/import-letterboxd-export.ts
 /export/
+
+# full-size photos, which can hold private data; the site's copies are in src/photos/
+/originals/

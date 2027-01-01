@@ -247,4 +247,4 @@ scripts/
   make-placeholder-photos.ts
 ```
 
-Typefaces: Archivo (variable width), Instrument Serif and JetBrains Mono, all self-hosted through Fontsource.
+Typefaces: Archivo (variable width), Instrument Serif, JetBrains Mono and, for the home page's day job, Courier Prime, all self-hosted through Fontsource.

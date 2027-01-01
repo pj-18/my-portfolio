@@ -1,8 +1,9 @@
 /**
- * Reads every image in src/photos at build time: EXIF for the camera readout,
+ * Reads the photos at build time, from src/photos/mine or, when there is nothing
+ * to show in there, from src/photos/placeholders: EXIF for the camera readout,
  * a dominant colour for the loading tone, and responsive WebP versions.
  *
- * Captions come from src/photos/photos.json (keyed by file name), falling back to
+ * Captions come from the photos.json in the same folder (keyed by file name), falling back to
  * the title/caption/location you set in Lightroom or similar (IPTC), then to the
  * file name. GPS data is never read, and the published images carry no metadata.
  */
@@ -11,8 +12,7 @@ import { getImage } from 'astro:assets';
 import exifr from 'exifr';
 import sharp from 'sharp';
 import path from 'node:path';
-import captions from '../photos/photos.json';
-import { pickPhotos, type Caption } from './photo-pick';
+import { pickPhotos, type Caption, type Folder } from './photo-pick';
 
 export interface Photo {
   id: string;
@@ -35,9 +35,17 @@ export interface Photo {
 }
 
 const modules = import.meta.glob<{ default: ImageMetadata }>(
-  '../photos/*.{jpg,jpeg,png,webp,avif,JPG,JPEG,PNG,WEBP,AVIF}',
+  '../photos/{mine,placeholders}/*.{jpg,jpeg,png,webp,avif,JPG,JPEG,PNG,WEBP,AVIF}',
   { eager: true },
 );
+// found, not imported, so the site still builds with a folder deleted
+const captions = import.meta.glob<{ default: Record<string, Caption> }>('../photos/{mine,placeholders}/photos.json', { eager: true });
+
+const inFolder = (name: string): Folder => ({
+  name,
+  files: Object.keys(modules).filter((key) => key.startsWith(`../photos/${name}/`)).map((key) => path.basename(key)),
+  notes: captions[`../photos/${name}/photos.json`]?.default ?? {},
+});
 
 const BRANDS: Record<string, string> = {
   fujifilm: 'Fujifilm', sony: 'Sony', nikon: 'Nikon', canon: 'Canon', apple: 'Apple', google: 'Google',
@@ -79,13 +87,13 @@ async function tone(file: string): Promise<string> {
 }
 
 async function load(): Promise<Photo[]> {
-  const notes = captions as Record<string, Caption>;
-  const images = new Map(Object.entries(modules).map(([key, mod]) => [path.basename(key), mod.default]));
-  const files = pickPhotos([...images.keys()], notes).map((name) => ({ name, image: images.get(name)! }));
+  const { folder, files: names } = pickPhotos(inFolder('mine'), inFolder('placeholders'));
+  const { notes } = folder;
+  const files = names.map((name) => ({ name, image: modules[`../photos/${folder.name}/${name}`].default }));
 
   return Promise.all(
     files.map(async ({ name, image }) => {
-      const onDisk = path.join(process.cwd(), 'src', 'photos', name);
+      const onDisk = path.join(process.cwd(), 'src', 'photos', folder.name, name);
       const exif =
         (await exifr
           .parse(onDisk, {

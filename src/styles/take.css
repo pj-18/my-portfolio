@@ -119,7 +119,8 @@ body:has(.reel-one)[data-scene='darkroom'],
    :where() keeps these as weak as the classes above, so the small-phone sizes still win. */
 :where(#work) .title,
 :where(#work) .line,
-:where(#work) .about {
+:where(#work) .about,
+:where(#work) .run {
   font-family: 'Courier Prime', 'Courier New', Courier, monospace;
   font-weight: 400;
 }
@@ -156,8 +157,7 @@ body:has(.reel-one)[data-scene='darkroom'],
 
 .run__cmd {
   margin-bottom: 1rem;
-  font-family: var(--f-mono);
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
   color: var(--soft);
 }
 
@@ -169,15 +169,17 @@ body:has(.reel-one)[data-scene='darkroom'],
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 1.5rem;
+  gap: 1rem;
   padding: 0.3em 0;
-  font-size: clamp(1.02rem, 1.4vw, 1.3rem);
+  font-size: clamp(0.95rem, 1.25vw, 1.15rem);
+  letter-spacing: -0.03em;
   line-height: 1.3;
 }
 
 .run__name {
   position: relative;
   padding-left: 1.5em;
+  text-wrap: balance;
 }
 
 .run__name::before {
@@ -195,16 +197,14 @@ body:has(.reel-one)[data-scene='darkroom'],
 .run__time {
   flex: none;
   color: var(--soft);
-  font-family: var(--f-mono);
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
 }
 
 .run__sum {
   margin-top: 0.9rem;
   color: var(--green);
-  font-size: clamp(1.6rem, 2.6vw, 2.4rem);
-  font-weight: 300;
-  letter-spacing: -0.025em;
+  font-size: clamp(1.4rem, 2.2vw, 2rem);
+  letter-spacing: -0.05em;
 }
 
 /* ---------- posters and prints ---------- */

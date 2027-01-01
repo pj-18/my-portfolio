@@ -89,13 +89,13 @@ Everything personal is in this file: name, role, email, links, the about paragra
 
 ### Photos: `src/photos/`
 
-Drop JPEG, PNG, WebP or AVIF files in `src/photos/`. On build, each one is:
+Drop JPEG, PNG, WebP or AVIF files in `src/photos/mine/`. On build, each one is:
 
 - resized into responsive WebP versions, with all metadata stripped from the published files;
 - read for camera, lens, focal length, aperture, shutter speed, ISO and date (EXIF). **GPS is never read.**
 - given a title, caption and place from IPTC (what Lightroom calls Title, Caption and Location) if you set them.
 
-To override any of that, or to set the order, edit `src/photos/photos.json`. It's keyed by file name; the order of keys is the order on the page:
+To override any of that, or to set the order, edit `src/photos/mine/photos.json`. It's keyed by file name; the order of keys is the order on the page:
 
 ```json
 {
@@ -107,7 +107,7 @@ Add `"hidden": true` to keep a file out without deleting it.
 
 Keep full-size originals in `originals/`, which git ignores: they are large and can hold private data such as GPS coordinates. Everything in `src/photos/` is public in the repository, so put only resized copies there, with just the camera settings and date left in.
 
-The ten painted photos, `01-last-light.jpg` to `10-red-door.jpg`, are marked `"placeholder": true` in `photos.json`. They show only when there is no real photo to show, so they come back by themselves if you remove or hide all of yours. `scripts/make-placeholder-photos.ts` makes them.
+`src/photos/placeholders/` holds ten painted photos with a `photos.json` of their own, made by `scripts/make-placeholder-photos.ts`. They show only when `src/photos/mine/` has nothing to show, so they come back by themselves if you remove or hide all of yours.
 
 ### Films: Letterboxd
 
@@ -224,7 +224,8 @@ The project site path (`/urstrulypj/`) and a custom domain are both handled auto
 ```
 src/
   site.config.ts        your words and links
-  photos/               your photos + photos.json captions
+  photos/mine/          your photos + photos.json captions
+  photos/placeholders/  painted photos, shown only when yours are gone
   data/letterboxd.json  the full diary (from the `data` branch: `npm run films:pull`)
   data/music.json       saved Last.fm charts + artwork lookups (written by `npm run music`)
   data/music.sample.json  made-up charts for designing in dev

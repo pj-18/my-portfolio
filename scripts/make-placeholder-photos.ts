@@ -1,17 +1,17 @@
 /**
- * Paints ten stand-in "photographs" into src/photos so the darkroom has something
+ * Paints ten stand-in "photographs" into src/photos/placeholders so the darkroom has something
  * to develop before your real frames arrive. Each one carries real EXIF, so the
  * camera readouts work exactly as they will for your own files.
  *
  *   npm run photos:placeholders
  *
- * Existing files are never overwritten. In src/photos/photos.json they are marked
- * "placeholder": the site shows them only when there is no real photo to show.
+ * Existing files are never overwritten. The site shows this folder only when
+ * src/photos/mine has nothing to show.
  */
 import sharp from 'sharp';
 import { access, mkdir, readFile, writeFile } from 'node:fs/promises';
 
-const DIR = new URL('../src/photos/', import.meta.url);
+const DIR = new URL('../src/photos/placeholders/', import.meta.url);
 
 type Exif = { make: string; model: string; lens: string; focal: string; f: string; t: string; iso: string; date: string };
 type Shot = { file: string; w: number; h: number; title: string; place: string; alt: string; exif: Exif; paint: (w: number, h: number) => string };
@@ -568,8 +568,8 @@ for (const shot of SHOTS) {
     await writeFile(target, await render(shot));
     console.log(`[photos] painted ${shot.file}`);
   }
-  sidecar[shot.file] ??= { title: shot.title, place: shot.place, alt: shot.alt, placeholder: true };
+  sidecar[shot.file] ??= { title: shot.title, place: shot.place, alt: shot.alt };
 }
 
 await writeFile(sidecarUrl, JSON.stringify(sidecar, null, 2) + '\n', 'utf8');
-console.log('[photos] captions are in src/photos/photos.json');
+console.log('[photos] captions are in src/photos/placeholders/photos.json');

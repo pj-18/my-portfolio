@@ -955,8 +955,18 @@ html:not(.take) .tags {
   background: linear-gradient(rgb(5 3 4 / 0.62), transparent);
 }
 
+/* in the day job's typewriter face, with the name in the day job's violet */
 .reel-one .hero__intro.hero__intro {
-  color: var(--soft);
+  max-width: 40ch;
+  color: var(--paper);
+  font-family: 'Courier Prime', 'Courier New', Courier, monospace;
+  font-size: clamp(1rem, 1.4vw, 1.25rem);
+  letter-spacing: -0.025em;
+  line-height: 1.38;
+}
+
+.reel-one .hero__intro.hero__intro strong {
+  color: var(--violet);
 }
 
 .take .beat.on {
@@ -1613,7 +1623,7 @@ html:not(.take) .tags {
 @media (min-width: 30rem) and (max-width: 48rem) and (max-height: 38rem) {
   .take .ch--opening .hero__intro.hero__intro {
     max-width: 62ch;
-    font-size: 1.1rem;
+    font-size: 0.95rem;
     line-height: 1.25;
   }
 

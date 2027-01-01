@@ -247,4 +247,4 @@ scripts/
   make-placeholder-photos.ts
 ```
 
-Typefaces: Archivo (variable width), Instrument Serif and JetBrains Mono, all self-hosted through Fontsource. On the home page, the day job is in Courier Prime, and the film diary in Bodoni Moda, League Gothic and Instrument Sans.
+Typefaces: Archivo (variable width), Instrument Serif and JetBrains Mono, all self-hosted through Fontsource. On the home page, the opening's intro and the day job are in Courier Prime, and the film diary in Bodoni Moda, League Gothic and Instrument Sans.

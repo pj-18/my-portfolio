@@ -543,7 +543,6 @@ body:has(.reel-one)[data-scene='darkroom'],
 .cue,
 .lens,
 .loader,
-.shot,
 .blackout {
   display: none;
 }
@@ -904,17 +903,6 @@ html:not(.take) .tags {
 /* the hero sets its own rows, and they run wider than a caption */
 .take .ch--opening .beat {
   max-width: none;
-}
-
-/* the front of the car, in its one line */
-.take .ch--opening .shot {
-  display: block;
-  max-width: min(19ch, 62vw);
-  font-size: clamp(1.7rem, 3.3vw, 3.1rem);
-  font-weight: 290;
-  letter-spacing: -0.03em;
-  line-height: 1.08;
-  text-wrap: balance;
 }
 
 /* the forest has a bright sky, and the bar is on top of it */
@@ -1300,13 +1288,6 @@ html:not(.take) .tags {
 
   .take .ch--fin .beat::before {
     opacity: 0.6;
-  }
-
-  /* its shade goes from side to side, like the others' */
-  .take .ch--opening .shot {
-    right: var(--edge);
-    max-width: none;
-    padding-right: 22%;
   }
 
   /* three rows, as on a big screen: the longest is 7.7 times as wide as its letters are high */

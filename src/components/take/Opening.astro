@@ -17,7 +17,6 @@ const span = (from: number, to: number) => `${(from * car).toFixed(4)} ${(to * c
       <HeroWords />
     </div>
     <p class="cue" data-cue aria-hidden="true">Scroll to roll<i></i></p>
-    <p class="beat shot" data-beat={span(0.75, 0.93)}>My Flash Red Polo GT TDI, with me at the wheel.</p>
     <script type="application/json" id="car-data" is:inline set:html={safeJson({ driver: site.driver })} />
   </div>
 </section>

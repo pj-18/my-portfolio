@@ -12,6 +12,7 @@ import exifr from 'exifr';
 import sharp from 'sharp';
 import path from 'node:path';
 import captions from '../photos/photos.json';
+import { shutter } from './photo-exif';
 
 type Caption = { title?: string; place?: string; alt?: string; date?: string; hidden?: boolean };
 
@@ -55,11 +56,6 @@ function cameraName(make?: string, model?: string): string | null {
 }
 
 const round = (n: number, digits = 1) => String(Number(n.toFixed(digits)));
-
-function shutter(seconds?: number): string | null {
-  if (!seconds) return null;
-  return seconds >= 1 ? `${round(seconds)}s` : `1/${Math.round(1 / seconds)}s`;
-}
 
 function titleFromFile(file: string): string {
   const words = file

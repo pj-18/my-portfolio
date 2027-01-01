@@ -57,6 +57,7 @@ npm run dev        # http://localhost:4321
 | `npm run build:offline` | Builds from the saved data without touching the network. |
 | `npm run preview` | Serves `dist/` locally. |
 | `npm run check` | Type-checks everything. |
+| `npm run photos:add` | Makes the site's copies of the photos in `originals/` (see [Photos](#photos-srcphotos)). |
 | `npm test` | Unit tests. |
 | `npm run test:e2e` | Builds the site and runs the browser tests on it (see [Tests](#tests)). |
 | `npm run photos:placeholders` | Repaints the placeholder photos (never overwrites existing files). |
@@ -89,13 +90,21 @@ Everything personal is in this file: name, role, email, links, the about paragra
 
 ### Photos: `src/photos/`
 
-Drop JPEG, PNG, WebP or AVIF files in `src/photos/`. On build, each one is:
+1. Put full-size JPEGs in `originals/` (git ignores it). Export them with their camera metadata: in Lightroom, set Metadata to "All Metadata". HEIC and RAW files need exporting to JPEG first.
+2. Run `npm run photos:add`. It saves a copy of each new one in `src/photos/`, 2400 px on the long edge, and lists what's missing.
+3. Fill in the captions in `src/photos/photos.json`, then commit `src/photos/`.
+
+**Never commit an original, or put one straight into `src/photos/`.** This repository is public, and an original can hold where it was taken and your camera's serial number. The copies keep only the camera, lens, focal length, aperture, shutter speed, ISO and date.
+
+Photos downloaded from Instagram have lost their settings, so start from the original file. A photo without settings still works, just without the readout. Every photo makes the home page about half a screen longer: 10 to 15 is a good number.
+
+On build, each photo in `src/photos/` is:
 
 - resized into responsive WebP versions, with all metadata stripped from the published files;
 - read for camera, lens, focal length, aperture, shutter speed, ISO and date (EXIF). **GPS is never read.**
-- given a title, caption and place from IPTC (what Lightroom calls Title, Caption and Location) if you set them.
+- given its title, place and alt text from `src/photos/photos.json`. `photos:add` fills those in from Lightroom's Title, Location and Caption if you set them.
 
-To override any of that, or to set the order, edit `src/photos/photos.json`. It's keyed by file name; the order of keys is the order on the page:
+`photos.json` is keyed by file name; the order of keys is the order on the page:
 
 ```json
 {
@@ -222,7 +231,7 @@ The project site path (`/urstrulypj/`) and a custom domain are both handled auto
 ```
 src/
   site.config.ts        your words and links
-  photos/               your photos + photos.json captions
+  photos/               the site's copies of your photos + photos.json captions
   data/letterboxd.json  the full diary (from the `data` branch: `npm run films:pull`)
   data/music.json       saved Last.fm charts + artwork lookups (written by `npm run music`)
   data/music.sample.json  made-up charts for designing in dev
@@ -244,6 +253,7 @@ scripts/
   sync-up-next.ts       booked films → Letterboxd posters
   sync-marathons.ts     franchise lists → watched status and posters
   fetch-tour-roads.ts   trip days → driving routes (OSRM)
+  add-photos.ts         originals/ → src/photos, without private metadata
   make-placeholder-photos.ts
 ```
 

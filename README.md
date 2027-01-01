@@ -107,7 +107,7 @@ Add `"hidden": true` to keep a file out without deleting it.
 
 Keep full-size originals in `originals/`, which git ignores: they are large and can hold private data such as GPS coordinates. Everything in `src/photos/` is public in the repository, so put only resized copies there, with just the camera settings and date left in.
 
-After the real photos come ten painted ones, `01-last-light.jpg` to `10-red-door.jpg`, made by `scripts/make-placeholder-photos.ts`. To drop one, delete it and its entry in `photos.json`.
+The ten painted photos, `01-last-light.jpg` to `10-red-door.jpg`, are marked `"placeholder": true` in `photos.json`. They show only when there is no real photo to show, so they come back by themselves if you remove or hide all of yours. `scripts/make-placeholder-photos.ts` makes them.
 
 ### Films: Letterboxd
 

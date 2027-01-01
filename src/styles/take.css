@@ -149,6 +149,42 @@ body:has(.reel-one)[data-scene='darkroom'],
   font-weight: 400;
 }
 
+/* the film diary is set like a film's titles:
+   Bodoni Moda for titles, League Gothic for numbers, Instrument Sans for the rest. */
+#films {
+  --f-title: 'Bodoni Moda Variable', 'Bodoni 72', Didot, serif;
+  --f-number: 'League Gothic Variable', 'Arial Narrow', Impact, sans-serif;
+  font-family: 'Instrument Sans Variable', system-ui, sans-serif;
+}
+
+#films :is(.title, .label__name) {
+  font-family: var(--f-title);
+  font-weight: 400;
+  font-stretch: 100%;
+  letter-spacing: -0.025em;
+}
+
+#films :is(.stats dd, .label__name span, .lists span, .ticket__stub b) {
+  font-family: var(--f-number);
+  font-weight: 400;
+  letter-spacing: 0.01em;
+}
+
+/* League Gothic is narrow, so it stands taller in the same room */
+#films .stats dd {
+  font-size: clamp(2.7rem, 4.4vw, 4.2rem);
+  line-height: 0.95;
+}
+
+#films .label__name span {
+  font-size: 0.62em;
+}
+
+#films .lists span {
+  font-size: 0.9em;
+  vertical-align: 0.15em;
+}
+
 /* ---------- a test run ---------- */
 
 .run {

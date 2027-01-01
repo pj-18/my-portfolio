@@ -34,7 +34,10 @@
   "dependencies": {
     "@astrojs/sitemap": "^3.7.7",
     "@fontsource-variable/archivo": "^6.0.1",
+    "@fontsource-variable/bodoni-moda": "^6.0.2",
+    "@fontsource-variable/instrument-sans": "^6.0.1",
     "@fontsource-variable/jetbrains-mono": "^6.0.1",
+    "@fontsource-variable/league-gothic": "^6.0.2",
     "@fontsource/cormorant-garamond": "^6.0.1",
     "@fontsource/courier-prime": "^6.0.2",
     "@fontsource/instrument-serif": "^6.0.0",

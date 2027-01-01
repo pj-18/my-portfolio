@@ -151,7 +151,7 @@ export const site = {
 
   /** The terminal in "The Day Job" runs these as passing tests. */
   tests: [
-    { name: 'ships web apps people actually use', time: '7y' },
+    { name: 'ships web apps people actually use', time: '0.7s' },
     { name: 'writes tests that fail for one reason', time: '0.4s' },
     { name: 'speaks React, JavaScript and SQL', time: '1.1s' },
     { name: 'automates with Playwright and Cypress', time: '0.9s' },

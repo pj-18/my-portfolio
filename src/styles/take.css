@@ -115,32 +115,74 @@ body:has(.reel-one)[data-scene='darkroom'],
   color: var(--green);
 }
 
-/* the day job is set in the serif: the light sans read too plain.
+/* the day job is set like a screenplay. A typewriter face runs wide, so its sizes are smaller than the sans's.
    :where() keeps these as weak as the classes above, so the small-phone sizes still win. */
 :where(#work) .title,
 :where(#work) .line,
-:where(#work) .about {
-  font-family: var(--f-serif);
+:where(#work) .about,
+:where(#work) .run {
+  font-family: 'Courier Prime', 'Courier New', Courier, monospace;
   font-weight: 400;
 }
 
 :where(#work) .title {
-  letter-spacing: -0.01em;
+  font-size: clamp(2.3rem, 5vw, 4.8rem);
+  letter-spacing: -0.05em;
+}
+
+:where(#work) .title--sub {
+  font-size: clamp(1.5rem, 3.2vw, 3.05rem);
 }
 
 :where(#work) .line {
-  font-size: clamp(1.3rem, 1.9vw, 1.75rem);
-  line-height: 1.25;
+  font-size: clamp(1.02rem, 1.4vw, 1.25rem);
+  line-height: 1.35;
 }
 
 :where(#work) .about {
-  font-size: clamp(1.5rem, 2.7vw, 2.6rem);
-  line-height: 1.22;
+  font-size: clamp(1.15rem, 1.9vw, 1.8rem);
+  letter-spacing: -0.025em;
+  line-height: 1.38;
 }
 
 :where(#work) .about b {
-  font-style: normal;
   font-weight: 400;
+}
+
+/* the film diary is set like a film's titles:
+   Bodoni Moda for titles, League Gothic for numbers, Instrument Sans for the rest. */
+#films {
+  --f-title: 'Bodoni Moda Variable', 'Bodoni 72', Didot, serif;
+  --f-number: 'League Gothic Variable', 'Arial Narrow', Impact, sans-serif;
+  font-family: 'Instrument Sans Variable', system-ui, sans-serif;
+}
+
+#films :is(.title, .label__name) {
+  font-family: var(--f-title);
+  font-weight: 400;
+  font-stretch: 100%;
+  letter-spacing: -0.025em;
+}
+
+#films :is(.stats dd, .label__name span, .lists span, .ticket__stub b) {
+  font-family: var(--f-number);
+  font-weight: 400;
+  letter-spacing: 0.01em;
+}
+
+/* League Gothic is narrow, so it stands taller in the same room */
+#films .stats dd {
+  font-size: clamp(2.7rem, 4.4vw, 4.2rem);
+  line-height: 0.95;
+}
+
+#films .label__name span {
+  font-size: 0.62em;
+}
+
+#films .lists span {
+  font-size: 0.9em;
+  vertical-align: 0.15em;
 }
 
 /* ---------- a test run ---------- */
@@ -151,8 +193,7 @@ body:has(.reel-one)[data-scene='darkroom'],
 
 .run__cmd {
   margin-bottom: 1rem;
-  font-family: var(--f-mono);
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
   color: var(--soft);
 }
 
@@ -164,15 +205,17 @@ body:has(.reel-one)[data-scene='darkroom'],
   display: flex;
   align-items: baseline;
   justify-content: space-between;
-  gap: 1.5rem;
+  gap: 1rem;
   padding: 0.3em 0;
-  font-size: clamp(1.02rem, 1.4vw, 1.3rem);
+  font-size: clamp(0.95rem, 1.25vw, 1.15rem);
+  letter-spacing: -0.03em;
   line-height: 1.3;
 }
 
 .run__name {
   position: relative;
   padding-left: 1.5em;
+  text-wrap: balance;
 }
 
 .run__name::before {
@@ -190,16 +233,14 @@ body:has(.reel-one)[data-scene='darkroom'],
 .run__time {
   flex: none;
   color: var(--soft);
-  font-family: var(--f-mono);
-  font-size: 0.8125rem;
+  font-size: 0.875rem;
 }
 
 .run__sum {
   margin-top: 0.9rem;
   color: var(--green);
-  font-size: clamp(1.6rem, 2.6vw, 2.4rem);
-  font-weight: 300;
-  letter-spacing: -0.025em;
+  font-size: clamp(1.4rem, 2.2vw, 2rem);
+  letter-spacing: -0.05em;
 }
 
 /* ---------- posters and prints ---------- */
@@ -914,8 +955,18 @@ html:not(.take) .tags {
   background: linear-gradient(rgb(5 3 4 / 0.62), transparent);
 }
 
+/* in the day job's typewriter face, with the name in the day job's violet */
 .reel-one .hero__intro.hero__intro {
-  color: var(--soft);
+  max-width: 40ch;
+  color: var(--paper);
+  font-family: 'Courier Prime', 'Courier New', Courier, monospace;
+  font-size: clamp(1rem, 1.4vw, 1.25rem);
+  letter-spacing: -0.025em;
+  line-height: 1.38;
+}
+
+.reel-one .hero__intro.hero__intro strong {
+  color: var(--violet);
 }
 
 .take .beat.on {
@@ -1572,7 +1623,7 @@ html:not(.take) .tags {
 @media (min-width: 30rem) and (max-width: 48rem) and (max-height: 38rem) {
   .take .ch--opening .hero__intro.hero__intro {
     max-width: 62ch;
-    font-size: 1.1rem;
+    font-size: 0.95rem;
     line-height: 1.25;
   }
 

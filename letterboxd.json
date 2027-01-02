@@ -2,8 +2,26 @@
   "username": "pj_18",
   "name": "Praveen Kumar",
   "profile": "https://letterboxd.com/pj_18/",
-  "fetchedAt": "2026-12-28T02:33:29.078Z",
+  "fetchedAt": "2027-01-02T03:00:23.782Z",
   "entries": [
+    {
+      "id": "letterboxd-review-1672022779",
+      "kind": "review",
+      "title": "Aakasamlo Oka Tara",
+      "year": 2026,
+      "rating": 3,
+      "liked": false,
+      "rewatch": false,
+      "watched": "2027-01-01",
+      "published": "2027-01-01T19:52:28.000Z",
+      "url": "https://letterboxd.com/pj_18/film/aakasamlo-oka-tara/",
+      "poster": "https://a.ltrbxd.com/resized/film-poster/1/2/0/2/9/9/3/1202993-aakasamlo-oka-tara-0-600-0-900-crop.jpg?v=010fecc811",
+      "review": [
+        "The performances were too good"
+      ],
+      "spoilers": false,
+      "tmdb": 1322273
+    },
     {
       "id": "letterboxd-review-1658382247",
       "kind": "review",
@@ -16041,8 +16059,12 @@
       "ranked": false,
       "films": [
         {
-          "title": "Iron Man</a> <p>The one that started it all🙌</p> </li> <li> <a href=\"https://letterboxd.com/film/the-incredible-hulk/\">The Incredible Hulk",
+          "title": "Iron Man",
           "url": "https://letterboxd.com/film/iron-man-2008/"
+        },
+        {
+          "title": "The Incredible Hulk",
+          "url": "https://letterboxd.com/film/the-incredible-hulk/"
         },
         {
           "title": "Iron Man 2",
@@ -16077,7 +16099,7 @@
           "url": "https://letterboxd.com/film/guardians-of-the-galaxy/"
         }
       ],
-      "total": 56,
+      "total": 57,
       "published": "2026-12-22T19:34:36.000Z"
     },
     {

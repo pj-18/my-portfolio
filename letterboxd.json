@@ -2,8 +2,26 @@
   "username": "pj_18",
   "name": "Praveen Kumar",
   "profile": "https://letterboxd.com/pj_18/",
-  "fetchedAt": "2027-01-02T03:00:23.782Z",
+  "fetchedAt": "2027-01-02T07:57:34.820Z",
   "entries": [
+    {
+      "id": "letterboxd-review-1673985153",
+      "kind": "review",
+      "title": "Irandu Vaanam",
+      "year": 2026,
+      "rating": 4,
+      "liked": true,
+      "rewatch": true,
+      "watched": "2027-01-02",
+      "published": "2027-01-02T07:56:23.000Z",
+      "url": "https://letterboxd.com/pj_18/film/irandu-vaanam/1/",
+      "poster": "https://a.ltrbxd.com/resized/film-poster/1/1/9/8/9/1/0/1198910-irandu-vaanam-0-600-0-900-crop.jpg?v=c7b459805c",
+      "review": [
+        "Found few details that I missed in first viewing\nSo many illogical things"
+      ],
+      "spoilers": false,
+      "tmdb": 1318314
+    },
     {
       "id": "letterboxd-review-1672022779",
       "kind": "review",
